@@ -25,18 +25,25 @@ public final class TestRegistryAccess implements RegistryAccess {
     @SuppressWarnings("unchecked")
     @Override
     public <T extends Keyed> Registry<T> getRegistry(Class<T> type) {
-        return (Registry<T>) registries.computeIfAbsent(type, k -> buildRegistry(type));
+        Registry<?> existing = registries.get(type);
+        if (existing != null) return (Registry<T>) existing;
+        Registry<T> built = buildRegistry(type);
+        Registry<?> prev = registries.putIfAbsent(type, built);
+        return prev == null ? built : (Registry<T>) prev;
     }
 
     @SuppressWarnings("unchecked")
     @Override
     public <T extends Keyed> Registry<T> getRegistry(RegistryKey<T> key) {
-        return (Registry<T>) registries.computeIfAbsent(key, k -> {
-            if (key == RegistryKey.DIALOG) return buildRegistry(Dialog.class);
-            if (key == RegistryKey.ATTRIBUTE) return buildRegistry(Attribute.class);
-            if (key == RegistryKey.ENCHANTMENT) return buildRegistry(Enchantment.class);
-            return stubRegistry(nk -> null);
-        });
+        Registry<?> existing = registries.get(key);
+        if (existing != null) return (Registry<T>) existing;
+        Registry<T> built;
+        if (key == RegistryKey.DIALOG) built = (Registry<T>) buildRegistry(Dialog.class);
+        else if (key == RegistryKey.ATTRIBUTE) built = (Registry<T>) buildRegistry(Attribute.class);
+        else if (key == RegistryKey.ENCHANTMENT) built = (Registry<T>) buildRegistry(Enchantment.class);
+        else built = stubRegistry(nk -> null);
+        Registry<?> prev = registries.putIfAbsent(key, built);
+        return prev == null ? built : (Registry<T>) prev;
     }
 
     @SuppressWarnings("unchecked")

@@ -2,7 +2,11 @@ package dev.kowa.oathbound.ui;
 
 import dev.kowa.dialogapi.api.DialogEngine;
 import dev.kowa.dialogapi.pack.SpriteAtlas;
+import dev.kowa.oathbound.skilltree.SkillNode;
+import dev.kowa.oathbound.skilltree.SkillTreeDefinition;
+import dev.kowa.oathbound.skilltree.SkillTreeRegistry;
 
+import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Locale;
 
@@ -463,8 +467,32 @@ public final class OathboundAssets {
         reg.iconSheet(anchor, "/assets/skilltree/st_skills.png", 16, 16,
             ALL_SKILL_ICONS.toArray(String[]::new));
 
-        // 7. Icon Y bindings covering /class chrome, /skilltree header & branch bar, and full 74..326 constellation viewport
-        reg.iconYs(6, 9, 10, 14, 44, 45, 48, 130, 198, 245, 292, 244, 260, 290)
+        // 7. Legacy /class outline hitboxes (idempotent with oathbound.yml) + dedicated namespaced hitboxes
+        reg.hitbox("hit_close", 18, 18, 4)
+            .hitbox("hit_card", CLASS_CARD_W, CLASS_CARD_H, CLASS_CARD_Y)
+            .hitbox("hit_tab", 118, 18, 124)
+            .hitbox("hit_cta", CLASS_CTA_W, CLASS_CTA_H, CLASS_CTA_Y)
+            .hitbox("ob_hit_skilltree", CLASS_SKILLTREE_BTN_W, CLASS_SKILLTREE_BTN_H, CLASS_SKILLTREE_BTN_Y)
+            .hitbox("st_hit_class", ST_BTN_SM_W, ST_BTN_SM_H, ST_BTN_SM_Y)
+            .hitbox("st_hit_respec", ST_BTN_SM_W, ST_BTN_SM_H, ST_BTN_SM_Y)
+            .hitbox("st_hit_close", ST_BTN_CLOSE_SIZE, ST_BTN_CLOSE_SIZE, ST_BTN_CLOSE_Y)
+            .hitbox("st_hit_branch_0", ST_BRANCH_BAY_W, ST_BRANCH_BAY_H, ST_BRANCH_BAY_Y)
+            .hitbox("st_hit_branch_1", ST_BRANCH_BAY_W, ST_BRANCH_BAY_H, ST_BRANCH_BAY_Y)
+            .hitbox("st_hit_branch_2", ST_BRANCH_BAY_W, ST_BRANCH_BAY_H, ST_BRANCH_BAY_Y)
+            .hitbox("st_hit_cta", ST_INSP_CTA_W, ST_INSP_CTA_H, ST_INSP_CTA_Y)
+            .bars(152, 167, 182, 197, 212);
+
+        // 24x24 transparent clickable hitbox glyphs for every skill-tree node (packed into the shared 24px sheet,
+        // so they add zero standalone PNG files while remaining pre-registered under st_hit_node_<id>).
+        BufferedImage nodeHit = new BufferedImage(ST_NODE_SIZE, ST_NODE_SIZE, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < ST_NODE_SIZE; y++) for (int x = 0; x < ST_NODE_SIZE; x++) nodeHit.setRGB(x, y, 0x01FFFFFF);
+        SkillTreeRegistry treeRegistry = SkillTreeRegistry.defaultRegistry();
+        for (SkillTreeDefinition def : treeRegistry.all()) {
+            for (SkillNode node : def.nodes()) reg.icon("st_hit_node_" + node.id(), nodeHit);
+        }
+
+        // 8. Icon Y bindings covering /class chrome, /skilltree header, branch pips (57) & full 74..326 viewport
+        reg.iconYs(4, 6, 8, 9, 10, 12, 14, 16, 18, 22, 29, 44, 45, 48, 57, 130, 198, 245, 292, 244, 260, 290)
             .iconYRange(ST_ICON_Y_MIN, ST_ICON_Y_MAX);
     }
 

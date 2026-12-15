@@ -1,5 +1,6 @@
 package dev.kowa.oathbound;
 
+import dev.kowa.oathbound.skilltree.SkillBonus;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.*;
@@ -9,6 +10,7 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.ItemStack;
@@ -34,6 +36,7 @@ public final class OathboundListener implements Listener {
             Material.POTATOES, Material.POTATO, Material.BEETROOTS, Material.BEETROOT, Material.NETHER_WART, Material.NETHER_WART);
     }
 
+    private static final ThreadLocal<Boolean> REFLECT_GUARD = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private final OathboundPlugin plugin;
     private final Set<Material> buildingMats = EnumSet.noneOf(Material.class), armorMats = EnumSet.noneOf(Material.class);
 
@@ -61,7 +64,13 @@ public final class OathboundListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        plugin.store().load(p); plugin.gameplay().applyCurrentClass(p);
+        plugin.store().load(p); plugin.skillStore().load(p);
+        String bound = plugin.store().getClassId(p);
+        if (bound != null) {
+            var def = plugin.skillTrees().get(bound);
+            if (def != null) plugin.skillStore().bindClass(p, bound, def.rootId());
+        }
+        plugin.gameplay().applyCurrentClass(p);
         if (plugin.getConfig().getBoolean("gameplay.prompt-on-first-join", true) && plugin.store().getCachedClassId(p.getUniqueId()) == null) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (p.isOnline() && plugin.store().getCachedClassId(p.getUniqueId()) == null) plugin.openClassChooser(p);
@@ -82,7 +91,7 @@ public final class OathboundListener implements Listener {
     public void onBlockPlace(BlockPlaceEvent e) {
         Player p = e.getPlayer(); Material placed = e.getBlockPlaced().getType();
         if (p.getGameMode() != GameMode.CREATIVE && "builder".equals(plugin.store().getCachedClassId(p.getUniqueId()))
-            && buildingMats.contains(placed) && ThreadLocalRandom.current().nextDouble() < 0.20)
+            && buildingMats.contains(placed) && ThreadLocalRandom.current().nextDouble() < procChance(0.20, p, "builder"))
             Bukkit.getScheduler().runTask(plugin, () -> refundPlacedBlock(p, new ItemStack(placed, 1)));
     }
 
@@ -93,28 +102,31 @@ public final class OathboundListener implements Listener {
         Block b = e.getBlock();
         if ("miner".equals(cls)) {
             Material bonus = resolveMinerBonus(b.getType(), e.isDropItems(), hasSilkTouch(p.getInventory().getItemInMainHand()));
-            if (bonus != null && ThreadLocalRandom.current().nextDouble() < 0.30) {
+            if (bonus != null && ThreadLocalRandom.current().nextDouble() < procChance(0.30, p, cls)) {
                 b.getWorld().dropItemNaturally(b.getLocation().add(0.5, 0.5, 0.5), new ItemStack(bonus, 1));
                 p.playSound(b.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.35f, 1.5f);
             }
         } else if ("farmer".equals(cls)) {
             Material bonus = CROP_DROPS.get(b.getType());
-            if (bonus != null && e.isDropItems() && b.getBlockData() instanceof Ageable age && age.getAge() >= age.getMaximumAge() && ThreadLocalRandom.current().nextDouble() < 0.50) {
-                b.getWorld().dropItemNaturally(b.getLocation().add(0.5, 0.5, 0.5), new ItemStack(bonus, 1)); p.giveExp(2);
+            if (bonus != null && e.isDropItems() && b.getBlockData() instanceof Ageable age && age.getAge() >= age.getMaximumAge() && ThreadLocalRandom.current().nextDouble() < procChance(0.50, p, cls)) {
+                b.getWorld().dropItemNaturally(b.getLocation().add(0.5, 0.5, 0.5), new ItemStack(bonus, 1));
+                SkillBonus sb = plugin.gameplay().activeSkillBonus(p, cls);
+                p.giveExp(Math.max(2, (int) Math.round(2.0 * (1.0 + Math.max(0.0, sb.xpMultiplierBonus())))));
             }
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onArmorDamage(PlayerItemDamageEvent e) {
-        if ("armorer".equals(plugin.store().getCachedClassId(e.getPlayer().getUniqueId())) && armorMats.contains(e.getItem().getType()) && ThreadLocalRandom.current().nextDouble() < 0.25) e.setCancelled(true);
+        if ("armorer".equals(plugin.store().getCachedClassId(e.getPlayer().getUniqueId())) && armorMats.contains(e.getItem().getType())
+            && ThreadLocalRandom.current().nextDouble() < procChance(0.25, e.getPlayer(), "armorer")) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMobKill(EntityDeathEvent e) {
         if (!(e.getEntity() instanceof Monster) || e.getEntity().getKiller() == null) return;
         Player k = e.getEntity().getKiller();
-        if ("trapper".equals(plugin.store().getCachedClassId(k.getUniqueId())) && ThreadLocalRandom.current().nextDouble() < 0.30) {
+        if ("trapper".equals(plugin.store().getCachedClassId(k.getUniqueId())) && ThreadLocalRandom.current().nextDouble() < procChance(0.30, k, "trapper")) {
             Material drop = TRAPPER_LOOT[ThreadLocalRandom.current().nextInt(TRAPPER_LOOT.length)];
             e.getDrops().add(new ItemStack(drop, 1));
             k.sendActionBar(Component.text("Salvaged +1 " + drop.name().toLowerCase().replace('_', ' '), TextColor.color(0xA77BFF)));
@@ -123,6 +135,51 @@ public final class OathboundListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onExpChange(PlayerExpChangeEvent e) {
-        if (e.getAmount() > 0 && "normal".equals(plugin.store().getCachedClassId(e.getPlayer().getUniqueId()))) e.setAmount(e.getAmount() + Math.max(1, (int) Math.round(e.getAmount() * 0.15)));
+        Player p = e.getPlayer();
+        if (e.getAmount() > 0 && "normal".equals(plugin.store().getCachedClassId(p.getUniqueId()))) {
+            SkillBonus sb = plugin.gameplay().activeSkillBonus(p, "normal");
+            double mult = Math.max(0.0, 0.15 + sb.xpMultiplierBonus());
+            e.setAmount(e.getAmount() + Math.max(1, (int) Math.round(e.getAmount() * mult)));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onThornsReflect(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player victim)) return;
+        if (!(e.getDamager() instanceof LivingEntity attacker) || attacker.equals(victim)) return;
+        if (!"armorer".equals(plugin.store().getCachedClassId(victim.getUniqueId()))) return;
+        SkillBonus sb = plugin.gameplay().activeSkillBonus(victim, "armorer");
+        double pct = sb.thornsReflectPct();
+        if (pct <= 0.0 || Boolean.TRUE.equals(REFLECT_GUARD.get())) return;
+        double reflected = e.getDamage() * pct;
+        if (reflected < 0.5) return;
+        REFLECT_GUARD.set(Boolean.TRUE);
+        try {
+            attacker.damage(reflected, victim);
+            victim.getWorld().spawnParticle(Particle.CRIT, attacker.getLocation().add(0, 1.0, 0), 8, 0.35, 0.4, 0.35, 0.05);
+            victim.playSound(victim.getLocation(), Sound.ITEM_SHIELD_BLOCK, 0.4f, 1.35f);
+        } catch (Throwable ignored) {
+        } finally {
+            REFLECT_GUARD.set(Boolean.FALSE);
+        }
+    }
+
+    @EventHandler
+    public void onLevelMilestone(PlayerLevelChangeEvent e) {
+        if (e.getNewLevel() <= e.getOldLevel()) return;
+        Player p = e.getPlayer();
+        if (plugin.store().getCachedClassId(p.getUniqueId()) == null) return;
+        int crossed = e.getNewLevel() / 5 - e.getOldLevel() / 5;
+        for (int i = 0; i < crossed; i++) {
+            if (plugin.skillStore().awardPoint(p)) {
+                int earned = plugin.skillStore().getEarnedPoints(p);
+                p.sendActionBar(Component.text("+1 SKILL POINT (" + earned + "/" + plugin.skillStore().MAX_EARNED_POINTS + ") - /skilltree", TextColor.color(0xE8A855)));
+            }
+        }
+    }
+
+    private double procChance(double base, Player p, String classId) {
+        SkillBonus sb = plugin.gameplay().activeSkillBonus(p, classId);
+        return Math.clamp(base + Math.max(0.0, sb.procChanceBonus()), 0.0, 0.95);
     }
 }

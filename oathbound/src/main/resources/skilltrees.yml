@@ -1,0 +1,1827 @@
+# Oathbound 6-Class Branching Skill Tree data (126 unique skills = 6 classes x 21 nodes)
+# Layout matches OathboundAssets constellation coordinates on the 448x252 st_graph_panel at (8, 74).
+classes:
+  builder:
+    name: Builder
+    accent: "#E8A855"
+    secondary: "#F5CFA0"
+    crest: crest_builder
+    branches:
+      - { id: sky, name: "Skywright", description: "Reach, slow-fall and airy scaffold mobility.", icon: st_ico_b_sky }
+      - { id: mason, name: "Mason", description: "Block refunds, haste and brick economy mastery.", icon: st_ico_b_mason }
+      - { id: fort, name: "Fortifier", description: "Armor, blast wards and structural resilience.", icon: st_ico_b_fort }
+    nodes:
+      - id: bld_root
+        name: "Architect's Origin"
+        description: "The first stone laid on a limitless horizon. Auto-unlocked on binding this class. Core origin of all three specialization paths."
+        icon: st_ico_b_core
+        branch: -1
+        tier: 0
+        slot: root
+        cost: 0
+        keystone: false
+        prerequisites: []
+        any-of: []
+        cx: 52
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_sky_t1
+        name: "Scaffold Stride"
+        description: "Spring between beams with confident footing. +0.5 Block Reach, +1.0 Safe Fall"
+        icon: st_ico_b_sky
+        branch: 0
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [bld_root]
+        any-of: []
+        cx: 140
+        cy: 132
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.5, safeFall: 1.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_sky_t2a
+        name: "Highline Grip"
+        description: "Reach far ledges and anchor risky overhangs. +0.75 Block Reach, +2.0 Safe Fall"
+        icon: st_ico_b_sky
+        branch: 0
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [bld_sky_t1]
+        any-of: []
+        cx: 228
+        cy: 114
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.75, safeFall: 2.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_sky_t2b
+        name: "Lightfoot Scaffolder"
+        description: "Dance across scaffold platforms with nimble poise. +3% Move Speed, +1.5 Safe Fall"
+        icon: st_ico_b_reach
+        branch: 0
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [bld_sky_t1]
+        any-of: []
+        cx: 228
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.03, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 1.5, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_sky_t3a
+        name: "Aerie Reach"
+        description: "Claim the highest rafters of any citadel. +1.0 Block Reach, +3.0 Safe Fall"
+        icon: st_ico_b_sky
+        branch: 0
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [bld_sky_t2a]
+        any-of: []
+        cx: 316
+        cy: 114
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 1.0, safeFall: 3.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_sky_t3b
+        name: "Skyward Reflex"
+        description: "React instantly before a long drop turns fatal. +4% Move Speed, +2.0 Safe Fall, +5% Sneak Speed"
+        icon: st_ico_b_reach
+        branch: 0
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [bld_sky_t2b]
+        any-of: []
+        cx: 316
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.04, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 2.0, sneakSpeed: 0.05, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_sky_keystone
+        name: "Sky Citadel"
+        description: "Raise a floating fortress and command the winds. +2.0 Max Health, +1.0 Block Reach, +4.0 Safe Fall, +2.0s Active Duration Keystone unlocked."
+        icon: st_ico_b_crown
+        branch: 0
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [bld_sky_t3a, bld_sky_t3b]
+        cx: 406
+        cy: 132
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 1.0, safeFall: 4.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "builder_sky_keystone" }
+      - id: bld_mason_t1
+        name: "Mortar Sense"
+        description: "Stretch every brick further through careful reuse. +0.5 Mining Efficiency, +3% Proc Chance"
+        icon: st_ico_b_mason
+        branch: 1
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [bld_root]
+        any-of: []
+        cx: 140
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.5, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.03, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_mason_t2a
+        name: "Kiln Economy"
+        description: "Fire stone and clay into lasting building stock. +1.0 Mining Efficiency, +4% Proc Chance"
+        icon: st_ico_b_mason
+        branch: 1
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [bld_mason_t1]
+        any-of: []
+        cx: 228
+        cy: 189
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.04, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_mason_t2b
+        name: "Trowel Tempo"
+        description: "Smooth rapid placement with steady hands. +2% Move Speed, +0.5 Mining Efficiency, -2.0s Active Cooldown"
+        icon: st_ico_b_reach
+        branch: 1
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [bld_mason_t1]
+        any-of: []
+        cx: 228
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.02, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.5, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_mason_t3a
+        name: "Grand Blueprint"
+        description: "Plan monumental works and waste almost nothing. +1.0 Mining Efficiency, +5% Proc Chance"
+        icon: st_ico_b_mason
+        branch: 1
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [bld_mason_t2a]
+        any-of: []
+        cx: 316
+        cy: 189
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.05, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_mason_t3b
+        name: "Master Joinery"
+        description: "Fit timber and stone with flawless precision. +2% Move Speed, +0.5 Luck, +2.0s Active Duration"
+        icon: st_ico_b_reach
+        branch: 1
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [bld_mason_t2b]
+        any-of: []
+        cx: 316
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.02, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_mason_keystone
+        name: "Grand Architect"
+        description: "Direct an unending workshop of perfect builds. +2.0 Max Health, +1.5 Mining Efficiency, +8% Proc Chance, +5% XP Gain Keystone unlocked."
+        icon: st_ico_b_crown
+        branch: 1
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [bld_mason_t3a, bld_mason_t3b]
+        cx: 406
+        cy: 207
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.5, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.08, xpMultiplierBonus: 0.05, thornsReflectPct: 0.0, keystoneId: "builder_mason_keystone" }
+      - id: bld_fort_t1
+        name: "Brick Ward"
+        description: "Lay a sturdy foundation beneath your plate. +1.0 Armor, +0.5 Armor Toughness"
+        icon: st_ico_b_fort
+        branch: 2
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [bld_root]
+        any-of: []
+        cx: 140
+        cy: 282
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.5, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_fort_t2a
+        name: "Blast Ward"
+        description: "Absorb sudden blasts with layered masonry. +2.0 Max Health, +1.0 Armor"
+        icon: st_ico_b_fort
+        branch: 2
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [bld_fort_t1]
+        any-of: []
+        cx: 228
+        cy: 264
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_fort_t2b
+        name: "Structural Resolve"
+        description: "Stand firm when shockwaves shake the floor. +1.5 Armor, +1.0 Safe Fall"
+        icon: st_ico_b_reach
+        branch: 2
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [bld_fort_t1]
+        any-of: []
+        cx: 228
+        cy: 300
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.5, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 1.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_fort_t3a
+        name: "Rampart Pulse"
+        description: "Sustain your focus like a living wall. +1.0 Armor Toughness, +2.0s Active Duration"
+        icon: st_ico_b_fort
+        branch: 2
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [bld_fort_t2a]
+        any-of: []
+        cx: 316
+        cy: 264
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 1.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_fort_t3b
+        name: "Vital Masonry"
+        description: "Bind living stone into your own endurance. +2.0 Max Health, -2.0s Active Cooldown"
+        icon: st_ico_b_reach
+        branch: 2
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [bld_fort_t2b]
+        any-of: []
+        cx: 316
+        cy: 300
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_fort_keystone
+        name: "Bastion Builder"
+        description: "Become the unyielding heart of any stronghold. +3.0 Max Health, +2.0 Armor, +1.0 Armor Toughness, +3.0s Active Duration Keystone unlocked."
+        icon: st_ico_b_crown
+        branch: 2
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [bld_fort_t3a, bld_fort_t3b]
+        cx: 406
+        cy: 282
+        bonus: { maxHealth: 3.0, attackDamage: 0.0, speedScalar: 0.0, armor: 2.0, armorToughness: 1.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 3.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "builder_fort_keystone" }
+      - id: bld_bridge_ab
+        name: "Scaffold Foundry"
+        description: "Blend sky scaffolds with mason economy. +1.0 Mining Efficiency, +0.5 Luck, +1.0 Active Radius"
+        icon: st_ico_b_sky
+        branch: -1
+        tier: 2
+        slot: bridge_ab
+        cost: 1
+        keystone: false
+        prerequisites: [bld_sky_t1, bld_mason_t1]
+        any-of: []
+        cx: 184
+        cy: 169
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 1.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: bld_bridge_bc
+        name: "Keystone Bulwark"
+        description: "Combine mason craft with fortifier armor. +1.0 Armor, +0.5 Luck, +2.0s Active Duration"
+        icon: st_ico_b_mason
+        branch: -1
+        tier: 2
+        slot: bridge_bc
+        cost: 1
+        keystone: false
+        prerequisites: [bld_mason_t1, bld_fort_t1]
+        any-of: []
+        cx: 184
+        cy: 245
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+  miner:
+    name: Miner
+    accent: "#4CC9F0"
+    secondary: "#B8F0FF"
+    crest: crest_miner
+    branches:
+      - { id: vein, name: "Veinbreaker", description: "Ore bonus procs, mining speed and Vein Surge power.", icon: st_ico_m_vein }
+      - { id: deep, name: "Deepwalker", description: "Deep-cave vitality, armor and safe descent.", icon: st_ico_m_deep }
+      - { id: geo, name: "Geologist", description: "Fortune, XP surges and rapid cooldowns.", icon: st_ico_m_geo }
+    nodes:
+      - id: min_root
+        name: "Delver's Origin"
+        description: "The first spark struck beneath the mountain. Auto-unlocked on binding this class. Core origin of all three specialization paths."
+        icon: st_ico_m_core
+        branch: -1
+        tier: 0
+        slot: root
+        cost: 0
+        keystone: false
+        prerequisites: []
+        any-of: []
+        cx: 52
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_vein_t1
+        name: "Prospector's Edge"
+        description: "Read the rock and chase every glittering seam. +1.0 Mining Efficiency, +5% Proc Chance"
+        icon: st_ico_m_vein
+        branch: 0
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [min_root]
+        any-of: []
+        cx: 140
+        cy: 132
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.05, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_vein_t2a
+        name: "Vein Sense"
+        description: "Feel hidden clusters humming through stone. +0.5 Luck, +8% Proc Chance"
+        icon: st_ico_m_vein
+        branch: 0
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [min_vein_t1]
+        any-of: []
+        cx: 228
+        cy: 114
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.08, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_vein_t2b
+        name: "Rapid Bore"
+        description: "Tear through tunnels in a blur of sparks. +1.5 Mining Efficiency, -2.0s Active Cooldown"
+        icon: st_ico_m_blast
+        branch: 0
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [min_vein_t1]
+        any-of: []
+        cx: 228
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.5, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_vein_t3a
+        name: "Motherlode Rhythm"
+        description: "Keep a steady strike that never wastes a swing. +1.0 Mining Efficiency, +9% Proc Chance"
+        icon: st_ico_m_vein
+        branch: 0
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [min_vein_t2a]
+        any-of: []
+        cx: 316
+        cy: 114
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.09, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_vein_t3b
+        name: "Surge Striker"
+        description: "Channel Vein Surge into relentless momentum. +0.5 Attack Damage, +3.0s Active Duration"
+        icon: st_ico_m_blast
+        branch: 0
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [min_vein_t2b]
+        any-of: []
+        cx: 316
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 0.5, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 3.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_vein_keystone
+        name: "Motherlode"
+        description: "Unearth a legendary cache on every expedition. +2.0 Mining Efficiency, +1.0 Luck, +3.0s Active Duration, +10% Proc Chance Keystone unlocked."
+        icon: st_ico_m_crown
+        branch: 0
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [min_vein_t3a, min_vein_t3b]
+        cx: 406
+        cy: 132
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 2.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 3.0, activeRadiusBonus: 0.0, procChanceBonus: 0.1, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "miner_vein_keystone" }
+      - id: min_deep_t1
+        name: "Deep Lungs"
+        description: "Breathe easy far below the surface. +2.0 Max Health, +1.0 Safe Fall"
+        icon: st_ico_m_deep
+        branch: 1
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [min_root]
+        any-of: []
+        cx: 140
+        cy: 207
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 1.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_deep_t2a
+        name: "Ravine Resolve"
+        description: "Shrug off falls and cave-ins with grit. +2.0 Max Health, +1.0 Armor"
+        icon: st_ico_m_deep
+        branch: 1
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [min_deep_t1]
+        any-of: []
+        cx: 228
+        cy: 189
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_deep_t2b
+        name: "Night Stalker"
+        description: "Slip through the dark without a sound. +2% Move Speed, +8% Sneak Speed"
+        icon: st_ico_m_blast
+        branch: 1
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [min_deep_t1]
+        any-of: []
+        cx: 228
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.02, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.08, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_deep_t3a
+        name: "Abyssal Plating"
+        description: "Wrap yourself in pressure-forged armor. +2.0 Armor, +1.0 Armor Toughness"
+        icon: st_ico_m_deep
+        branch: 1
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [min_deep_t2a]
+        any-of: []
+        cx: 316
+        cy: 189
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 2.0, armorToughness: 1.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_deep_t3b
+        name: "Caveborne Agility"
+        description: "Leap chasms and land with catlike ease. +4% Move Speed, +3.0 Safe Fall"
+        icon: st_ico_m_blast
+        branch: 1
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [min_deep_t2b]
+        any-of: []
+        cx: 316
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.04, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 3.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_deep_keystone
+        name: "Abyssal Delver"
+        description: "Walk the deepest ruins untouched by fear. +4.0 Max Health, +2.0 Armor, +1.5 Armor Toughness, +4.0 Safe Fall Keystone unlocked."
+        icon: st_ico_m_crown
+        branch: 1
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [min_deep_t3a, min_deep_t3b]
+        cx: 406
+        cy: 207
+        bonus: { maxHealth: 4.0, attackDamage: 0.0, speedScalar: 0.0, armor: 2.0, armorToughness: 1.5, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 4.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "miner_deep_keystone" }
+      - id: min_geo_t1
+        name: "Gem Intuition"
+        description: "Spot rare gems before your pick even swings. +1.5 Luck, +5% XP Gain"
+        icon: st_ico_m_geo
+        branch: 2
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [min_root]
+        any-of: []
+        cx: 140
+        cy: 282
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.05, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_geo_t2a
+        name: "Crystal Resonance"
+        description: "Tune your tools to vibrant mineral veins. +1.5 Luck, +5% Proc Chance"
+        icon: st_ico_m_geo
+        branch: 2
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [min_geo_t1]
+        any-of: []
+        cx: 228
+        cy: 264
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.05, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_geo_t2b
+        name: "Measured Excavation"
+        description: "Conserve energy with calculated mining bursts. +1.0 Mining Efficiency, -3.0s Active Cooldown"
+        icon: st_ico_m_blast
+        branch: 2
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [min_geo_t1]
+        any-of: []
+        cx: 228
+        cy: 300
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 3.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_geo_t3a
+        name: "Prismatic Vein"
+        description: "Turn each strike into a rainbow of reward. +2.0 Luck, +8% XP Gain"
+        icon: st_ico_m_geo
+        branch: 2
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [min_geo_t2a]
+        any-of: []
+        cx: 316
+        cy: 264
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 2.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.08, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_geo_t3b
+        name: "Surveyor's Tempo"
+        description: "Map a whole cave system and move through it fast. +3% Move Speed, -3.0s Active Cooldown"
+        icon: st_ico_m_blast
+        branch: 2
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [min_geo_t2b]
+        any-of: []
+        cx: 316
+        cy: 300
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.03, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 3.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_geo_keystone
+        name: "Crystal Seeker"
+        description: "Hear every crystal singing beneath the earth. +1.5 Mining Efficiency, +3.0 Luck, -4.0s Active Cooldown, +10% XP Gain Keystone unlocked."
+        icon: st_ico_m_crown
+        branch: 2
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [min_geo_t3a, min_geo_t3b]
+        cx: 406
+        cy: 282
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.5, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 3.0, activeCooldownReductionSec: 4.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.1, thornsReflectPct: 0.0, keystoneId: "miner_geo_keystone" }
+      - id: min_bridge_ab
+        name: "Tectonic Grit"
+        description: "Unite vein strikes with deep-cave toughness. +1.0 Max Health, +1.0 Armor, +1.0 Mining Efficiency"
+        icon: st_ico_m_vein
+        branch: -1
+        tier: 2
+        slot: bridge_ab
+        cost: 1
+        keystone: false
+        prerequisites: [min_vein_t1, min_deep_t1]
+        any-of: []
+        cx: 184
+        cy: 169
+        bonus: { maxHealth: 1.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.0, miningEfficiency: 1.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: min_bridge_bc
+        name: "Stratum Scholar"
+        description: "Study deep strata for fortune and insight. +1.0 Mining Efficiency, +1.0 Luck, +5% XP Gain"
+        icon: st_ico_m_deep
+        branch: -1
+        tier: 2
+        slot: bridge_bc
+        cost: 1
+        keystone: false
+        prerequisites: [min_deep_t1, min_geo_t1]
+        any-of: []
+        cx: 184
+        cy: 245
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.05, thornsReflectPct: 0.0, keystoneId: "" }
+  farmer:
+    name: Farmer
+    accent: "#52D17B"
+    secondary: "#B8F5CA"
+    crest: crest_farmer
+    branches:
+      - { id: bloom, name: "Botanist", description: "Verdant Bloom radius, duration and cooldown.", icon: st_ico_f_bloom }
+      - { id: harvest, name: "Harvester", description: "Crop yield procs, XP gain and reaping speed.", icon: st_ico_f_harvest }
+      - { id: shepherd, name: "Shepherd", description: "Speed, vitality, luck and animal kinship.", icon: st_ico_f_shepherd }
+    nodes:
+      - id: frm_root
+        name: "Steward's Origin"
+        description: "The first seed planted in patient soil. Auto-unlocked on binding this class. Core origin of all three specialization paths."
+        icon: st_ico_f_core
+        branch: -1
+        tier: 0
+        slot: root
+        cost: 0
+        keystone: false
+        prerequisites: []
+        any-of: []
+        cx: 52
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_bloom_t1
+        name: "Seed Whisper"
+        description: "Coax seeds awake with a gentle pulse. +1.0 Active Radius, +3% XP Gain"
+        icon: st_ico_f_bloom
+        branch: 0
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [frm_root]
+        any-of: []
+        cx: 140
+        cy: 132
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 1.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.03, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_bloom_t2a
+        name: "Bloom Surge"
+        description: "Expand your growth aura across the field. +2.0s Active Duration, +1.0 Active Radius"
+        icon: st_ico_f_bloom
+        branch: 0
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [frm_bloom_t1]
+        any-of: []
+        cx: 228
+        cy: 114
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 1.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_bloom_t2b
+        name: "Quickened Soil"
+        description: "Enrich earth so blooms answer sooner. +2% Move Speed, -2.0s Active Cooldown"
+        icon: st_ico_f_rain
+        branch: 0
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [frm_bloom_t1]
+        any-of: []
+        cx: 228
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.02, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_bloom_t3a
+        name: "Verdant Echo"
+        description: "Send rippling life through every furrow. +1.5 Active Radius, +5% Proc Chance"
+        icon: st_ico_f_bloom
+        branch: 0
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [frm_bloom_t2a]
+        any-of: []
+        cx: 316
+        cy: 114
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 1.5, procChanceBonus: 0.05, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_bloom_t3b
+        name: "Sunlit Rhythm"
+        description: "Match the sun with tireless cadence. -2.0s Active Cooldown, +2.0s Active Duration"
+        icon: st_ico_f_rain
+        branch: 0
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [frm_bloom_t2b]
+        any-of: []
+        cx: 316
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_bloom_keystone
+        name: "Worldtree Bloom"
+        description: "Awaken fields in an instant with ancient growth. -2.0s Active Cooldown, +3.0s Active Duration, +2.0 Active Radius, +5% XP Gain Keystone unlocked."
+        icon: st_ico_f_crown
+        branch: 0
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [frm_bloom_t3a, frm_bloom_t3b]
+        cx: 406
+        cy: 132
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 3.0, activeRadiusBonus: 2.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.05, thornsReflectPct: 0.0, keystoneId: "farmer_bloom_keystone" }
+      - id: frm_harvest_t1
+        name: "Keen Sickle"
+        description: "Cut cleanly so not a grain goes to waste. +5% Proc Chance, +3% XP Gain"
+        icon: st_ico_f_harvest
+        branch: 1
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [frm_root]
+        any-of: []
+        cx: 140
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.05, xpMultiplierBonus: 0.03, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_harvest_t2a
+        name: "Bumper Crop"
+        description: "Gather heaping baskets from every harvest. +0.5 Luck, +6% Proc Chance"
+        icon: st_ico_f_harvest
+        branch: 1
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [frm_harvest_t1]
+        any-of: []
+        cx: 228
+        cy: 189
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.06, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_harvest_t2b
+        name: "Golden Grain"
+        description: "Shine with the promise of a perfect season. +0.5 Attack Damage, +4% XP Gain"
+        icon: st_ico_f_rain
+        branch: 1
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [frm_harvest_t1]
+        any-of: []
+        cx: 228
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.5, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.04, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_harvest_t3a
+        name: "Bountiful Cut"
+        description: "Every swing yields more than expected. +1.0 Luck, +7% Proc Chance"
+        icon: st_ico_f_harvest
+        branch: 1
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [frm_harvest_t2a]
+        any-of: []
+        cx: 316
+        cy: 189
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.07, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_harvest_t3b
+        name: "Reaper's Cadence"
+        description: "Move through rows with effortless rhythm. -2.0s Active Cooldown, +5% XP Gain"
+        icon: st_ico_f_rain
+        branch: 1
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [frm_harvest_t2b]
+        any-of: []
+        cx: 316
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.05, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_harvest_keystone
+        name: "Golden Scythe"
+        description: "Sweep the harvest like a golden storm. +1.0 Attack Damage, +1.0 Luck, +7% Proc Chance, +8% XP Gain Keystone unlocked."
+        icon: st_ico_f_crown
+        branch: 1
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [frm_harvest_t3a, frm_harvest_t3b]
+        cx: 406
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 1.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.07, xpMultiplierBonus: 0.08, thornsReflectPct: 0.0, keystoneId: "farmer_harvest_keystone" }
+      - id: frm_shepherd_t1
+        name: "Field Runner"
+        description: "Sprint along fence lines with boundless energy. +4% Move Speed, +1.0 Safe Fall"
+        icon: st_ico_f_shepherd
+        branch: 2
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [frm_root]
+        any-of: []
+        cx: 140
+        cy: 282
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.04, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 1.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_shepherd_t2a
+        name: "Herd Vitality"
+        description: "Draw strength from the health of your flock. +2.0 Max Health, +0.5 Armor"
+        icon: st_ico_f_shepherd
+        branch: 2
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [frm_shepherd_t1]
+        any-of: []
+        cx: 228
+        cy: 264
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.5, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_shepherd_t2b
+        name: "Forager's Luck"
+        description: "Find wild bounty on every hedge and hill. +2% Move Speed, +1.5 Luck"
+        icon: st_ico_f_rain
+        branch: 2
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [frm_shepherd_t1]
+        any-of: []
+        cx: 228
+        cy: 300
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.02, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_shepherd_t3a
+        name: "Pastoral Guard"
+        description: "Protect your pastures with calm vigilance. +2.0 Max Health, +1.5 Armor"
+        icon: st_ico_f_shepherd
+        branch: 2
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [frm_shepherd_t2a]
+        any-of: []
+        cx: 316
+        cy: 264
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.5, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_shepherd_t3b
+        name: "Nature's Stride"
+        description: "Roam freely over any terrain unharmed. +5% Move Speed, +2.0 Safe Fall"
+        icon: st_ico_f_rain
+        branch: 2
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [frm_shepherd_t2b]
+        any-of: []
+        cx: 316
+        cy: 300
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.05, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 2.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_shepherd_keystone
+        name: "Nature's Warden"
+        description: "Become the living guardian of the green wilds. +3.0 Max Health, +6% Move Speed, +1.5 Armor, +2.0 Luck Keystone unlocked."
+        icon: st_ico_f_crown
+        branch: 2
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [frm_shepherd_t3a, frm_shepherd_t3b]
+        cx: 406
+        cy: 282
+        bonus: { maxHealth: 3.0, attackDamage: 0.0, speedScalar: 0.06, armor: 1.5, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 2.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "farmer_shepherd_keystone" }
+      - id: frm_bridge_ab
+        name: "Greenhouse Cycle"
+        description: "Cycle blooms and harvests in perfect harmony. +0.5 Luck, -2.0s Active Cooldown, +5% XP Gain"
+        icon: st_ico_f_bloom
+        branch: -1
+        tier: 2
+        slot: bridge_ab
+        cost: 1
+        keystone: false
+        prerequisites: [frm_bloom_t1, frm_harvest_t1]
+        any-of: []
+        cx: 184
+        cy: 169
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.5, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.05, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: frm_bridge_bc
+        name: "Harvest Home"
+        description: "Blend reaping and pastoral resilience. +2.0 Max Health, +3% Move Speed, +1.0 Luck"
+        icon: st_ico_f_harvest
+        branch: -1
+        tier: 2
+        slot: bridge_bc
+        cost: 1
+        keystone: false
+        prerequisites: [frm_harvest_t1, frm_shepherd_t1]
+        any-of: []
+        cx: 184
+        cy: 245
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.03, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+  armorer:
+    name: Armorer
+    accent: "#E06C75"
+    secondary: "#F7B8BE"
+    crest: crest_armorer
+    branches:
+      - { id: jugg, name: "Juggernaut", description: "Massive health, armor toughness and Bulwark duration.", icon: st_ico_a_jugg }
+      - { id: smith, name: "Blacksmith", description: "Armor durability negation, attack power and forging.", icon: st_ico_a_smith }
+      - { id: sentinel, name: "Sentinel", description: "Thorns reflection, armor and Bulwark cadence.", icon: st_ico_a_sent }
+    nodes:
+      - id: arm_root
+        name: "Forgemaster's Origin"
+        description: "The first plate hammered into shape. Auto-unlocked on binding this class. Core origin of all three specialization paths."
+        icon: st_ico_a_core
+        branch: -1
+        tier: 0
+        slot: root
+        cost: 0
+        keystone: false
+        prerequisites: []
+        any-of: []
+        cx: 52
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_jugg_t1
+        name: "Iron Hide"
+        description: "Harden your skin like cooled plate steel. +2.0 Max Health, +1.0 Armor"
+        icon: st_ico_a_jugg
+        branch: 0
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [arm_root]
+        any-of: []
+        cx: 140
+        cy: 132
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_jugg_t2a
+        name: "Titan Frame"
+        description: "Build a frame that ignores crushing blows. +3.0 Max Health, +1.0 Armor Toughness"
+        icon: st_ico_a_jugg
+        branch: 0
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [arm_jugg_t1]
+        any-of: []
+        cx: 228
+        cy: 114
+        bonus: { maxHealth: 3.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 1.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_jugg_t2b
+        name: "Unmoving Stance"
+        description: "Plant your feet and let the world break first. +1.5 Armor, +1.0 Safe Fall"
+        icon: st_ico_a_heart
+        branch: 0
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [arm_jugg_t1]
+        any-of: []
+        cx: 228
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.5, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 1.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_jugg_t3a
+        name: "Colossal Vitality"
+        description: "Fill with the endurance of a walking fortress. +3.0 Max Health, +1.0 Armor"
+        icon: st_ico_a_jugg
+        branch: 0
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [arm_jugg_t2a]
+        any-of: []
+        cx: 316
+        cy: 114
+        bonus: { maxHealth: 3.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_jugg_t3b
+        name: "Bulwark Endurance"
+        description: "Hold Tempered Bulwark far beyond normal limits. +1.0 Armor Toughness, +3.0s Active Duration"
+        icon: st_ico_a_heart
+        branch: 0
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [arm_jugg_t2b]
+        any-of: []
+        cx: 316
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 1.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 3.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_jugg_keystone
+        name: "Unbreakable Titan"
+        description: "Stand invincible at the front of every battle. +5.0 Max Health, +2.0 Armor Toughness, +3.0s Active Duration Keystone unlocked."
+        icon: st_ico_a_crown
+        branch: 0
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [arm_jugg_t3a, arm_jugg_t3b]
+        cx: 406
+        cy: 132
+        bonus: { maxHealth: 5.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 2.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 3.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "armorer_jugg_keystone" }
+      - id: arm_smith_t1
+        name: "Temper Strike"
+        description: "Strike harder with freshly tempered steel. +0.75 Attack Damage, +5% Proc Chance"
+        icon: st_ico_a_smith
+        branch: 1
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [arm_root]
+        any-of: []
+        cx: 140
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.75, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.05, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_smith_t2a
+        name: "Folded Steel"
+        description: "Layer metal so gear resists every scrape. +1.0 Armor, +7% Proc Chance"
+        icon: st_ico_a_smith
+        branch: 1
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [arm_smith_t1]
+        any-of: []
+        cx: 228
+        cy: 189
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.07, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_smith_t2b
+        name: "Hammer Rhythm"
+        description: "Swing with a smith's steady driving beat. +0.75 Attack Damage, -2.0s Active Cooldown"
+        icon: st_ico_a_heart
+        branch: 1
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [arm_smith_t1]
+        any-of: []
+        cx: 228
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.75, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_smith_t3a
+        name: "Master's Edge"
+        description: "Hone each edge to a perfect killing line. +1.0 Attack Damage, +8% Proc Chance"
+        icon: st_ico_a_smith
+        branch: 1
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [arm_smith_t2a]
+        any-of: []
+        cx: 316
+        cy: 189
+        bonus: { maxHealth: 0.0, attackDamage: 1.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.08, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_smith_t3b
+        name: "Anvil Cadence"
+        description: "Strike sparks from ore with practiced speed. +1.0 Mining Efficiency, -2.0s Active Cooldown"
+        icon: st_ico_a_heart
+        branch: 1
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [arm_smith_t2b]
+        any-of: []
+        cx: 316
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_smith_keystone
+        name: "Masterwork Forge"
+        description: "Forge gear that never dulls and never breaks. +1.5 Attack Damage, +1.5 Armor, +2.0s Active Duration, +5% Proc Chance Keystone unlocked."
+        icon: st_ico_a_crown
+        branch: 1
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [arm_smith_t3a, arm_smith_t3b]
+        cx: 406
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 1.5, speedScalar: 0.0, armor: 1.5, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.05, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "armorer_smith_keystone" }
+      - id: arm_sentinel_t1
+        name: "Thorned Plate"
+        description: "Rivet barbed studs across your armor. +0.5 Armor, +10% Thorns Reflect"
+        icon: st_ico_a_sent
+        branch: 2
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [arm_root]
+        any-of: []
+        cx: 140
+        cy: 282
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.5, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.1, keystoneId: "" }
+      - id: arm_sentinel_t2a
+        name: "Retaliating Guard"
+        description: "Answer every blow with biting steel. +1.0 Armor, +12% Thorns Reflect"
+        icon: st_ico_a_sent
+        branch: 2
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [arm_sentinel_t1]
+        any-of: []
+        cx: 228
+        cy: 264
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.12, keystoneId: "" }
+      - id: arm_sentinel_t2b
+        name: "Aegis Pulse"
+        description: "Pulse your shield with renewed tempo. -2.0s Active Cooldown, +2.0s Active Duration"
+        icon: st_ico_a_heart
+        branch: 2
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [arm_sentinel_t1]
+        any-of: []
+        cx: 228
+        cy: 300
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_sentinel_t3a
+        name: "Spiked Carapace"
+        description: "Turn your armor into a cruel defensive shell. +1.0 Armor Toughness, +15% Thorns Reflect"
+        icon: st_ico_a_sent
+        branch: 2
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [arm_sentinel_t2a]
+        any-of: []
+        cx: 316
+        cy: 264
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 1.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.15, keystoneId: "" }
+      - id: arm_sentinel_t3b
+        name: "Bulwark Beat"
+        description: "Keep your defensive stance rolling without pause. +2.0 Max Health, -3.0s Active Cooldown"
+        icon: st_ico_a_heart
+        branch: 2
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [arm_sentinel_t2b]
+        any-of: []
+        cx: 316
+        cy: 300
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 3.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_sentinel_keystone
+        name: "Aegis Sentinel"
+        description: "Radiate an unbreakable thorned aegis of light. +2.0 Max Health, +2.5 Armor, +3.0s Active Duration, +20% Thorns Reflect Keystone unlocked."
+        icon: st_ico_a_crown
+        branch: 2
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [arm_sentinel_t3a, arm_sentinel_t3b]
+        cx: 406
+        cy: 282
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 2.5, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 3.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.2, keystoneId: "armorer_sentinel_keystone" }
+      - id: arm_bridge_ab
+        name: "Forged Colossus"
+        description: "Join juggernaut bulk with master smithing. +2.0 Max Health, +0.75 Attack Damage, +1.0 Armor Toughness"
+        icon: st_ico_a_jugg
+        branch: -1
+        tier: 2
+        slot: bridge_ab
+        cost: 1
+        keystone: false
+        prerequisites: [arm_jugg_t1, arm_smith_t1]
+        any-of: []
+        cx: 184
+        cy: 169
+        bonus: { maxHealth: 2.0, attackDamage: 0.75, speedScalar: 0.0, armor: 0.0, armorToughness: 1.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: arm_bridge_bc
+        name: "Tempered Retort"
+        description: "Carry a smith's edge into every reflection. +1.5 Armor, +2.0s Active Duration, +10% Thorns Reflect"
+        icon: st_ico_a_smith
+        branch: -1
+        tier: 2
+        slot: bridge_bc
+        cost: 1
+        keystone: false
+        prerequisites: [arm_smith_t1, arm_sentinel_t1]
+        any-of: []
+        cx: 184
+        cy: 245
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.5, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.1, keystoneId: "" }
+  trapper:
+    name: Trapper
+    accent: "#A77BFF"
+    secondary: "#DEC9FF"
+    crest: crest_trapper
+    branches:
+      - { id: shadow, name: "Shadowstep", description: "Sneak speed, stealth duration and ambush damage.", icon: st_ico_t_shadow }
+      - { id: tinker, name: "Tinkerer", description: "Salvage procs, cooldowns and agile speed.", icon: st_ico_t_tinker }
+      - { id: saboteur, name: "Saboteur", description: "Snare radius, slowness, weakness and safe falling.", icon: st_ico_t_sabo }
+    nodes:
+      - id: trp_root
+        name: "Tactician's Origin"
+        description: "The first trap set along a quiet trail. Auto-unlocked on binding this class. Core origin of all three specialization paths."
+        icon: st_ico_t_core
+        branch: -1
+        tier: 0
+        slot: root
+        cost: 0
+        keystone: false
+        prerequisites: []
+        any-of: []
+        cx: 52
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_shadow_t1
+        name: "Soft Tread"
+        description: "Walk on silent feet across any floor. +3% Move Speed, +12% Sneak Speed"
+        icon: st_ico_t_shadow
+        branch: 0
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [trp_root]
+        any-of: []
+        cx: 140
+        cy: 132
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.03, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.12, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_shadow_t2a
+        name: "Veiled Step"
+        description: "Lengthen your stealth long enough to vanish. +10% Sneak Speed, +2.0s Active Duration"
+        icon: st_ico_t_shadow
+        branch: 0
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [trp_shadow_t1]
+        any-of: []
+        cx: 228
+        cy: 114
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.1, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_shadow_t2b
+        name: "Ambush Edge"
+        description: "Strike from the shadows with cruel precision. +1.0 Attack Damage, +3% Move Speed"
+        icon: st_ico_t_web
+        branch: 0
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [trp_shadow_t1]
+        any-of: []
+        cx: 228
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 1.0, speedScalar: 0.03, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_shadow_t3a
+        name: "Phantom Stride"
+        description: "Phase through danger like a passing mist. +5% Move Speed, +3.0s Active Duration"
+        icon: st_ico_t_shadow
+        branch: 0
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [trp_shadow_t2a]
+        any-of: []
+        cx: 316
+        cy: 114
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.05, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 3.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_shadow_t3b
+        name: "Silent Fang"
+        description: "Bite deep from hidden angles and land safely. +1.5 Attack Damage, +2.0 Safe Fall"
+        icon: st_ico_t_web
+        branch: 0
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [trp_shadow_t2b]
+        any-of: []
+        cx: 316
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 1.5, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 2.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_shadow_keystone
+        name: "Phantom Blade"
+        description: "Become a wraith whose first cut ends the fight. +2.0 Attack Damage, +4% Move Speed, +15% Sneak Speed, +3.0s Active Duration Keystone unlocked."
+        icon: st_ico_t_crown
+        branch: 0
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [trp_shadow_t3a, trp_shadow_t3b]
+        cx: 406
+        cy: 132
+        bonus: { maxHealth: 0.0, attackDamage: 2.0, speedScalar: 0.04, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.15, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 3.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "trapper_shadow_keystone" }
+      - id: trp_tinker_t1
+        name: "Field Salvage"
+        description: "Strip useful parts from every fallen foe. +0.5 Luck, +5% Proc Chance"
+        icon: st_ico_t_tinker
+        branch: 1
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [trp_root]
+        any-of: []
+        cx: 140
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.05, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_tinker_t2a
+        name: "Gadget Tuning"
+        description: "Keep every contraption purring at peak rate. +0.5 Mining Efficiency, -3.0s Active Cooldown"
+        icon: st_ico_t_tinker
+        branch: 1
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [trp_tinker_t1]
+        any-of: []
+        cx: 228
+        cy: 189
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.5, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 3.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_tinker_t2b
+        name: "Scrap Sense"
+        description: "Spot valuable scrap before it hits the ground. +3% Move Speed, +6% Proc Chance"
+        icon: st_ico_t_web
+        branch: 1
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [trp_tinker_t1]
+        any-of: []
+        cx: 228
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.03, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.06, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_tinker_t3a
+        name: "Clockwork Reflex"
+        description: "Wind up your devices faster than ever. +0.5 Attack Damage, -3.0s Active Cooldown"
+        icon: st_ico_t_tinker
+        branch: 1
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [trp_tinker_t2a]
+        any-of: []
+        cx: 316
+        cy: 189
+        bonus: { maxHealth: 0.0, attackDamage: 0.5, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 3.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_tinker_t3b
+        name: "Jury-Rigged Gear"
+        description: "Hold together a pack full of deadly tricks. +1.0 Luck, +7% Proc Chance"
+        icon: st_ico_t_web
+        branch: 1
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [trp_tinker_t2b]
+        any-of: []
+        cx: 316
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.07, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_tinker_keystone
+        name: "Master Gadgeteer"
+        description: "Deploy a swarm of ingenious traps on command. +5% Move Speed, -4.0s Active Cooldown, +7% Proc Chance, +5% XP Gain Keystone unlocked."
+        icon: st_ico_t_crown
+        branch: 1
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [trp_tinker_t3a, trp_tinker_t3b]
+        cx: 406
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.05, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 4.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.07, xpMultiplierBonus: 0.05, thornsReflectPct: 0.0, keystoneId: "trapper_tinker_keystone" }
+      - id: trp_saboteur_t1
+        name: "Tripwire Web"
+        description: "Stretch your first snare across the path. +0.5 Armor, +1.0 Active Radius"
+        icon: st_ico_t_sabo
+        branch: 2
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [trp_root]
+        any-of: []
+        cx: 140
+        cy: 282
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.5, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 1.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_saboteur_t2a
+        name: "Snare Reach"
+        description: "Extend your trap field to catch distant runners. +2.0s Active Duration, +1.0 Active Radius"
+        icon: st_ico_t_sabo
+        branch: 2
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [trp_saboteur_t1]
+        any-of: []
+        cx: 228
+        cy: 264
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 1.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_saboteur_t2b
+        name: "Weakpoint Brew"
+        description: "Coat traps with a nasty weakening venom. +0.75 Attack Damage, +2.0 Safe Fall"
+        icon: st_ico_t_web
+        branch: 2
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [trp_saboteur_t1]
+        any-of: []
+        cx: 228
+        cy: 300
+        bonus: { maxHealth: 0.0, attackDamage: 0.75, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 2.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_saboteur_t3a
+        name: "Binding Webs"
+        description: "Wrap all nearby foes in thick clinging silk. -2.0s Active Cooldown, +1.5 Active Radius"
+        icon: st_ico_t_sabo
+        branch: 2
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [trp_saboteur_t2a]
+        any-of: []
+        cx: 316
+        cy: 264
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 1.5, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_saboteur_t3b
+        name: "Crippling Toxin"
+        description: "Leave snared enemies too weak to fight back. +1.0 Attack Damage, +2.0 Safe Fall"
+        icon: st_ico_t_web
+        branch: 2
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [trp_saboteur_t2b]
+        any-of: []
+        cx: 316
+        cy: 300
+        bonus: { maxHealth: 0.0, attackDamage: 1.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 2.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_saboteur_keystone
+        name: "Web Weaver"
+        description: "Blanket the battlefield in inescapable living webs. +1.0 Attack Damage, +3.0 Safe Fall, +3.0s Active Duration, +2.0 Active Radius Keystone unlocked."
+        icon: st_ico_t_crown
+        branch: 2
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [trp_saboteur_t3a, trp_saboteur_t3b]
+        cx: 406
+        cy: 282
+        bonus: { maxHealth: 0.0, attackDamage: 1.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 3.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 3.0, activeRadiusBonus: 2.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "trapper_sabo_keystone" }
+      - id: trp_bridge_ab
+        name: "Ghost in the Machine"
+        description: "Move unseen while your gadgets work overtime. +1.0 Attack Damage, +8% Sneak Speed, -2.0s Active Cooldown"
+        icon: st_ico_t_shadow
+        branch: -1
+        tier: 2
+        slot: bridge_ab
+        cost: 1
+        keystone: false
+        prerequisites: [trp_shadow_t1, trp_tinker_t1]
+        any-of: []
+        cx: 184
+        cy: 169
+        bonus: { maxHealth: 0.0, attackDamage: 1.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.08, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: trp_bridge_bc
+        name: "Junkyard Snare"
+        description: "Build brutal snares from salvaged scrap. +1.0 Armor, +1.0 Luck, +1.0 Active Radius"
+        icon: st_ico_t_tinker
+        branch: -1
+        tier: 2
+        slot: bridge_bc
+        cost: 1
+        keystone: false
+        prerequisites: [trp_tinker_t1, trp_saboteur_t1]
+        any-of: []
+        cx: 184
+        cy: 245
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 1.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+  normal:
+    name: Normal
+    accent: "#C8D0E0"
+    secondary: "#EBF0FA"
+    crest: crest_normal
+    branches:
+      - { id: path, name: "Pathfinder", description: "Movement speed, safe falls and extended reach.", icon: st_ico_n_path }
+      - { id: scholar, name: "Scholar", description: "XP gain, luck and mining efficiency.", icon: st_ico_n_scholar }
+      - { id: survivor, name: "Survivor", description: "Second Wind healing, health, armor and cooldowns.", icon: st_ico_n_surv }
+    nodes:
+      - id: nrm_root
+        name: "Wanderer's Origin"
+        description: "The first road walked with nothing but wit. Auto-unlocked on binding this class. Core origin of all three specialization paths."
+        icon: st_ico_n_core
+        branch: -1
+        tier: 0
+        slot: root
+        cost: 0
+        keystone: false
+        prerequisites: []
+        any-of: []
+        cx: 52
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_path_t1
+        name: "Trail Sense"
+        description: "Read the land and move with easy purpose. +4% Move Speed, +1.5 Safe Fall"
+        icon: st_ico_n_path
+        branch: 0
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_root]
+        any-of: []
+        cx: 140
+        cy: 132
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.04, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 1.5, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_path_t2a
+        name: "Horizon Stride"
+        description: "Cover ground faster than any caravan. +5% Move Speed, +0.5 Block Reach"
+        icon: st_ico_n_path
+        branch: 0
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_path_t1]
+        any-of: []
+        cx: 228
+        cy: 114
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.05, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.5, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_path_t2b
+        name: "Cliff Runner"
+        description: "Skitter along ledges without fear. +3.0 Safe Fall, +6% Sneak Speed"
+        icon: st_ico_n_luck
+        branch: 0
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_path_t1]
+        any-of: []
+        cx: 228
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 3.0, sneakSpeed: 0.06, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_path_t3a
+        name: "Wayfarer's Reach"
+        description: "Touch far horizons and distant ledges. +4% Move Speed, +1.0 Block Reach"
+        icon: st_ico_n_path
+        branch: 0
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_path_t2a]
+        any-of: []
+        cx: 316
+        cy: 114
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.04, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 1.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_path_t3b
+        name: "Wanderer's Stride"
+        description: "Travel light and land soft from any height. +3.0 Safe Fall, -2.0s Active Cooldown"
+        icon: st_ico_n_luck
+        branch: 0
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_path_t2b]
+        any-of: []
+        cx: 316
+        cy: 150
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 3.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_path_keystone
+        name: "Horizon Strider"
+        description: "Walk the edge of every map without slowing. +2.0 Max Health, +8% Move Speed, +1.0 Block Reach, +5.0 Safe Fall Keystone unlocked."
+        icon: st_ico_n_crown
+        branch: 0
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [nrm_path_t3a, nrm_path_t3b]
+        cx: 406
+        cy: 132
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.08, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 1.0, safeFall: 5.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "normal_path_keystone" }
+      - id: nrm_scholar_t1
+        name: "Field Notes"
+        description: "Record each lesson for lasting knowledge. +0.5 Luck, +5% XP Gain"
+        icon: st_ico_n_scholar
+        branch: 1
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_root]
+        any-of: []
+        cx: 140
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.05, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_scholar_t2a
+        name: "Quick Study"
+        description: "Absorb every skill twice as fast. +0.5 Mining Efficiency, +6% XP Gain"
+        icon: st_ico_n_scholar
+        branch: 1
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_scholar_t1]
+        any-of: []
+        cx: 228
+        cy: 189
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.5, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.06, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_scholar_t2b
+        name: "Lucky Findings"
+        description: "Stumble onto useful treasures everywhere. +1.5 Luck, +4% XP Gain"
+        icon: st_ico_n_luck
+        branch: 1
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_scholar_t1]
+        any-of: []
+        cx: 228
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.04, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_scholar_t3a
+        name: "Polymath's Edge"
+        description: "Apply broad knowledge to every tool. +1.0 Mining Efficiency, +7% XP Gain"
+        icon: st_ico_n_scholar
+        branch: 1
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_scholar_t2a]
+        any-of: []
+        cx: 316
+        cy: 189
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.07, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_scholar_t3b
+        name: "Sage's Insight"
+        description: "Understand the world and bend chance your way. +2.0 Luck, -2.0s Active Cooldown"
+        icon: st_ico_n_luck
+        branch: 1
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_scholar_t2b]
+        any-of: []
+        cx: 316
+        cy: 225
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 2.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_scholar_keystone
+        name: "Polymath"
+        description: "Master every trade a little and survival completely. +1.5 Mining Efficiency, +2.0 Luck, -2.0s Active Cooldown, +7% XP Gain Keystone unlocked."
+        icon: st_ico_n_crown
+        branch: 1
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [nrm_scholar_t3a, nrm_scholar_t3b]
+        cx: 406
+        cy: 207
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 1.5, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 2.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.07, thornsReflectPct: 0.0, keystoneId: "normal_scholar_keystone" }
+      - id: nrm_survivor_t1
+        name: "Second Breath"
+        description: "Catch your wind before the next fight. +2.0 Max Health, -2.0s Active Cooldown"
+        icon: st_ico_n_surv
+        branch: 2
+        tier: 1
+        slot: t1
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_root]
+        any-of: []
+        cx: 140
+        cy: 282
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 2.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_survivor_t2a
+        name: "Sturdy Hide"
+        description: "Weather hard knocks with plain resilience. +2.0 Max Health, +1.5 Armor"
+        icon: st_ico_n_surv
+        branch: 2
+        tier: 2
+        slot: t2a
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_survivor_t1]
+        any-of: []
+        cx: 228
+        cy: 264
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.5, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_survivor_t2b
+        name: "Nimble Recovery"
+        description: "Shake off wounds and keep moving. +2% Move Speed, +2.0s Active Duration"
+        icon: st_ico_n_luck
+        branch: 2
+        tier: 2
+        slot: t2b
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_survivor_t1]
+        any-of: []
+        cx: 228
+        cy: 300
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.02, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_survivor_t3a
+        name: "Undying Will"
+        description: "Refuse to fall even when everything hurts. +3.0 Max Health, +1.0 Armor"
+        icon: st_ico_n_surv
+        branch: 2
+        tier: 3
+        slot: t3a
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_survivor_t2a]
+        any-of: []
+        cx: 316
+        cy: 264
+        bonus: { maxHealth: 3.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_survivor_t3b
+        name: "Steady Pulse"
+        description: "Keep your second wind always close at hand. -3.0s Active Cooldown, +2.0s Active Duration"
+        icon: st_ico_n_luck
+        branch: 2
+        tier: 3
+        slot: t3b
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_survivor_t2b]
+        any-of: []
+        cx: 316
+        cy: 300
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.0, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 3.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_survivor_keystone
+        name: "Indomitable Spirit"
+        description: "Rise again and again with unshakable calm. +4.0 Max Health, +2.0 Armor, -3.0s Active Cooldown, +2.0s Active Duration Keystone unlocked."
+        icon: st_ico_n_crown
+        branch: 2
+        tier: 4
+        slot: t4
+        cost: 2
+        keystone: true
+        prerequisites: []
+        any-of: [nrm_survivor_t3a, nrm_survivor_t3b]
+        cx: 406
+        cy: 282
+        bonus: { maxHealth: 4.0, attackDamage: 0.0, speedScalar: 0.0, armor: 2.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.0, activeCooldownReductionSec: 3.0, activeDurationBonusSec: 2.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "normal_survivor_keystone" }
+      - id: nrm_bridge_ab
+        name: "Cartographer's Calm"
+        description: "Pair open-road travel with quick learning. +3% Move Speed, +0.5 Block Reach, +1.0 Luck"
+        icon: st_ico_n_path
+        branch: -1
+        tier: 2
+        slot: bridge_ab
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_path_t1, nrm_scholar_t1]
+        any-of: []
+        cx: 184
+        cy: 169
+        bonus: { maxHealth: 0.0, attackDamage: 0.0, speedScalar: 0.03, armor: 0.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.5, safeFall: 0.0, sneakSpeed: 0.0, luck: 1.0, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
+      - id: nrm_bridge_bc
+        name: "Stoic Wisdom"
+        description: "Blend scholarship with steady survival grit. +2.0 Max Health, +1.0 Armor, +0.5 Luck"
+        icon: st_ico_n_scholar
+        branch: -1
+        tier: 2
+        slot: bridge_bc
+        cost: 1
+        keystone: false
+        prerequisites: [nrm_scholar_t1, nrm_survivor_t1]
+        any-of: []
+        cx: 184
+        cy: 245
+        bonus: { maxHealth: 2.0, attackDamage: 0.0, speedScalar: 0.0, armor: 1.0, armorToughness: 0.0, miningEfficiency: 0.0, blockReach: 0.0, safeFall: 0.0, sneakSpeed: 0.0, luck: 0.5, activeCooldownReductionSec: 0.0, activeDurationBonusSec: 0.0, activeRadiusBonus: 0.0, procChanceBonus: 0.0, xpMultiplierBonus: 0.0, thornsReflectPct: 0.0, keystoneId: "" }
