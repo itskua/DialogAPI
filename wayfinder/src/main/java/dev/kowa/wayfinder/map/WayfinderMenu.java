@@ -798,9 +798,12 @@ public final class WayfinderMenu {
         canvas.drawMicro("VIEW", 386, 305, RGB_MUTED, false, PixelCanvas.Align.LEFT);
         boolean biomeMode = layer == TerrainSampler.MapLayer.BIOME;
         int modeCol = biomeMode ? RGB_VIOLET : RGB_LIVE;
+        String modeLabel = biomeMode ? "BIOME" : "RELIEF";
+        int modeTotalW = 10 + DialogFonts.measureMicro(modeLabel);
+        int modeStartX = VIEW_BTN_X + (BTN_MD_W - modeTotalW) / 2;
         canvas.drawSprite("wf_btn_md_active", VIEW_BTN_X, BOTTOM_BTN_Y, modeCol);
-        canvas.drawSprite("wf_m_dot", VIEW_BTN_X + 7, 304, modeCol);
-        canvas.drawMicro(biomeMode ? "BIOME" : "RELIEF", VIEW_BTN_X + 19, 305, RGB_TEXT, false, PixelCanvas.Align.LEFT);
+        canvas.drawSprite("wf_m_dot", modeStartX, 304, modeCol);
+        canvas.drawMicro(modeLabel, modeStartX + 10, 305, RGB_TEXT, false, PixelCanvas.Align.LEFT);
         canvas.addHitbox(atlas.get("wf_hit_view_toggle"), VIEW_BTN_X, BOTTOM_BTN_Y, "view:toggle", null);
 
         // Bay 4: Live telemetry & feedback readout.

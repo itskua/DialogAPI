@@ -150,24 +150,26 @@ public final class SkillTreeMenu {
             int bx = OathboundAssets.branchBayX(i);
             boolean isPrimary = primary == i;
             boolean isActive = active.contains(i);
-            boolean blocked = SkillTreeEngine.isBranchBlocked(def, eff, i) || (primary >= 0 && primary != i);
+            boolean branchBlocked = SkillTreeEngine.isBranchBlocked(def, eff, i);
             if (isPrimary || isActive) {
                 int tint = isPrimary ? pulse : DialogAnimations.lerpColor(accent, 0x5A6078, 0.35);
                 c.drawSprite(OathboundAssets.ST_BRANCH_ACTIVE, bx, OathboundAssets.ST_BRANCH_BAY_Y, tint);
             }
-            String status = isPrimary ? "PRIMARY" : (isActive ? "ACTIVE" : (blocked ? "LOCKED" : "OPEN"));
-            int statusCol = isPrimary ? pulse : (isActive ? accent : (blocked ? NEG : MUTED));
-            int iconTint = blocked ? MUTED : (isActive ? 0xFFFFFF : SECONDARY);
+            String status = isPrimary ? "PRIMARY" : (isActive ? "ACTIVE" : (branchBlocked ? "LOCKED" : "OPEN"));
+            int statusCol = isPrimary ? pulse : (isActive ? accent : (branchBlocked ? NEG : MUTED));
+            int iconTint = branchBlocked ? MUTED : (isActive ? 0xFFFFFF : SECONDARY);
             c.drawSprite(branch.iconSpriteId(), bx + OathboundAssets.ST_BRANCH_ICON_OFFSET_X, 44, iconTint);
             c.drawMicro(branch.name().toUpperCase(Locale.ROOT), bx + 31, 42, isPrimary || isActive ? PRIMARY : SECONDARY, true, Align.LEFT);
             c.drawMicro(status, bx + 205, 42, statusCol, true, Align.RIGHT);
             List<SkillNode> bNodes = def.branchNodes(i);
             for (int j = 0; j < 6; j++) {
                 int pipX = bx + OathboundAssets.ST_BRANCH_PIP_OFFSET_X + j * OathboundAssets.ST_BRANCH_PIP_STEP;
-                boolean unl = j < bNodes.size() && SkillTreeEngine.isUnlocked(def, eff, bNodes.get(j).id());
+                SkillNode bn = j < bNodes.size() ? bNodes.get(j) : null;
+                boolean unl = bn != null && SkillTreeEngine.isUnlocked(def, eff, bn.id());
+                boolean pipBlocked = branchBlocked || (bn != null && SkillTreeEngine.isNodeBlocked(def, eff, bn));
                 int pipCol;
                 if (unl) pipCol = DialogAnimations.pulseColor(accent, secondary, tick + j * 2L, PULSE_PERIOD);
-                else if (blocked) pipCol = 0x3A2228;
+                else if (pipBlocked) pipCol = 0x3A2228;
                 else pipCol = 0x2B3246;
                 int[] row = {pipCol, pipCol, pipCol, pipCol};
                 c.drawTileGrid(pipX, OathboundAssets.ST_BRANCH_PIP_Y, 4, 1, 4, row);
@@ -286,20 +288,27 @@ public final class SkillTreeMenu {
         c.drawTileGrid(480, 131, 1, 3, 4, badgePip);
         c.drawMicro(badgeText, 488, 134, badgeCol, false, Align.LEFT);
 
-        List<String> effectLines = DialogFonts.wrap(selNode.description(), 176, false);
-        for (int i = 0; i < effectLines.size() && i < 8; i++) {
-            int y = OathboundAssets.ST_INSP_EFFECT_Y + i * 9;
-            if (y > 230) break;
-            c.drawText(effectLines.get(i), 476, y, SECONDARY, false, true, Align.LEFT);
+        // Padded Effect/Lore card inside st_inspector_panel (476..660, 156..232)
+        c.drawMicro("EFFECT & BONUSES", 484, 161, MUTED, false, Align.LEFT);
+        List<String> effectLines = DialogFonts.wrap(selNode.description(), 168, false);
+        for (int i = 0; i < effectLines.size() && i < 6; i++) {
+            int y = 172 + i * 9;
+            if (y > 222) break;
+            c.drawText(effectLines.get(i), 484, y, SECONDARY, false, true, Align.LEFT);
         }
 
-        List<String> prereqLines = new ArrayList<>();
-        prereqLines.addAll(DialogFonts.wrap(prereqSummary(def, selNode), 176, false));
-        prereqLines.addAll(DialogFonts.wrap(pathRuleSummary(def, eff, selNode, selState), 176, false));
-        for (int i = 0; i < prereqLines.size() && i < 4; i++) {
-            int y = 239 + i * 9;
-            if (y > 278) break;
-            c.drawText(prereqLines.get(i), 476, y, MUTED, false, true, Align.LEFT);
+        // Padded Prerequisite & Path Rule card inside st_inspector_panel (476..660, 237..281)
+        List<String> reqLines = DialogFonts.wrap(prereqSummary(def, selNode), 168, false);
+        List<String> ruleLines = DialogFonts.wrap(pathRuleSummary(def, eff, selNode, selState), 168, false);
+        int py = 242;
+        for (int i = 0; i < reqLines.size() && py <= 272; i++) {
+            c.drawMicro(reqLines.get(i), 484, py, SECONDARY, false, Align.LEFT);
+            py += 9;
+        }
+        int ruleCol = selState == NodeState.BLOCKED ? NEG : MUTED;
+        for (int i = 0; i < ruleLines.size() && py <= 272; i++) {
+            c.drawMicro(ruleLines.get(i), 484, py, ruleCol, false, Align.LEFT);
+            py += 9;
         }
 
         // Bottom CTA button (184x24 at 476, 286)

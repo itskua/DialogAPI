@@ -312,7 +312,7 @@ public final class OathboundMenu {
             c.drawMicro(tag, 368, tagYs[i], tagCol, true, Align.RIGHT);
             if (i == 0) {
                 int sparkX = Math.max(244, 368 - DialogFonts.measureMicro(tag) - 11);
-                c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_SPARK, tick), sparkX, 198,
+                c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_SPARK, tick), sparkX, 194,
                     DialogAnimations.pulseColor(accent, 0xFFFFFF, tick, PULSE_PERIOD));
             }
             c.drawText(ab.cardLine(), 54, lineYs[i], SECONDARY, false, true, Align.LEFT);
