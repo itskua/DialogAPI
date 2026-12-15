@@ -63,15 +63,7 @@ public final class OathboundMenu {
     public OathboundMenu(ClassRegistry registry) { this.registry = registry; this.fastCache = new DialogEngine.IndexedCache(Math.max(1, registry.all().size()) * 6); }
 
     public static void registerAssets(DialogEngine.AssetRegistrar reg) {
-        reg.iconSheet(OathboundMenu.class, "/assets/crests.png", 24, 24, "crest_builder", "crest_miner", "crest_farmer", "crest_armorer", "crest_trapper", "crest_normal")
-           .iconSheet(OathboundMenu.class, "/assets/perks.png", 16, 16,
-               "perk_builder_active", "perk_miner_active", "perk_farmer_active", "perk_armorer_active", "perk_trapper_active", "perk_normal_active",
-               "perk_builder_passive", "perk_miner_passive", "perk_farmer_passive", "perk_armorer_passive", "perk_trapper_passive", "perk_normal_passive",
-               "perk_builder_smp", "perk_miner_smp", "perk_farmer_smp", "perk_armorer_smp", "perk_trapper_smp", "perk_normal_smp")
-           .iconYs(9, 44, 45, 130, 198, 245, 292, 244, 260, 290)
-           .standalonePng(OathboundMenu.class, "/assets/cards_row_idle.png", "cards_row_idle", 38).standalonePng(OathboundMenu.class, "/assets/card_active.png", "card_active", 38)
-           .standalonePng(OathboundMenu.class, "/assets/panel_left.png", "panel_left", 114)
-           .standalonePng(OathboundMenu.class, "/assets/panel_right_overview.png", "panel_right_overview", 114).standalonePng(OathboundMenu.class, "/assets/panel_right_compare.png", "panel_right_compare", 114);
+        OathboundAssets.registerAll(reg);
     }
 
     public Session newSession(String initialId) { ClassDefinition d = Optional.ofNullable(registry.get(initialId)).orElse(registry.first()); return new Session(d.id(), registry.indexOf(d.id())); }

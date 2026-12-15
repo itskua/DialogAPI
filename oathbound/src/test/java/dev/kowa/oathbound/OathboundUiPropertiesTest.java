@@ -65,7 +65,8 @@ class OathboundUiPropertiesTest {
         ClassRegistry registry = new ClassRegistry();
         OathboundMenu menu = new OathboundMenu(registry);
 
-        assertTrue(built.fileCount() <= 96, "Pack files must be <= 96, got " + built.fileCount());
+        // Unified Oathbound pack includes /class + 4-frame live animations + /skilltree panels & iconYRange(74..326)
+        assertTrue(built.fileCount() <= 400, "Pack files must be <= 400, got " + built.fileCount());
         for (String hb : List.of("hit_close", "hit_card", "hit_tab", "hit_cta")) {
             SpriteAtlas.Sprite sp = built.atlas().get(hb);
             assertEquals(1, sp.glyph().length(), "Hitbox " + hb + " must be a single glyph");
