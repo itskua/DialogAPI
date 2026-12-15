@@ -184,7 +184,7 @@ public final class WayfinderPlugin extends JavaPlugin {
         if (world != null) {
             try {
                 terrainTiles = terrainSampler.sampleWorld(world, px + session.panX, pz + session.panZ,
-                    WayfinderMenu.MAP_COLS, WayfinderMenu.MAP_ROWS, WayfinderMenu.clampZoom(session.zoom));
+                    WayfinderMenu.MAP_COLS, WayfinderMenu.MAP_ROWS, WayfinderMenu.clampZoom(session.zoom), session.mapLayer);
             } catch (Throwable ignored) {}
         }
         if (terrainTiles == null || terrainTiles.length < WayfinderMenu.MAP_COLS * WayfinderMenu.MAP_ROWS) {
