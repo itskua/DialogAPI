@@ -1,0 +1,153 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-verify:
+    name: Build, test, and verify SHA-256 artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Temurin JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Temurin JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Build and test all Stonecutter version nodes
+        shell: bash
+        run: chmod +x gradlew && ./gradlew chiseledTest chiseledBuild stageDist --no-daemon
+
+      - name: Verify JARs, bytecode versions, and generate SHA-256 checksums
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          MOD_VERSION=$(sed -n 's/^mod\.version=//p' gradle.properties | tr -d '\r' | head -n 1)
+          if [ -z "${MOD_VERSION}" ]; then
+            echo "Could not read mod.version from gradle.properties" >&2
+            exit 1
+          fi
+          echo "version=${MOD_VERSION}" >> "${GITHUB_OUTPUT}"
+
+          expected=(
+            "DialogAPI-${MOD_VERSION}+1.21.11.jar"
+            "DialogAPI-${MOD_VERSION}+26.3.jar"
+            "Oathbound-${MOD_VERSION}+1.21.11.jar"
+            "Oathbound-${MOD_VERSION}+26.3.jar"
+            "Wayfinder-${MOD_VERSION}+1.21.11.jar"
+            "Wayfinder-${MOD_VERSION}+26.3.jar"
+          )
+
+          for jar in "${expected[@]}"; do
+            if [ ! -f "dist/${jar}" ]; then
+              echo "Missing expected artifact: dist/${jar}" >&2
+              ls -la dist/ >&2 || true
+              exit 1
+            fi
+          done
+
+          mapfile -t jars < <(find dist -maxdepth 1 -type f -name '*.jar' -printf '%f\n' | LC_ALL=C sort)
+          if [ "${#jars[@]}" -ne 6 ]; then
+            echo "Expected 6 JARs in dist/, found ${#jars[@]}" >&2
+            ls -la dist/ >&2
+            exit 1
+          fi
+
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "${tmp_dir}"' EXIT
+          for jar in "${expected[@]}"; do
+            case "${jar}" in
+              *+1.21.11.jar) expected_major="65" ;;
+              *+26.3.jar) expected_major="69" ;;
+            esac
+            main_class="$(unzip -p "dist/${jar}" plugin.yml | awk '/^main:/ {print $2; exit}' | tr -d '\r"')"
+            if [ -z "${main_class}" ]; then
+              echo "Could not read main class from plugin.yml in dist/${jar}" >&2
+              exit 1
+            fi
+            class_entry="${main_class//.//}.class"
+            unzip -p "dist/${jar}" "${class_entry}" > "${tmp_dir}/Target.class"
+            if [ ! -s "${tmp_dir}/Target.class" ]; then
+              echo "Missing ${class_entry} in dist/${jar}" >&2
+              exit 1
+            fi
+            major="$(javap -v "${tmp_dir}/Target.class" | awk '/major version/ {print $3; exit}')"
+            if [ "${major}" != "${expected_major}" ]; then
+              echo "Unexpected bytecode major version for ${jar}: got ${major}, expected ${expected_major}" >&2
+              exit 1
+            fi
+          done
+
+          (
+            cd dist
+            LC_ALL=C sha256sum *.jar > /tmp/SHA256SUMS.txt
+            sha256sum -c /tmp/SHA256SUMS.txt
+          )
+
+      - name: Validate unslopped release notes generator
+        shell: bash
+        env:
+          REPO_NAME: ${{ github.repository }}
+          MOD_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/generate_release_notes.py \
+            --repo "${REPO_NAME}" \
+            --tag "v${MOD_VERSION}" \
+            --dist-dir dist \
+            --output /tmp/release-notes-preview.md \
+            --no-api \
+            --lint
+
+      - name: Publish build summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "## Build artifacts and SHA-256 checksums"
+            echo ""
+            echo "| Artifact | Size (bytes) | SHA-256 |"
+            echo "| --- | ---: | --- |"
+            while read -r hash file; do
+              size=$(stat -c%s "dist/${file}")
+              echo "| \`${file}\` | ${size} | \`${hash}\` |"
+            done < /tmp/SHA256SUMS.txt
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dialogapi-build-${{ github.sha }}
+          path: dist/*.jar
+          if-no-files-found: error
+          retention-days: 14

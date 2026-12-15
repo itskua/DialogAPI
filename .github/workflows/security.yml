@@ -1,0 +1,153 @@
+name: Security
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workflow-audit:
+    name: Static audit of GitHub Actions workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run zizmor pedantic workflow security audit
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false
+          annotations: true
+          strict-collection: true
+          persona: pedantic
+          online-audits: true
+
+  vulnerability-and-secret-scan:
+    name: Vulnerability, secret, and misconfiguration scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Temurin JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Temurin JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Build JARs for artifact scanning
+        shell: bash
+        run: chmod +x gradlew && ./gradlew chiseledBuild stageDist -x test --no-daemon
+
+      - name: Run Trivy filesystem vulnerability, secret, and misconfiguration scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+          format: table
+
+  supply-chain-policy:
+    name: Verify HTTPS Gradle repos, wrapper integrity, and SHA-pinned Actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check Gradle repositories, wrapper properties, and workflow action pinning
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, re
+
+          # 1. Verify every maven("...") repository URL uses HTTPS
+          maven_re = re.compile(r'\bmaven\(\s*["\']([^"\']+)["\']\s*\)')
+          gradle_files = [pathlib.Path("settings.gradle.kts"), *sorted(pathlib.Path(".").glob("*/build.gradle.kts"))]
+          maven_urls = 0
+          for gradle_file in gradle_files:
+              if not gradle_file.is_file():
+                  raise SystemExit(f"Missing Gradle build file: {gradle_file}")
+              for url in maven_re.findall(gradle_file.read_text(encoding="utf-8")):
+                  if not url.startswith("https://"):
+                      raise SystemExit(f"Insecure Gradle maven() repository URL in {gradle_file}: {url}")
+                  maven_urls += 1
+              print(f"Gradle maven() repository URLs verified HTTPS: {gradle_file}")
+          if maven_urls == 0:
+              raise SystemExit("No Gradle maven() repository URLs found")
+
+          # 2. Verify gradle-wrapper.properties pins an HTTPS distribution and SHA-256 checksum
+          wrapper = pathlib.Path("gradle/wrapper/gradle-wrapper.properties")
+          if not wrapper.is_file():
+              raise SystemExit(f"Missing Gradle wrapper properties: {wrapper}")
+          props = {}
+          for raw_line in wrapper.read_text(encoding="utf-8").splitlines():
+              line = raw_line.strip()
+              if not line or line.startswith("#") or "=" not in line:
+                  continue
+              key, value = line.split("=", 1)
+              props[key.strip()] = value.strip()
+          distribution_url = props.get("distributionUrl", "")
+          if not distribution_url.startswith("https\\://"):
+              raise SystemExit(f"Insecure Gradle distributionUrl in {wrapper}: {distribution_url}")
+          if props.get("validateDistributionUrl") != "true":
+              raise SystemExit(f"validateDistributionUrl must be true in {wrapper}")
+          if not re.fullmatch(r"[0-9a-fA-F]{64}", props.get("distributionSha256Sum", "")):
+              raise SystemExit(f"distributionSha256Sum must be a 64-character hex digest in {wrapper}")
+          print(f"Gradle wrapper HTTPS and SHA-256 verified: {wrapper}")
+
+          # 3. Verify every third-party `uses:` in .github/workflows/*.yml is pinned to a 40 or 64-char commit SHA
+          uses_re = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)")
+          sha_re = re.compile(r"^[^/]+/[^@]+@[0-9a-f]{40}(?:[0-9a-f]{24})?$")
+          for wf in sorted(pathlib.Path(".github/workflows").glob("*.yml")):
+              for lineno, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), 1):
+                  m = uses_re.match(line)
+                  if not m:
+                      continue
+                  ref = m.group(1).strip("'\"")
+                  if ref.startswith("./"):
+                      continue
+                  if not sha_re.match(ref):
+                      raise SystemExit(f"Unpinned GitHub Action in {wf}:{lineno}: {ref}")
+              print(f"Workflow SHA pinning verified: {wf}")
+          PY

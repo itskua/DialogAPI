@@ -1,0 +1,264 @@
+classes:
+  builder:
+    name: Builder
+    short-tag: BUILD
+    subtitle: Master Architect
+    role-label: ARCHITECT
+    accent: "#E8A855"
+    secondary: "#F5CFA0"
+    crest: crest_builder
+    tagline: "Extended reach, safe footing, and effortless builds."
+    bars: [10, 6, 4, 7, 9]
+    bonuses: [0.0, 0.0, 0.03, 0.0, 0.0, 1.5, 2.0, 4.0, 0.0, 0.0]
+    abilities:
+      - kind: ACTIVE
+        name: "Architect's Focus"
+        icon: perk_builder_active
+        cooldown: "20S CD"
+        line: "Haste II & Slow Falling for 12s"
+        summary: "Channel steady precision: grants Haste II and Slow Falling for 12 seconds while building at height."
+      - kind: PASSIVE
+        name: "Extended Reach"
+        icon: perk_builder_passive
+        cooldown: "ALWAYS ON"
+        line: "+2.0 Block reach & +4 safe fall"
+        summary: "Place and break blocks 2 blocks farther away with +4 extra safe fall distance off scaffolding."
+      - kind: SMP PERK
+        name: "Bricklayer's Economy"
+        icon: perk_builder_smp
+        cooldown: "20% PROC"
+        line: "20% chance to refund placed blocks"
+        summary: "Placing stone, wood, brick, concrete, terracotta, or glass has a 20% chance to preserve the block."
+    kit:
+      - { material: SCAFFOLDING, amount: 32, name: "Scaffolding", badge: BUILD }
+      - { material: IRON_AXE, amount: 1, name: "Architect's Axe", badge: TOOL }
+      - { material: STONECUTTER, amount: 1, name: "Stonecutter", badge: STATION }
+      - { material: COOKED_BEEF, amount: 12, name: "Builder Rations", badge: FOOD }
+    showcase:
+      relic: BRICKS
+      pedestal: SMOOTH_STONE
+      accent: CHISELED_STONE_BRICKS
+      primary-particle: WAX_ON
+      accent-particle: END_ROD
+      sound: "minecraft:block.stone.place"
+      pitch: 1.05
+
+  miner:
+    name: Miner
+    short-tag: MINER
+    subtitle: Deep Delver
+    role-label: EXCAVATOR
+    accent: "#4CC9F0"
+    secondary: "#B8F0FF"
+    crest: crest_miner
+    tagline: "Carve deepslate fast and strike richer ore veins."
+    bars: [6, 10, 5, 7, 8]
+    bonuses: [2.0, 0.5, 0.0, 1.0, 0.0, 4.0, 0.5, 1.0, 0.0, 0.0]
+    abilities:
+      - kind: ACTIVE
+        name: "Vein Surge"
+        icon: perk_miner_active
+        cooldown: "22S CD"
+        line: "Haste II & Night Vision for 15s"
+        summary: "Light up the deep dark with 15s of Night Vision and Haste II for rapid strip-mining."
+      - kind: PASSIVE
+        name: "Tunnel Bore"
+        icon: perk_miner_passive
+        cooldown: "ALWAYS ON"
+        line: "+4.0 Mining speed & +1 Heart"
+        summary: "+4.0 Mining Efficiency across all pickaxes, +1 Heart, and +1 Base Armor in caves."
+      - kind: SMP PERK
+        name: "Prospector's Vein"
+        icon: perk_miner_smp
+        cooldown: "30% PROC"
+        line: "30% bonus drop from mined ores"
+        summary: "Mining coal, iron, copper, gold, redstone, lapis, diamond, emerald, or quartz can yield an extra drop."
+    kit:
+      - { material: IRON_PICKAXE, amount: 1, name: "Delver's Pickaxe", badge: TOOL }
+      - { material: TORCH, amount: 32, name: "Cave Torches", badge: LIGHT }
+      - { material: COAL, amount: 16, name: "Smelting Coal", badge: FUEL }
+      - { material: BREAD, amount: 12, name: "Miner Loaves", badge: FOOD }
+    showcase:
+      relic: DIAMOND_PICKAXE
+      pedestal: DEEPSLATE_BRICKS
+      accent: DIAMOND_ORE
+      primary-particle: ELECTRIC_SPARK
+      accent-particle: END_ROD
+      sound: "minecraft:block.amethyst_block.chime"
+      pitch: 1.1
+
+  farmer:
+    name: Farmer
+    short-tag: FARM
+    subtitle: Land Steward
+    role-label: HARVESTER
+    accent: "#52D17B"
+    secondary: "#B8F5CA"
+    crest: crest_farmer
+    tagline: "Accelerate fields and harvest richer SMP crops."
+    bars: [6, 9, 4, 9, 9]
+    bonuses: [2.0, 0.0, 0.08, 0.0, 0.0, 1.0, 0.5, 2.0, 0.0, 0.5]
+    abilities:
+      - kind: ACTIVE
+        name: "Verdant Bloom"
+        icon: perk_farmer_active
+        cooldown: "18S CD"
+        line: "Rapidly grow crops within 5 blocks"
+        summary: "Send out a green pulse that accelerates all crops around you within a 5-block radius."
+      - kind: PASSIVE
+        name: "Field Stride"
+        icon: perk_farmer_passive
+        cooldown: "ALWAYS ON"
+        line: "+8% Move speed & +1 Heart"
+        summary: "+8% Movement Speed, +1 Heart, and +2 Safe Fall Distance for tending sprawling estates."
+      - kind: SMP PERK
+        name: "Abundant Harvest"
+        icon: perk_farmer_smp
+        cooldown: "50% PROC"
+        line: "50% bonus crop yield & extra XP"
+        summary: "Harvesting mature wheat, carrots, potatoes, beetroot, or nether wart yields extra drops and XP."
+    kit:
+      - { material: IRON_HOE, amount: 1, name: "Steward's Hoe", badge: TOOL }
+      - { material: BONE_MEAL, amount: 16, name: "Rich Bone Meal", badge: GROWTH }
+      - { material: WHEAT_SEEDS, amount: 16, name: "Heirloom Seeds", badge: SEEDS }
+      - { material: GOLDEN_CARROT, amount: 6, name: "Harvest Carrots", badge: FOOD }
+    showcase:
+      relic: WHEAT
+      pedestal: MOSS_BLOCK
+      accent: HAY_BLOCK
+      primary-particle: HAPPY_VILLAGER
+      accent-particle: SPORE_BLOSSOM_AIR
+      sound: "minecraft:item.bone_meal.use"
+      pitch: 1.1
+
+  armorer:
+    name: Armorer
+    short-tag: ARMOR
+    subtitle: Master Forgesmith
+    role-label: DEFENDER
+    accent: "#E06C75"
+    secondary: "#F7B8BE"
+    crest: crest_armorer
+    tagline: "Heavy tempered plating and gear built to endure."
+    bars: [5, 5, 9, 10, 6]
+    bonuses: [4.0, 1.5, -0.02, 5.0, 2.0, 0.5, 0.0, 0.0, 0.0, 0.0]
+    abilities:
+      - kind: ACTIVE
+        name: "Tempered Bulwark"
+        icon: perk_armorer_active
+        cooldown: "20S CD"
+        line: "Resistance I & Absorption II (8s)"
+        summary: "Brace with forged resolve: gain Resistance I and Absorption II for 8 seconds."
+      - kind: PASSIVE
+        name: "Plated Frame"
+        icon: perk_armorer_passive
+        cooldown: "ALWAYS ON"
+        line: "+2 Hearts, +5 Armor & +2 Toughness"
+        summary: "+4 Max Health, +5 Base Armor, +2 Armor Toughness, and +1.5 Attack Damage."
+      - kind: SMP PERK
+        name: "Masterwork Temper"
+        icon: perk_armorer_smp
+        cooldown: "25% PROC"
+        line: "25% chance to negate armor wear"
+        summary: "Taking hits has a 25% chance to protect your equipped armor from losing durability."
+    kit:
+      - { material: IRON_CHESTPLATE, amount: 1, name: "Tempered Cuirass", badge: ARMOR }
+      - { material: SHIELD, amount: 1, name: "Forged Shield", badge: OFFHAND }
+      - { material: ANVIL, amount: 1, name: "Smith's Anvil", badge: STATION }
+      - { material: IRON_INGOT, amount: 8, name: "Forging Ingots", badge: SUPPLY }
+    showcase:
+      relic: IRON_CHESTPLATE
+      pedestal: POLISHED_BLACKSTONE
+      accent: IRON_BLOCK
+      primary-particle: CRIT
+      accent-particle: FLAME
+      sound: "minecraft:block.anvil.place"
+      pitch: 1.15
+
+  trapper:
+    name: Trapper
+    short-tag: TRAP
+    subtitle: Cunning Tactician
+    role-label: TACTICIAN
+    accent: "#A77BFF"
+    secondary: "#DEC9FF"
+    crest: crest_trapper
+    tagline: "Silent speed, redstone craft, and ambush snares."
+    bars: [6, 6, 8, 7, 10]
+    bonuses: [0.0, 2.0, 0.12, 0.0, 0.0, 1.0, 0.5, 4.0, 0.30, 0.0]
+    abilities:
+      - kind: ACTIVE
+        name: "Snare Pulse"
+        icon: perk_trapper_active
+        cooldown: "16S CD"
+        line: "5s Stealth + Slow III nearby foes"
+        summary: "Pop a smoke snare granting 5s Invisibility & Speed II while slowing enemies within 5 blocks."
+      - kind: PASSIVE
+        name: "Silent Stalker"
+        icon: perk_trapper_passive
+        cooldown: "ALWAYS ON"
+        line: "+12% Speed, fast sneak & +2 ATK"
+        summary: "+12% Move Speed, +30% faster sneaking while rigging traps, +2 Attack Damage, and +4 safe fall."
+      - kind: SMP PERK
+        name: "Tinker's Salvage"
+        icon: perk_trapper_smp
+        cooldown: "30% PROC"
+        line: "30% bonus redstone/gunpowder loot"
+        summary: "Defeating hostile mobs has a 30% chance to yield bonus redstone, gunpowder, string, or slime."
+    kit:
+      - { material: TRIPWIRE_HOOK, amount: 6, name: "Tripwire Hooks", badge: TRAP }
+      - { material: STRING, amount: 16, name: "Snare Wire", badge: TRAP }
+      - { material: PISTON, amount: 4, name: "Trap Pistons", badge: REDSTONE }
+      - { material: COBWEB, amount: 4, name: "Tangle Webs", badge: CONTROL }
+    showcase:
+      relic: TRIPWIRE_HOOK
+      pedestal: DEEPSLATE_TILES
+      accent: REDSTONE_BLOCK
+      primary-particle: WITCH
+      accent-particle: SMOKE
+      sound: "minecraft:block.tripwire.click_on"
+      pitch: 1.2
+
+  normal:
+    name: Normal
+    short-tag: NORM
+    subtitle: Pure Wanderer
+    role-label: VANILLA
+    accent: "#C8D0E0"
+    secondary: "#EBF0FA"
+    crest: crest_normal
+    tagline: "Untouched classic survival - balanced, zero drawbacks."
+    bars: [7, 7, 7, 7, 7]
+    bonuses: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5]
+    abilities:
+      - kind: ACTIVE
+        name: "Second Wind"
+        icon: perk_normal_active
+        cooldown: "30S CD"
+        line: "Brief Regeneration I & food boost"
+        summary: "Catch your breath on long expeditions with 4s of Regeneration I and a light saturation top-up."
+      - kind: PASSIVE
+        name: "Pure Balance"
+        icon: perk_normal_passive
+        cooldown: "ALWAYS ON"
+        line: "100% classic stats & slight luck"
+        summary: "Zero speed penalties, zero health reductions - authentic vanilla gameplay with +0.5 Luck."
+      - kind: SMP PERK
+        name: "Natural Learner"
+        icon: perk_normal_smp
+        cooldown: "ALWAYS ON"
+        line: "+15% bonus XP from all sources"
+        summary: "Earn 15% extra experience orbs from mining, smelting, fishing, breeding, and combat."
+    kit:
+      - { material: IRON_SWORD, amount: 1, name: "Traveler's Sword", badge: WEAPON }
+      - { material: IRON_PICKAXE, amount: 1, name: "Traveler's Pick", badge: TOOL }
+      - { material: SHIELD, amount: 1, name: "Oak Shield", badge: OFFHAND }
+      - { material: BREAD, amount: 16, name: "Trail Bread", badge: FOOD }
+    showcase:
+      relic: COMPASS
+      pedestal: STONE_BRICKS
+      accent: QUARTZ_BLOCK
+      primary-particle: CLOUD
+      accent-particle: END_ROD
+      sound: "minecraft:entity.experience_orb.pickup"
+      pitch: 1.0

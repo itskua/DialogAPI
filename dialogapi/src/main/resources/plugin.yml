@@ -1,0 +1,20 @@
+name: DialogAPI
+version: '1.0.0'
+main: dev.kowa.dialogapi.DialogApiPlugin
+api-version: '${apiVersion}'
+authors: [kowa]
+softdepend: [Nexo]
+description: Reusable ultra-fast Paper 1.21.11-26.4 Dialog UI Engine, declarative YAML menus, and unified multi-version resource pack host.
+commands:
+  dialogapi:
+    description: Manage DialogAPI menus, resource packs, and performance metrics
+    usage: /dialogapi <open|list|reload|pack|perf>
+    aliases: [dapi]
+    permission: dialogapi.use
+permissions:
+  dialogapi.use:
+    description: Allows opening DialogAPI menus and requesting the UI resource pack
+    default: true
+  dialogapi.admin:
+    description: Allows reloading DialogAPI, opening menus for other players, and inspecting perf stats
+    default: op

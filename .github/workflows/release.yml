@@ -1,0 +1,274 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional release tag override (for example v1.0.1). Leave empty to use v<gradle.properties mod.version>."
+        required: false
+        type: string
+        default: ""
+      prerelease:
+        description: "Publish as a pre-release"
+        required: false
+        type: boolean
+        default: false
+      force_update:
+        description: "Update assets and notes if this release tag already exists"
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, verify SHA-256, and publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # Required to create release tags and publish GitHub Releases with artifacts
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve release target
+        id: target
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_FORCE_UPDATE: ${{ inputs.force_update }}
+        run: |
+          set -euo pipefail
+          MOD_VERSION=$(sed -n 's/^mod\.version=//p' gradle.properties | tr -d '\r' | head -n 1)
+          if [ -z "${MOD_VERSION}" ]; then
+            echo "Could not read mod.version from gradle.properties" >&2
+            exit 1
+          fi
+
+          SHOULD_RELEASE="true"
+          UPDATE_EXISTING="false"
+          PRERELEASE="false"
+
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG:-v${MOD_VERSION}}"
+            if [ "${INPUT_PRERELEASE}" = "true" ] || [[ "${TAG}" == *-* ]]; then
+              PRERELEASE="true"
+            fi
+            UPDATE_EXISTING="${INPUT_FORCE_UPDATE:-false}"
+          elif [ "${REF_TYPE}" = "tag" ]; then
+            TAG="${REF_NAME}"
+            if [[ "${TAG}" == *-* ]]; then
+              PRERELEASE="true"
+            fi
+            UPDATE_EXISTING="true"
+          else
+            STABLE_TAG="v${MOD_VERSION}"
+            if gh release view "${STABLE_TAG}" >/dev/null 2>&1; then
+              STABLE_SHA=$(git rev-list -n 1 "refs/tags/${STABLE_TAG}" 2>/dev/null || true)
+              if [ -n "${STABLE_SHA}" ] && [ "${STABLE_SHA}" = "${GITHUB_SHA}" ]; then
+                echo "Release ${STABLE_TAG} already points to ${GITHUB_SHA}; skipping."
+                SHOULD_RELEASE="false"
+                TAG="${STABLE_TAG}"
+              else
+                TAG="${STABLE_TAG}-dev"
+                PRERELEASE="true"
+                UPDATE_EXISTING="true"
+              fi
+            else
+              TAG="${STABLE_TAG}"
+              if [[ "${MOD_VERSION}" == *-* ]]; then
+                PRERELEASE="true"
+              fi
+            fi
+          fi
+
+          if ! [[ "${TAG}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
+            echo "Invalid release tag: ${TAG}" >&2
+            exit 1
+          fi
+
+          if [ "${PRERELEASE}" = "true" ]; then
+            TITLE="DialogAPI ${TAG} (Development build)"
+          else
+            TITLE="DialogAPI ${TAG}"
+          fi
+
+          {
+            echo "mod_version=${MOD_VERSION}"
+            echo "tag=${TAG}"
+            echo "title=${TITLE}"
+            echo "prerelease=${PRERELEASE}"
+            echo "update_existing=${UPDATE_EXISTING}"
+            echo "should_release=${SHOULD_RELEASE}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Temurin JDK 21
+        if: steps.target.outputs.should_release == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Temurin JDK 25
+        if: steps.target.outputs.should_release == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Build and test all Stonecutter version nodes
+        if: steps.target.outputs.should_release == 'true'
+        shell: bash
+        run: chmod +x gradlew && ./gradlew chiseledTest chiseledBuild stageDist --no-daemon
+
+      - name: Package release artifacts and verify SHA-256 checksums
+        if: steps.target.outputs.should_release == 'true'
+        shell: bash
+        env:
+          MOD_VERSION: ${{ steps.target.outputs.mod_version }}
+        run: |
+          set -euo pipefail
+          expected=(
+            "DialogAPI-${MOD_VERSION}+1.21.11.jar"
+            "DialogAPI-${MOD_VERSION}+26.3.jar"
+            "Oathbound-${MOD_VERSION}+1.21.11.jar"
+            "Oathbound-${MOD_VERSION}+26.3.jar"
+            "Wayfinder-${MOD_VERSION}+1.21.11.jar"
+            "Wayfinder-${MOD_VERSION}+26.3.jar"
+          )
+
+          for jar in "${expected[@]}"; do
+            if [ ! -f "dist/${jar}" ]; then
+              echo "Missing expected artifact: dist/${jar}" >&2
+              ls -la dist/ >&2 || true
+              exit 1
+            fi
+          done
+
+          mapfile -t jars < <(find dist -maxdepth 1 -type f -name '*.jar' -printf '%f\n' | LC_ALL=C sort)
+          if [ "${#jars[@]}" -ne 6 ]; then
+            echo "Expected 6 JARs in dist/, found ${#jars[@]}" >&2
+            ls -la dist/ >&2
+            exit 1
+          fi
+
+          rm -f dist/RELEASE_NOTES.md dist/*.sha256 dist/SHA256SUMS.txt
+          (
+            cd dist
+            LC_ALL=C sha256sum *.jar > /tmp/release-SHA256SUMS.txt
+            sha256sum -c /tmp/release-SHA256SUMS.txt
+          )
+
+      - name: Generate unslopped release notes with contributors and SHA-256 table
+        if: steps.target.outputs.should_release == 'true'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_NAME: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.target.outputs.tag }}
+          IS_PRERELEASE: ${{ steps.target.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          EXTRA_ARGS=()
+          if [ "${IS_PRERELEASE}" = "true" ]; then
+            EXTRA_ARGS+=(--prerelease)
+          fi
+          python3 .github/scripts/generate_release_notes.py \
+            --repo "${REPO_NAME}" \
+            --tag "${RELEASE_TAG}" \
+            --dist-dir dist \
+            --output dist/RELEASE_NOTES.md \
+            --lint \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Publish GitHub Release
+        if: steps.target.outputs.should_release == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.target.outputs.tag }}
+          RELEASE_TITLE: ${{ steps.target.outputs.title }}
+          IS_PRERELEASE: ${{ steps.target.outputs.prerelease }}
+          UPDATE_EXISTING: ${{ steps.target.outputs.update_existing }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ASSETS=(dist/*.jar)
+          if [ "${#ASSETS[@]}" -ne 6 ]; then
+            echo "Expected 6 release JARs in dist/, found ${#ASSETS[@]}" >&2
+            ls -la dist/ >&2
+            exit 1
+          fi
+
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            if [ "${UPDATE_EXISTING}" != "true" ]; then
+              echo "Release ${RELEASE_TAG} already exists and force_update is false." >&2
+              exit 1
+            fi
+            AUTH_HEADER="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+            git tag -f "${RELEASE_TAG}" "${GITHUB_SHA}"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" \
+              push origin "refs/tags/${RELEASE_TAG}" --force
+            gh release upload "${RELEASE_TAG}" "${ASSETS[@]}" --clobber
+            if [ "${IS_PRERELEASE}" = "true" ]; then
+              gh release edit "${RELEASE_TAG}" \
+                --title "${RELEASE_TITLE}" \
+                --notes-file dist/RELEASE_NOTES.md \
+                --prerelease
+            else
+              gh release edit "${RELEASE_TAG}" \
+                --title "${RELEASE_TITLE}" \
+                --notes-file dist/RELEASE_NOTES.md \
+                --prerelease=false \
+                --latest
+            fi
+          else
+            CREATE_ARGS=(
+              "${RELEASE_TAG}"
+              "${ASSETS[@]}"
+              --target "${GITHUB_SHA}"
+              --title "${RELEASE_TITLE}"
+              --notes-file dist/RELEASE_NOTES.md
+            )
+            if [ "${IS_PRERELEASE}" = "true" ]; then
+              CREATE_ARGS+=(--prerelease --latest=false)
+            else
+              CREATE_ARGS+=(--latest)
+            fi
+            gh release create "${CREATE_ARGS[@]}"
+          fi
+
+      - name: Upload workflow release artifacts
+        if: steps.target.outputs.should_release == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dialogapi-release-${{ steps.target.outputs.tag }}
+          path: |
+            dist/*.jar
+            dist/RELEASE_NOTES.md
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish release summary
+        if: steps.target.outputs.should_release == 'true'
+        shell: bash
+        run: cat dist/RELEASE_NOTES.md >> "${GITHUB_STEP_SUMMARY}"

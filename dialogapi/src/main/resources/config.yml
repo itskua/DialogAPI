@@ -1,0 +1,28 @@
+# ==============================================================================
+#  DIALOGAPI — Universal Minecraft 1.21.11-26.4 Pixel Dialog Engine
+# ==============================================================================
+#  Drop declarative YAML menus in: plugins/DialogAPI/menus/*.yml
+#  Drop custom PNG sprites in:     plugins/DialogAPI/assets/*.png
+# ==============================================================================
+
+pack:
+  # Hosting mode:
+  #   auto     — Automatically hooks into Nexo if installed; otherwise uses the built-in embedded HTTP server
+  #   nexo     — Always merge DialogAPI's unified pack into Nexo (falls back to embedded if Nexo is absent)
+  #   embedded — Always host via DialogAPI's built-in virtual-thread HTTP server
+  #   external — Send the custom URL below without starting an embedded HTTP server
+  #   none     — Only export plugins/DialogAPI/pack/dialogapi-pack.zip for manual merging
+  hosting: auto
+  url: "http://127.0.0.1:8765/{sha1}.zip"
+  bind: "0.0.0.0"
+  port: 8765
+  send-on-join: true
+  prompt-message: "Load the DialogAPI custom UI resource pack"
+  # Multi-version 1.21.11-26.4 chrome & versioned overlays (oath_v75 / oath_v97)
+  disable-menu-blur: true
+  transparent-menu-backdrop: true
+  include-chrome-shaders: true
+
+cache:
+  prewarm: true
+  max-entries: 1024

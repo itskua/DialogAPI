@@ -1,0 +1,180 @@
+# Oathbound SMP Class Chooser layout (seeded into plugins/DialogAPI/menus/oathbound.yml)
+# Pixel-exact 680x340 full-screen DialogAPI menu driven by Oathbound's class state.
+id: oathbound
+width: 680
+height: 340
+hide-footer: true
+
+state-defaults:
+  tab: overview
+  has_bound: false
+  cta_state: ready
+
+sprites:
+  - { id: pill_status, shape: rounded_box, width: 154, height: 18, fill: "#141822", border: "#252C3E", sheen: "#181D29" }
+  - { id: btn_close, shape: rounded_box, width: 18, height: 18, fill: "#181D29", border: "#2B3246", sheen: "#1E2433" }
+  - { id: rule_header, shape: solid_rect, width: 664, height: 1, fill: "#202535" }
+  - { id: stripe_active, shape: solid_rect, width: 2, height: 27, fill: "#FFFFFF" }
+  - { id: tab_idle, shape: rounded_box, width: 118, height: 18, fill: "#181D29", border: "#2B3246", sheen: "#1E2433" }
+  - { id: tab_active, shape: rounded_box, width: 118, height: 18, fill: "#565656", border: "#E6E6E6", sheen: "#787878" }
+  - { id: btn_cta, shape: rounded_box, width: 244, height: 24, fill: "#B8B8B8", border: "#F5F5F5", sheen: "#DADADA" }
+  - { id: btn_cta_idle, shape: rounded_box, width: 244, height: 24, fill: "#181D29", border: "#2B3246", sheen: "#1E2433" }
+
+elements:
+  # --- Header (y: 4..30) ---
+  - { type: sprite, sprite: ico_diamond, x: 10, y: 9, tint: "{sel_accent}" }
+  - { type: text, text: "{realm_title}", x: 23, y: 8, color: "#F4F6FA", bold: true }
+  - { type: text, text: "{realm_subtitle}", x: "{sub_x}", y: 10, color: "#7A839E", micro: true }
+  - { type: sprite, sprite: pill_status, x: 492, y: 4 }
+  - { type: sprite, sprite: ico_check, x: 499, y: 9, when: "has_bound == true" }
+  - { type: text, text: "{bound_status}", x: 510, y: 10, color: "{bound_accent}", micro: true, when: "has_bound == true" }
+  - { type: sprite, sprite: ico_dot, x: 499, y: 9, tint: "#4E566E", when: "has_bound == false" }
+  - { type: text, text: "CURRENT: NONE", x: 510, y: 10, color: "#7A839E", micro: true, when: "has_bound == false" }
+  - { type: sprite, sprite: btn_close, x: 652, y: 4 }
+  - { type: sprite, sprite: ico_close, x: 657, y: 9 }
+  - { type: hitbox, sprite: hit_close, width: 18, height: 18, x: 652, y: 4, action: close }
+  - { type: sprite, sprite: rule_header, x: 8, y: 29 }
+
+  # --- 6-Class Selector Strip (y: 38..104) ---
+  - { type: sprite, sprite: cards_row_idle, x: 8, y: 38 }
+  - { type: sprite, sprite: card_active, x: "{sel_card_x}", y: 38, tint: "{sel_accent}" }
+  - { type: sprite, sprite: "{sel_crest}", x: "{sel_crest_x}", y: 45 }
+  - { type: sprite, sprite: ico_check, x: "{bound_check_x}", y: 44, when: "has_bound == true" }
+
+  - { type: text, text: "{c0_name}", x: 60, y: 74, align: center, color: "{c0_name_col}", bold: "{c0_sel}" }
+  - { type: text, text: "{c0_role}", x: 60, y: 88, align: center, color: "{c0_role_col}", micro: true }
+  - { type: hitbox, sprite: hit_card, width: 104, height: 66, x: 8, y: 38, action: "select:{c0_id}" }
+
+  - { type: text, text: "{c1_name}", x: 172, y: 74, align: center, color: "{c1_name_col}", bold: "{c1_sel}" }
+  - { type: text, text: "{c1_role}", x: 172, y: 88, align: center, color: "{c1_role_col}", micro: true }
+  - { type: hitbox, sprite: hit_card, width: 104, height: 66, x: 120, y: 38, action: "select:{c1_id}" }
+
+  - { type: text, text: "{c2_name}", x: 284, y: 74, align: center, color: "{c2_name_col}", bold: "{c2_sel}" }
+  - { type: text, text: "{c2_role}", x: 284, y: 88, align: center, color: "{c2_role_col}", micro: true }
+  - { type: hitbox, sprite: hit_card, width: 104, height: 66, x: 232, y: 38, action: "select:{c2_id}" }
+
+  - { type: text, text: "{c3_name}", x: 396, y: 74, align: center, color: "{c3_name_col}", bold: "{c3_sel}" }
+  - { type: text, text: "{c3_role}", x: 396, y: 88, align: center, color: "{c3_role_col}", micro: true }
+  - { type: hitbox, sprite: hit_card, width: 104, height: 66, x: 344, y: 38, action: "select:{c3_id}" }
+
+  - { type: text, text: "{c4_name}", x: 508, y: 74, align: center, color: "{c4_name_col}", bold: "{c4_sel}" }
+  - { type: text, text: "{c4_role}", x: 508, y: 88, align: center, color: "{c4_role_col}", micro: true }
+  - { type: hitbox, sprite: hit_card, width: 104, height: 66, x: 456, y: 38, action: "select:{c4_id}" }
+
+  - { type: text, text: "{c5_name}", x: 620, y: 74, align: center, color: "{c5_name_col}", bold: "{c5_sel}" }
+  - { type: text, text: "{c5_role}", x: 620, y: 88, align: center, color: "{c5_role_col}", micro: true }
+  - { type: hitbox, sprite: hit_card, width: 104, height: 66, x: 568, y: 38, action: "select:{c5_id}" }
+
+  # --- Left Detail Surface (x: 8..390, y: 114..332) ---
+  - { type: sprite, sprite: panel_left, x: 8, y: 114 }
+  - { type: sprite, sprite: "{sel_crest}", x: 26, y: 130 }
+  - { type: text, text: "{sel_upper}", x: 66, y: 125, color: "#F4F6FA", bold: true }
+  - { type: text, text: "{sel_sub}", x: 66, y: 137, color: "{sel_accent}", micro: true }
+  - { type: text, text: "{sel_tagline}", x: 66, y: 148, color: "#7A839E" }
+  - { type: text, text: "ABILITIES & PERKS", x: 20, y: 175, color: "#7A839E", micro: true }
+  - { type: text, text: "SHIFT+F TO CAST ACTIVE", x: 378, y: 175, align: right, color: "#4E566E", micro: true }
+  - { type: sprite, sprite: stripe_active, x: 22, y: 193, tint: "{sel_accent}" }
+
+  - { type: sprite, sprite: "{p0_icon}", x: 30, y: 198 }
+  - { type: text, text: "{p0_name}", x: 54, y: 194, color: "#F4F6FA", bold: true }
+  - { type: text, text: "{p0_tag}", x: 368, y: 195, align: right, color: "{sel_accent}", micro: true }
+  - { type: text, text: "{p0_line}", x: 54, y: 208, color: "#B8C0D6" }
+
+  - { type: sprite, sprite: "{p1_icon}", x: 30, y: 245 }
+  - { type: text, text: "{p1_name}", x: 54, y: 241, color: "#F4F6FA", bold: true }
+  - { type: text, text: "{p1_tag}", x: 368, y: 242, align: right, color: "#7A839E", micro: true }
+  - { type: text, text: "{p1_line}", x: 54, y: 255, color: "#B8C0D6" }
+
+  - { type: sprite, sprite: "{p2_icon}", x: 30, y: 292 }
+  - { type: text, text: "{p2_name}", x: 54, y: 288, color: "#F4F6FA", bold: true }
+  - { type: text, text: "{p2_tag}", x: 368, y: 289, align: right, color: "#7A839E", micro: true }
+  - { type: text, text: "{p2_line}", x: 54, y: 302, color: "#B8C0D6" }
+
+  # --- Right Inspector & CTA Surface (x: 402..672, y: 114..332) ---
+  - { type: sprite, sprite: panel_right_overview, x: 402, y: 114, when: "tab == overview" }
+  - { type: sprite, sprite: panel_right_compare, x: 402, y: 114, when: "tab == compare" }
+
+  - { type: sprite, sprite: tab_active, x: 414, y: 124, tint: "{sel_accent}", when: "tab == overview" }
+  - { type: sprite, sprite: tab_idle, x: 414, y: 124, when: "tab != overview" }
+  - { type: text, text: "OVERVIEW", x: 473, y: 130, align: center, color: "{tab_ov_col}", micro: true }
+  - { type: hitbox, sprite: hit_tab, width: 118, height: 18, x: 414, y: 124, action: "right:overview" }
+
+  - { type: sprite, sprite: tab_active, x: 540, y: 124, tint: "{sel_accent}", when: "tab == compare" }
+  - { type: sprite, sprite: tab_idle, x: 540, y: 124, when: "tab != compare" }
+  - { type: text, text: "COMPARE", x: 599, y: 130, align: center, color: "{tab_cmp_col}", micro: true }
+  - { type: hitbox, sprite: hit_tab, width: 118, height: 18, x: 540, y: 124, action: "right:compare" }
+
+  # Overview body
+  - { type: text, text: "BUILDING", x: 416, y: 153, color: "#7A839E", micro: true, when: "tab == overview" }
+  - { type: bar, x: 484, y: 152, value: "{b0}", tint: "{sel_accent}", when: "tab == overview" }
+  - { type: text, text: "{b0}/10", x: 656, y: 153, align: right, color: "{b0_col}", micro: true, when: "tab == overview" }
+
+  - { type: text, text: "GATHERING", x: 416, y: 168, color: "#7A839E", micro: true, when: "tab == overview" }
+  - { type: bar, x: 484, y: 167, value: "{b1}", tint: "{sel_accent}", when: "tab == overview" }
+  - { type: text, text: "{b1}/10", x: 656, y: 168, align: right, color: "{b1_col}", micro: true, when: "tab == overview" }
+
+  - { type: text, text: "COMBAT", x: 416, y: 183, color: "#7A839E", micro: true, when: "tab == overview" }
+  - { type: bar, x: 484, y: 182, value: "{b2}", tint: "{sel_accent}", when: "tab == overview" }
+  - { type: text, text: "{b2}/10", x: 656, y: 183, align: right, color: "{b2_col}", micro: true, when: "tab == overview" }
+
+  - { type: text, text: "SURVIVAL", x: 416, y: 198, color: "#7A839E", micro: true, when: "tab == overview" }
+  - { type: bar, x: 484, y: 197, value: "{b3}", tint: "{sel_accent}", when: "tab == overview" }
+  - { type: text, text: "{b3}/10", x: 656, y: 198, align: right, color: "{b3_col}", micro: true, when: "tab == overview" }
+
+  - { type: text, text: "UTILITY", x: 416, y: 213, color: "#7A839E", micro: true, when: "tab == overview" }
+  - { type: bar, x: 484, y: 212, value: "{b4}", tint: "{sel_accent}", when: "tab == overview" }
+  - { type: text, text: "{b4}/10", x: 656, y: 213, align: right, color: "{b4_col}", micro: true, when: "tab == overview" }
+
+  - { type: text, text: "STARTER GEAR", x: 416, y: 232, color: "#7A839E", micro: true, when: "tab == overview" }
+  - { type: text, text: "{kit_status}", x: 656, y: 232, align: right, color: "{kit_col}", micro: true, when: "tab == overview" }
+
+  - { type: sprite, sprite: ico_dot, x: 416, y: 244, tint: "{sel_accent}", when: "tab == overview" }
+  - { type: text, text: "{k0_name}", x: 426, y: 244, color: "#B8C0D6", max-width: 84, when: "tab == overview" }
+  - { type: text, text: "{k0_qty}", x: 530, y: 245, align: right, color: "#7A839E", micro: true, when: "tab == overview" }
+
+  - { type: sprite, sprite: ico_dot, x: 542, y: 244, tint: "{sel_accent}", when: "tab == overview" }
+  - { type: text, text: "{k1_name}", x: 552, y: 244, color: "#B8C0D6", max-width: 84, when: "tab == overview" }
+  - { type: text, text: "{k1_qty}", x: 656, y: 245, align: right, color: "#7A839E", micro: true, when: "tab == overview" }
+
+  - { type: sprite, sprite: ico_dot, x: 416, y: 260, tint: "{sel_accent}", when: "tab == overview" }
+  - { type: text, text: "{k2_name}", x: 426, y: 260, color: "#B8C0D6", max-width: 84, when: "tab == overview" }
+  - { type: text, text: "{k2_qty}", x: 530, y: 261, align: right, color: "#7A839E", micro: true, when: "tab == overview" }
+
+  - { type: sprite, sprite: ico_dot, x: 542, y: 260, tint: "{sel_accent}", when: "tab == overview" }
+  - { type: text, text: "{k3_name}", x: 552, y: 260, color: "#B8C0D6", max-width: 84, when: "tab == overview" }
+  - { type: text, text: "{k3_qty}", x: 656, y: 261, align: right, color: "#7A839E", micro: true, when: "tab == overview" }
+
+  # Compare body
+  - { type: text, text: "{cmp_header}", x: 416, y: 150, color: "#7A839E", micro: true, when: "tab == compare" }
+  - { type: text, text: "MAX HEALTH", x: 422, y: 168, color: "#B8C0D6", micro: true, when: "tab == compare" }
+  - { type: text, text: "{d0_txt}", x: 650, y: 168, align: right, color: "{d0_col}", micro: true, when: "tab == compare" }
+  - { type: text, text: "ATTACK DMG", x: 422, y: 187, color: "#B8C0D6", micro: true, when: "tab == compare" }
+  - { type: text, text: "{d1_txt}", x: 650, y: 187, align: right, color: "{d1_col}", micro: true, when: "tab == compare" }
+  - { type: text, text: "BASE ARMOR", x: 422, y: 206, color: "#B8C0D6", micro: true, when: "tab == compare" }
+  - { type: text, text: "{d2_txt}", x: 650, y: 206, align: right, color: "{d2_col}", micro: true, when: "tab == compare" }
+  - { type: text, text: "MOVE SPEED", x: 422, y: 225, color: "#B8C0D6", micro: true, when: "tab == compare" }
+  - { type: text, text: "{d3_txt}", x: 650, y: 225, align: right, color: "{d3_col}", micro: true, when: "tab == compare" }
+  - { type: text, text: "MINING SPD", x: 422, y: 244, color: "#B8C0D6", micro: true, when: "tab == compare" }
+  - { type: text, text: "{d4_txt}", x: 650, y: 244, align: right, color: "{d4_col}", micro: true, when: "tab == compare" }
+  - { type: text, text: "BLOCK REACH", x: 422, y: 263, color: "#B8C0D6", micro: true, when: "tab == compare" }
+  - { type: text, text: "{d5_txt}", x: 650, y: 263, align: right, color: "{d5_col}", micro: true, when: "tab == compare" }
+
+  # CTA Button (4 states: bound | cooldown | armed | ready)
+  - { type: sprite, sprite: btn_cta_idle, x: 414, y: 282, when: "cta_state == bound" }
+  - { type: sprite, sprite: ico_check, x: 482, y: 290, when: "cta_state == bound" }
+  - { type: text, text: "CURRENT CLASS", x: 495, y: 290, color: "#52D17B", bold: true, when: "cta_state == bound" }
+  - { type: hitbox, sprite: hit_cta, width: 244, height: 24, x: 414, y: 282, action: noop, when: "cta_state == bound" }
+
+  - { type: sprite, sprite: btn_cta_idle, x: 414, y: 282, when: "cta_state == cooldown" }
+  - { type: text, text: "{cta_label}", x: 536, y: 290, align: center, color: "#E8A855", bold: true, when: "cta_state == cooldown" }
+  - { type: hitbox, sprite: hit_cta, width: 244, height: 24, x: 414, y: 282, action: "oath:cooldown", when: "cta_state == cooldown" }
+
+  - { type: sprite, sprite: btn_cta, x: 414, y: 282, tint: "#D99B38", when: "cta_state == armed" }
+  - { type: text, text: "{cta_label}", x: 536, y: 290, align: center, color: "#0B0D12", bold: true, shadow: false, when: "cta_state == armed" }
+  - { type: hitbox, sprite: hit_cta, width: 244, height: 24, x: 414, y: 282, action: "oath:confirm", when: "cta_state == armed" }
+
+  - { type: sprite, sprite: btn_cta, x: 414, y: 282, tint: "{sel_accent}", when: "cta_state == ready" }
+  - { type: text, text: "{cta_label}", x: 536, y: 290, align: center, color: "#0B0D12", bold: true, shadow: false, when: "cta_state == ready" }
+  - { type: hitbox, sprite: hit_cta, width: 244, height: 24, x: 414, y: 282, action: "oath:arm", when: "cta_state == ready" }
+
+  - { type: text, text: "{feedback}", x: 536, y: 314, align: center, color: "{feedback_col}", micro: true }

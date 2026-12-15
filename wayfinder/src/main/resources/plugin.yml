@@ -1,0 +1,20 @@
+name: Wayfinder
+version: '${pluginVersion}'
+main: dev.kowa.wayfinder.WayfinderPlugin
+api-version: '${apiVersion}'
+authors: [kowa]
+depend: [DialogAPI]
+description: Minimal dark-slate live interactive world map and radar powered by DialogAPI.
+commands:
+  map:
+    description: Open the live interactive map or manage your personal waypoint
+    usage: /map [waypoint set [name]|waypoint clear|reload]
+    aliases: [wayfinder, radar]
+    permission: wayfinder.use
+permissions:
+  wayfinder.use:
+    description: Allows opening the live map and managing a personal waypoint
+    default: true
+  wayfinder.admin:
+    description: Allows reloading Wayfinder configuration
+    default: op

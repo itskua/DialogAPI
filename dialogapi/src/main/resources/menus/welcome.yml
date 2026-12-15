@@ -1,0 +1,171 @@
+# Example DialogAPI starter menu — edit freely and run /dialogapi reload!
+id: welcome
+width: 340
+height: 180
+hide-footer: true
+
+state-defaults:
+  tab: home
+  status: "READY · DROP PNGS IN ASSETS/ & MENUS IN MENUS/"
+
+sprites:
+  - id: welcome_panel
+    shape: rounded_box
+    width: 324
+    height: 164
+    fill: "#11141C"
+    border: "#1F2534"
+    sheen: "#161A26"
+  - id: welcome_tab_on
+    shape: rounded_box
+    width: 96
+    height: 18
+    fill: "#565656"
+    border: "#E6E6E6"
+    sheen: "#787878"
+  - id: welcome_tab_off
+    shape: rounded_box
+    width: 96
+    height: 18
+    fill: "#181D29"
+    border: "#2B3246"
+    sheen: "#1E2433"
+  - id: welcome_btn
+    shape: rounded_box
+    width: 140
+    height: 22
+    fill: "#B8B8B8"
+    border: "#F5F5F5"
+    sheen: "#DADADA"
+
+elements:
+  - type: sprite
+    sprite: welcome_panel
+    x: 8
+    y: 8
+  - type: sprite
+    sprite: ico_diamond
+    x: 20
+    y: 20
+    tint: "#4CC9F0"
+  - type: text
+    text: "DIALOGAPI ENGINE"
+    x: 33
+    y: 19
+    color: "#F4F6FA"
+    bold: true
+  - type: sprite
+    sprite: ico_close
+    x: 312
+    y: 20
+  - type: hitbox
+    x: 306
+    y: 14
+    width: 20
+    height: 20
+    action: "close"
+
+  - type: sprite
+    sprite: welcome_tab_on
+    x: 20
+    y: 40
+    tint: "#4CC9F0"
+    when: "tab == home"
+  - type: sprite
+    sprite: welcome_tab_off
+    x: 20
+    y: 40
+    when: "tab != home"
+  - type: text
+    text: "OVERVIEW"
+    x: 68
+    y: 46
+    align: center
+    micro: true
+    color: "#F4F6FA"
+  - type: hitbox
+    x: 20
+    y: 40
+    width: 96
+    height: 18
+    action: "set_state:tab=home"
+
+  - type: sprite
+    sprite: welcome_tab_on
+    x: 124
+    y: 40
+    tint: "#52D17B"
+    when: "tab == guide"
+  - type: sprite
+    sprite: welcome_tab_off
+    x: 124
+    y: 40
+    when: "tab != guide"
+  - type: text
+    text: "QUICK GUIDE"
+    x: 172
+    y: 46
+    align: center
+    micro: true
+    color: "#F4F6FA"
+  - type: hitbox
+    x: 124
+    y: 40
+    width: 96
+    height: 18
+    action: "set_state:tab=guide"
+
+  - type: text
+    text: "Welcome, {player}!"
+    x: 22
+    y: 72
+    color: "#F4F6FA"
+    bold: true
+    when: "tab == home"
+  - type: text
+    text: "Universal 1.21.11-26.4 Dialog UI Engine."
+    x: 22
+    y: 86
+    color: "#B8C0D6"
+    when: "tab == home"
+  - type: text
+    text: "Edit plugins/DialogAPI/menus/*.yml"
+    x: 22
+    y: 72
+    color: "#52D17B"
+    bold: true
+    when: "tab == guide"
+  - type: text
+    text: "Drop custom PNGs into plugins/DialogAPI/assets/"
+    x: 22
+    y: 86
+    color: "#B8C0D6"
+    when: "tab == guide"
+
+  - type: sprite
+    sprite: welcome_btn
+    x: 100
+    y: 120
+    tint: "#4CC9F0"
+  - type: text
+    text: "CLOSE MENU"
+    x: 170
+    y: 127
+    align: center
+    color: "#0B0D12"
+    bold: true
+    shadow: false
+  - type: hitbox
+    x: 100
+    y: 120
+    width: 140
+    height: 22
+    action: "close"
+
+  - type: text
+    text: "{status}"
+    x: 170
+    y: 152
+    align: center
+    micro: true
+    color: "#7A839E"

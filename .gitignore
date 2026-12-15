@@ -1,0 +1,18 @@
+target/
+dist/
+run-server/
+logs/
+*.log
+*.iml
+.idea/
+.DS_Store
+__pycache__/
+*.pyc
+
+# Gradle / Stonecutter
+.gradle/
+build/
+**/build/
+versions/*/build/
+**/versions/*/build/
+!gradle/wrapper/gradle-wrapper.jar

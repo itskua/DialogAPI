@@ -1,0 +1,29 @@
+# ==============================================================================
+#  OATHBOUND — Minimal Full-Screen SMP Class Chooser (Powered by DialogAPI)
+#  Resource pack hosting & menus live under plugins/DialogAPI/
+# ==============================================================================
+
+realm:
+  title: "CHOOSE YOUR CLASS"
+  subtitle: "SMP SURVIVAL PATHS"
+
+gameplay:
+  prompt-on-first-join: true
+  first-join-delay-ticks: 40
+  switch-cooldown-minutes: 30
+  grant-starter-kit-once: true
+  cast-on-sneak-swap: true
+
+showcase:
+  enabled: false
+  distance: 2.85
+  y-offset: -0.55
+  animate-particles: true
+  fixed-altar:
+    enabled: false
+    world: "world"
+    x: 0.0
+    y: 64.0
+    z: 0.0
+    yaw: 0.0
+    pitch: 10.0

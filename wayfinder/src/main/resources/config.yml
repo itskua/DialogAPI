@@ -1,0 +1,15 @@
+# ==============================================================================
+#  WAYFINDER - Minimal Dark-Slate Live Interactive World Map & Radar
+#  Resource pack hosting & shared engine settings live under plugins/DialogAPI/
+# ==============================================================================
+
+realm:
+  title: "WAYFINDER"
+
+map:
+  # Live refresh interval in ticks (clamped to >= 5).
+  refresh-ticks: 10
+  # Default map zoom in blocks per tile (1, 2, or 4).
+  default-zoom: 2
+  # Show other players in the nearby sidebar and on the live map.
+  show-other-players: true

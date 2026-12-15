@@ -1,0 +1,268 @@
+package dev.kowa.dialogapi.pack;
+
+import net.kyori.adventure.key.Key;
+
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
+import java.util.zip.CRC32;
+
+/** High-performance Minecraft 1.21.11-26.4 sprite atlas: packed 8/16/24px icon sheets, single-glyph standalones, and sparse y<N>.json fonts. */
+public final class SpriteAtlas {
+
+    public static final int MAX_CANVAS_HEIGHT = 360;
+    public static final int MAX_GLYPH_CELL = 256;
+    private static final int COLS = 16;
+    private static final Key[] Y_KEYS = new Key[MAX_CANVAS_HEIGHT];
+    private static final PackIO.CachedPng[] BAR_CACHE = new PackIO.CachedPng[10];
+    private static final ConcurrentHashMap<Long, PackIO.CachedPng> HITBOX_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, byte[]> SHEET_PNG_CACHE = new ConcurrentHashMap<>();
+
+    static {
+        for (int y = 0; y < MAX_CANVAS_HEIGHT; y++) Y_KEYS[y] = Key.key(DialogFonts.NAMESPACE, "y" + y);
+        for (int lvl = 1; lvl <= 10; lvl++) {
+            BufferedImage img = new BufferedImage(lvl * 8 - 1, 8, BufferedImage.TYPE_INT_ARGB);
+            for (int i = 0; i < lvl; i++) for (int y = 2; y <= 5; y++) for (int x = i * 8; x <= i * 8 + 6; x++) img.setRGB(x, y, 0xFFFFFFFF);
+            BAR_CACHE[lvl - 1] = new PackIO.CachedPng(img, PackIO.encodePng(img), img.getWidth() + 1);
+        }
+    }
+
+    public record Sprite(String id, char codepoint, String glyph, int width, int height, int cellHeight,
+                         int advance, boolean standalone, String textureId, BufferedImage image, byte[] png) {
+        public int sliceCols() { return standalone ? Math.max(1, (width + MAX_GLYPH_CELL - 1) / MAX_GLYPH_CELL) : 1; }
+    }
+    private record Bucket(int cellSize, String sheetName, List<Sprite> sprites) {}
+
+    private final Map<Integer, Bucket> buckets = Map.of(
+        8, new Bucket(8, "sprites_8", new ArrayList<>()),
+        16, new Bucket(16, "sprites_16", new ArrayList<>()),
+        24, new Bucket(24, "sprites_24", new ArrayList<>()));
+    private final List<Sprite> standalones = new ArrayList<>();
+    private final Map<String, Sprite> byId = new LinkedHashMap<>();
+    private final Map<Integer, Set<Sprite>> standaloneByY = new TreeMap<>();
+    private final Set<Integer> iconYs = new LinkedHashSet<>();
+    private int nextCodepoint = 0xE100;
+
+    private static final int MAX_ASSET_BYTES = 8 * 1024 * 1024;
+
+    private static int requireValidY(int y) { if (y < 0 || y >= MAX_CANVAS_HEIGHT) throw new IllegalArgumentException("Y out of range: " + y); return y; }
+
+    private static void validateSpriteId(String id) {
+        if (id == null || id.isBlank() || id.length() > 128 || id.contains("..")) throw new IllegalArgumentException("Invalid sprite id: " + id);
+        for (int i = 0; i < id.length(); i++) {
+            char c = id.charAt(i);
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')) {
+                throw new IllegalArgumentException("Invalid sprite id: " + id);
+            }
+        }
+    }
+
+    private char allocCodepoint(String id) { return allocCodepoints(id, 1); }
+
+    private char allocCodepoints(String id, int count) {
+        validateSpriteId(id);
+        if (byId.containsKey(id)) throw new IllegalArgumentException("Duplicate sprite id: " + id);
+        if (nextCodepoint + count - 1 > 0xF8FF) throw new IllegalStateException("PUA codepoint range exhausted (max U+F8FF)");
+        char base = (char) nextCodepoint;
+        nextCodepoint += count;
+        return base;
+    }
+
+    public Sprite registerIcon(String id, BufferedImage img) {
+        if (img == null || img.getWidth() < 1 || img.getWidth() > 24 || img.getHeight() < 1 || img.getHeight() > 24) throw new IllegalArgumentException("Icon must be 1..24: " + id);
+        int w = img.getWidth(), h = img.getHeight(), cell = (w <= 8 && h <= 8) ? 8 : ((w <= 16 && h <= 16) ? 16 : 24);
+        BufferedImage padded = (w == cell && h == cell) ? img : pad(img, cell, cell);
+        char cp = allocCodepoint(id);
+        Sprite s = new Sprite(id, cp, String.valueOf(cp), w, h, cell, computeAdvance(padded), false, null, padded, null);
+        buckets.get(cell).sprites().add(s); byId.put(id, s); return s;
+    }
+
+    public void registerIconSheet(BufferedImage sheet, int cw, int ch, String... ids) {
+        if (sheet == null || cw < 1 || cw > 24 || ch < 1 || ch > 24) throw new IllegalArgumentException("Icon sheet cell must be in [1,24]");
+        int cols = Math.max(1, sheet.getWidth() / cw);
+        for (int i = 0; i < ids.length; i++) {
+            int cx = (i % cols) * cw, cy = (i / cols) * ch;
+            if (cx + cw <= sheet.getWidth() && cy + ch <= sheet.getHeight()) registerIcon(ids[i], sheet.getSubimage(cx, cy, cw, ch));
+        }
+    }
+
+    /** Slices a horizontal/vertical strip left-to-right then top-to-bottom into {@code <idPrefix>_0}, {@code <idPrefix>_1}, ... */
+    public List<String> registerAnimatedStrip(String idPrefix, BufferedImage strip, int frameW, int frameH) {
+        if (strip == null) throw new IllegalArgumentException("Animated strip image must not be null");
+        if (frameW < 1 || frameH < 1) throw new IllegalArgumentException("Invalid frame size: " + frameW + "x" + frameH);
+        if (strip.getWidth() < frameW || strip.getHeight() < frameH) {
+            throw new IllegalArgumentException("Animated strip " + strip.getWidth() + "x" + strip.getHeight()
+                + " is smaller than frame " + frameW + "x" + frameH);
+        }
+        if (idPrefix == null || idPrefix.isBlank()) throw new IllegalArgumentException("Invalid animated strip id prefix: " + idPrefix);
+        int cols = strip.getWidth() / frameW, rows = strip.getHeight() / frameH;
+        List<String> ids = new ArrayList<>(cols * rows);
+        boolean icon = frameW <= 24 && frameH <= 24;
+        int idx = 0;
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                String id = idPrefix + "_" + idx++;
+                BufferedImage frame = strip.getSubimage(c * frameW, r * frameH, frameW, frameH);
+                if (icon) registerIcon(id, frame); else registerStandalone(id, frame, null);
+                ids.add(id);
+            }
+        }
+        return Collections.unmodifiableList(ids);
+    }
+
+    public Sprite registerStandalone(String id, PackIO.CachedPng c, int... ys) { return registerStandalone(id, c.image(), c.rawPng(), c.advance(), ys); }
+    public Sprite registerStandalone(String id, BufferedImage img, byte[] rawPng, int... ys) { return registerStandalone(id, img, rawPng, -1, ys); }
+
+    private Sprite registerStandalone(String id, BufferedImage img, byte[] rawPng, int knownAdv, int... ys) {
+        if (img == null || img.getWidth() < 1 || img.getHeight() < 1) throw new IllegalArgumentException("Invalid standalone image: " + id);
+        for (int y : ys) requireValidY(y);
+        int w = img.getWidth(), h = img.getHeight(), cellH = Math.max(8, h);
+        int cols = Math.max(1, (w + MAX_GLYPH_CELL - 1) / MAX_GLYPH_CELL);
+        int cellW = (w + cols - 1) / cols, outW = cols * cellW;
+        BufferedImage out = (outW == w && cellH == h) ? img : pad(img, outW, cellH);
+        byte[] png = (outW == w && cellH == h && rawPng != null) ? rawPng : PackIO.encodePng(out);
+        int adv = (cellH == h && knownAdv > 0) ? knownAdv : computeAdvance(out);
+        char cp = allocCodepoints(id, cols);
+        String glyph;
+        if (cols == 1) {
+            glyph = String.valueOf(cp);
+        } else {
+            StringBuilder g = new StringBuilder(cols * 3);
+            int pos = 0;
+            for (int c = 0; c < cols; c++) {
+                int sliceAdv = computeAdvance(out.getSubimage(c * cellW, 0, cellW, cellH));
+                g.append((char) (cp + c));
+                pos += sliceAdv;
+                if (c < cols - 1) {
+                    int target = (c + 1) * cellW;
+                    if (target != pos) g.append(DialogFonts.space(target - pos));
+                    pos = target;
+                }
+            }
+            if (pos != adv) g.append(DialogFonts.space(adv - pos));
+            glyph = g.toString();
+        }
+        Sprite s = new Sprite(id, cp, glyph, w, h, cellH, adv, true, DialogFonts.NAMESPACE + ":gui/" + id + ".png", out, png);
+        standalones.add(s); byId.put(id, s);
+        for (int y : ys) bindStandaloneToY(s, y);
+        return s;
+    }
+
+    public Sprite registerHitbox(String id, int w, int h, int... ys) {
+        if (w < 1 || w > 992 || h < 1 || h > MAX_CANVAS_HEIGHT) throw new IllegalArgumentException("Hitbox size out of bounds [1..992]x[1.." + MAX_CANVAS_HEIGHT + "]: " + w + "x" + h);
+        for (int y : ys) requireValidY(y);
+        Sprite ex = byId.get(id);
+        if (ex != null) {
+            if (!ex.standalone() || ex.width() != w || ex.cellHeight() != Math.max(8, h)) throw new IllegalArgumentException("Conflicting hitbox id: " + id);
+            for (int y : ys) bindStandaloneToY(ex, y); return ex;
+        }
+        if (HITBOX_CACHE.size() > 256) HITBOX_CACHE.clear();
+        PackIO.CachedPng c = HITBOX_CACHE.computeIfAbsent((((long) w) << 32) | (h & 0xFFFFFFFFL), k -> {
+            BufferedImage img = PackIO.solidRect(w, Math.max(8, h), 0x01FFFFFF);
+            return new PackIO.CachedPng(img, PackIO.encodePng(img), w + 1);
+        });
+        return registerStandalone(id, c, ys);
+    }
+
+    public void registerBars(int... ys) {
+        for (int y : ys) requireValidY(y);
+        for (int lvl = 1; lvl <= 10; lvl++) {
+            String id = "bar_" + lvl; Sprite ex = byId.get(id);
+            if (ex != null) for (int y : ys) bindStandaloneToY(ex, y); else registerStandalone(id, BAR_CACHE[lvl - 1], ys);
+        }
+    }
+
+    public void bindStandaloneToY(Sprite s, int y) { standaloneByY.computeIfAbsent(requireValidY(y), k -> new LinkedHashSet<>()).add(s); }
+    public void registerIconYs(int... ys) { for (int y : ys) iconYs.add(requireValidY(y)); }
+    public void registerIconYRange(int minY, int maxY) {
+        requireValidY(minY); requireValidY(maxY);
+        if (minY > maxY) throw new IllegalArgumentException("Invalid Y range: " + minY + ".." + maxY);
+        for (int y = minY; y <= maxY; y++) iconYs.add(y);
+    }
+    public void bindSpriteY(String id, int y) { requireValidY(y); Sprite s = byId.get(id); if (s != null) { if (s.standalone()) bindStandaloneToY(s, y); else iconYs.add(y); } }
+    public boolean isBoundAtY(Sprite s, int y) { return s != null && y >= 0 && y < MAX_CANVAS_HEIGHT && (!s.standalone() ? iconYs.contains(y) : standaloneByY.getOrDefault(y, Set.of()).contains(s)); }
+
+    public void loadDirectoryAssets(Path dir) {
+        if (dir == null || !Files.isDirectory(dir)) return;
+        Path root = dir.toAbsolutePath().normalize();
+        try (Stream<Path> walk = Files.walk(root)) {
+            walk.filter(p -> !Files.isSymbolicLink(p) && Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS))
+                .filter(p -> p.toAbsolutePath().normalize().startsWith(root))
+                .filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".png")).sorted().forEach(p -> {
+                try {
+                    if (Files.size(p) > MAX_ASSET_BYTES) return;
+                    String rel = root.relativize(p).toString().replace('\\', '/'), id = rel.substring(0, rel.length() - 4).replace('/', '_').toLowerCase(Locale.ROOT);
+                    if (byId.containsKey(id)) return;
+                    byte[] raw = Files.readAllBytes(p); BufferedImage img = PackIO.readPng(new ByteArrayInputStream(raw));
+                    if (img.getWidth() <= 24 && img.getHeight() <= 24) registerIcon(id, img);
+                    else if (img.getWidth() <= 992 && img.getHeight() <= MAX_CANVAS_HEIGHT) registerStandalone(id, img, raw);
+                } catch (IOException | IllegalArgumentException ignored) {}
+            });
+        } catch (IOException ignored) {}
+    }
+
+    public Sprite get(String id) { Sprite s = byId.get(id); if (s == null) throw new IllegalArgumentException("Unknown sprite: " + id); return s; }
+    public Sprite getOrNull(String id) { return byId.get(id); }
+    public Map<String, Sprite> allSprites() { return Collections.unmodifiableMap(byId); }
+    public static Key spriteFontKey(int y) { return Y_KEYS[requireValidY(y)]; }
+
+    public void writeToPack(PackIO pack) {
+        List<Bucket> active = new ArrayList<>(3); List<String> charsJson = new ArrayList<>(3);
+        CRC32 crc = new CRC32();
+        for (int sz : new int[]{8, 16, 24}) {
+            Bucket b = buckets.get(sz); if (b.sprites().isEmpty()) continue; active.add(b);
+            int total = b.sprites().size(), rows = (total + COLS - 1) / COLS;
+            if (SHEET_PNG_CACHE.size() > 64) SHEET_PNG_CACHE.clear();
+            StringBuilder key = new StringBuilder(b.sheetName());
+            for (Sprite s : b.sprites()) {
+                int[] px = s.image().getRGB(0, 0, sz, sz, null, 0, sz);
+                crc.reset(); long fnv = 0xcbf29ce484222325L ^ (((long) s.width() << 32) | s.height());
+                for (int p : px) { crc.update(p); crc.update(p >>> 8); crc.update(p >>> 16); crc.update(p >>> 24); fnv = (fnv ^ p) * 0x100000001b3L; }
+                key.append('|').append(s.id()).append(':').append(s.width()).append('x').append(s.height())
+                    .append(':').append(Long.toHexString(crc.getValue())).append(':').append(Long.toHexString(fnv));
+            }
+            byte[] sheetPng = SHEET_PNG_CACHE.computeIfAbsent(key.toString(), k -> {
+                BufferedImage sheet = new BufferedImage(COLS * sz, rows * sz, BufferedImage.TYPE_INT_ARGB);
+                for (int i = 0; i < total; i++) PackIO.blit(sheet, b.sprites().get(i).image(), (i % COLS) * sz, (i / COLS) * sz);
+                return PackIO.encodePng(sheet);
+            });
+            pack.put("assets/" + DialogFonts.NAMESPACE + "/textures/font/" + b.sheetName() + ".png", sheetPng);
+            StringBuilder cj = new StringBuilder(rows * COLS * 6 + 16).append('[');
+            for (int r = 0; r < rows; r++) {
+                if (r > 0) cj.append(','); cj.append('"');
+                for (int c = 0; c < COLS; c++) PackIO.appendUnicodeEscape(cj, r * COLS + c < total ? b.sprites().get(r * COLS + c).codepoint() : 0);
+                cj.append('"');
+            }
+            charsJson.add(cj.append(']').toString());
+        }
+        for (Sprite s : standalones) pack.put("assets/" + DialogFonts.NAMESPACE + "/textures/gui/" + s.id() + ".png", s.png());
+
+        Set<Integer> allYs = new LinkedHashSet<>(iconYs); allYs.addAll(standaloneByY.keySet());
+        for (int y : allYs) {
+            int ascent = 7 - y; StringBuilder sb = new StringBuilder(512).append("{\"providers\":[").append(DialogFonts.spaceProviderJson());
+            if (iconYs.contains(y)) for (int i = 0; i < active.size(); i++) {
+                Bucket b = active.get(i);
+                sb.append(",{\"type\":\"bitmap\",\"file\":\"").append(DialogFonts.NAMESPACE).append(":font/").append(b.sheetName())
+                    .append(".png\",\"height\":").append(b.cellSize()).append(",\"ascent\":").append(ascent).append(",\"chars\":").append(charsJson.get(i)).append('}');
+            }
+            Set<Sprite> local = standaloneByY.get(y);
+            if (local != null) for (Sprite s : local) {
+                sb.append(",{\"type\":\"bitmap\",\"file\":\"").append(s.textureId()).append("\",\"height\":").append(s.cellHeight())
+                    .append(",\"ascent\":").append(ascent).append(",\"chars\":[\"");
+                int cols = s.sliceCols();
+                for (int c = 0; c < cols; c++) PackIO.appendUnicodeEscape(sb, s.codepoint() + c);
+                sb.append("\"]}");
+            }
+            pack.put("assets/" + DialogFonts.NAMESPACE + "/font/y" + y + ".json", sb.append("]}").toString());
+        }
+    }
+
+    private static BufferedImage pad(BufferedImage src, int w, int h) { BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB); PackIO.blit(out, src, 0, 0); return out; }
+    public static int computeAdvance(BufferedImage img) {
+        for (int x = img.getWidth() - 1; x >= 0; x--) for (int y = 0; y < img.getHeight(); y++) if ((img.getRGB(x, y) >>> 24) != 0) return x + 2;
+        return 1;
+    }
+}
