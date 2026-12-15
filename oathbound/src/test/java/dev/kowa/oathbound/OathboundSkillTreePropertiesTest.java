@@ -95,7 +95,8 @@ class OathboundSkillTreePropertiesTest {
             assertNotNull(root);
             assertEquals(0, root.tier());
             assertEquals(0, root.cost());
-            assertEquals(52, root.cx());
+            assertEquals(OathboundAssets.ST_TIER_0_CENTER_X, root.cx());
+            assertEquals(56, root.cx());
             assertEquals(207, root.cy());
             assertEquals(0.0, root.bonus().toStatBonuses().maxHealthDelta() + root.bonus().toStatBonuses().attackDamageDelta()
                 + root.bonus().toStatBonuses().speedScalar() + root.bonus().toStatBonuses().armorDelta()
@@ -118,7 +119,8 @@ class OathboundSkillTreePropertiesTest {
                 assertEquals(1, bn.stream().filter(n -> n.tier() == 4 && n.keystone()).count());
                 SkillNode keystone = bn.stream().filter(n -> n.tier() == 4).findFirst().orElseThrow();
                 assertEquals(2, keystone.cost());
-                assertEquals(406, keystone.cx());
+                assertEquals(OathboundAssets.ST_TIER_4_CENTER_X, keystone.cx());
+                assertEquals(408, keystone.cx());
                 assertEquals(OathboundAssets.laneCenterY(b), keystone.cy());
             }
             for (SkillNode n : def.nodes()) {
@@ -132,6 +134,20 @@ class OathboundSkillTreePropertiesTest {
         }
         assertEquals(126, allNodeIds.size());
         assertEquals(126, allNames.size());
+
+        // Branch bar pips fill each bay flush: 6 x 24px tiles spaced 30px at canvas y=56
+        assertEquals(56, OathboundAssets.ST_BRANCH_PIP_Y);
+        assertEquals(30, OathboundAssets.ST_BRANCH_PIP_STEP);
+        assertEquals(24, OathboundAssets.ST_BRANCH_PIP_W);
+        assertEquals(31, OathboundAssets.ST_BRANCH_PIP_OFFSET_X);
+        assertEquals(82, OathboundAssets.ST_TIER_HEADER_Y);
+        SpriteAtlas.Sprite px4 = built.atlas().get("px_4");
+        assertTrue(built.atlas().isBoundAtY(px4, OathboundAssets.ST_BRANCH_PIP_Y), "px_4 must be bound at branch pip y=56");
+        for (int i = 0; i < 3; i++) {
+            int bayRightEdge = OathboundAssets.branchBayX(i) + OathboundAssets.ST_BRANCH_PIP_OFFSET_X
+                + OathboundAssets.ST_BRANCH_PIP_STEP * 5 + OathboundAssets.ST_BRANCH_PIP_W;
+            assertEquals(OathboundAssets.branchBayX(i) + 205, bayRightEdge, "Last branch pip must end flush with status badge right edge");
+        }
     }
 
     @Test
@@ -189,16 +205,31 @@ class OathboundSkillTreePropertiesTest {
             // Exact layout slots
             for (SkillNode n : nodes) {
                 switch (n.slot()) {
-                    case "root" -> { assertEquals(52, n.cx()); assertEquals(207, n.cy()); }
-                    case "t1" -> { assertEquals(140, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()), n.cy()); }
-                    case "t2a" -> { assertEquals(228, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()) - 18, n.cy()); }
-                    case "t2b" -> { assertEquals(228, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()) + 18, n.cy()); }
-                    case "t3a" -> { assertEquals(316, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()) - 18, n.cy()); }
-                    case "t3b" -> { assertEquals(316, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()) + 18, n.cy()); }
-                    case "t4" -> { assertEquals(406, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()), n.cy()); }
-                    case "bridge_ab" -> { assertEquals(184, n.cx()); assertEquals(169, n.cy()); assertEquals(-1, n.branchIndex()); }
-                    case "bridge_bc" -> { assertEquals(184, n.cx()); assertEquals(245, n.cy()); assertEquals(-1, n.branchIndex()); }
+                    case "root" -> { assertEquals(56, n.cx()); assertEquals(207, n.cy()); }
+                    case "t1" -> { assertEquals(OathboundAssets.tierCenterX(1), n.cx()); assertEquals(144, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()), n.cy()); }
+                    case "t2a" -> { assertEquals(OathboundAssets.tierCenterX(2), n.cx()); assertEquals(232, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()) - 18, n.cy()); }
+                    case "t2b" -> { assertEquals(OathboundAssets.tierCenterX(2), n.cx()); assertEquals(232, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()) + 18, n.cy()); }
+                    case "t3a" -> { assertEquals(OathboundAssets.tierCenterX(3), n.cx()); assertEquals(320, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()) - 18, n.cy()); }
+                    case "t3b" -> { assertEquals(OathboundAssets.tierCenterX(3), n.cx()); assertEquals(320, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()) + 18, n.cy()); }
+                    case "t4" -> { assertEquals(OathboundAssets.tierCenterX(4), n.cx()); assertEquals(408, n.cx()); assertEquals(OathboundAssets.laneCenterY(n.branchIndex()), n.cy()); }
+                    case "bridge_ab" -> { assertEquals(188, n.cx()); assertEquals(170, n.cy()); assertEquals(-1, n.branchIndex()); }
+                    case "bridge_bc" -> { assertEquals(188, n.cx()); assertEquals(244, n.cy()); assertEquals(-1, n.branchIndex()); }
                     default -> fail("Unknown node slot: " + n.slot());
+                }
+            }
+            // Connector beads on every edge stay strictly clear of every 24x24 node box (Chebyshev >= 16px)
+            for (SkillTreeDefinition.Edge e : def.edges()) {
+                SkillNode parent = def.getNode(e.parentId()), child = def.getNode(e.childId());
+                int[][] pts = SkillTreeMenu.connectorBeadPoints(parent.cx(), parent.cy(), child.cx(), child.cy());
+                assertTrue(pts.length >= 1, cls + " edge has no beads: " + e);
+                for (int[] pt : pts) {
+                    assertTrue(pt[1] >= OathboundAssets.ST_ICON_Y_MIN && pt[1] <= OathboundAssets.ST_ICON_Y_MAX,
+                        cls + " bead out of iconYRange: " + pt[0] + "," + pt[1]);
+                    for (SkillNode n : nodes) {
+                        int cheb = Math.max(Math.abs(pt[0] - n.cx()), Math.abs(pt[1] - n.cy()));
+                        assertTrue(cheb >= 16, cls + " bead (" + pt[0] + "," + pt[1] + ") clips node " + n.id()
+                            + " @ (" + n.cx() + "," + n.cy() + ") on edge " + e.parentId() + "->" + e.childId());
+                    }
                 }
             }
         }
@@ -502,6 +533,7 @@ class OathboundSkillTreePropertiesTest {
 
                     int selIdx = classRegistry.indexOf(def.id());
                     for (int i = 0; i < 6; i++) assertEquals("select:" + classRegistry.all().get(i).id(), canvas.hitTest(8 + i * 112 + 50, 70));
+                    assertEquals("close", canvas.hitTest(670, 12));
                     assertEquals("close", canvas.hitTest(661, 12));
                     assertEquals("open:skilltree", canvas.hitTest(445, 12));
                     assertEquals("right:overview", canvas.hitTest(473, 133));

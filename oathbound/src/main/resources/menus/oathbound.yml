@@ -23,16 +23,16 @@ sprites:
 elements:
   # --- Header (y: 4..30) ---
   - { type: sprite, frames: [ob_anim_spark_0, ob_anim_spark_1, ob_anim_spark_2, ob_anim_spark_3], sprite: ob_anim_spark_0, frame-ticks: 1, x: 10, y: 9, tint: "{sel_spark_col}" }
-  - { type: text, text: "{realm_title}", x: 23, y: 8, color: "#F4F6FA", bold: true }
+  - { type: text, text: "{realm_title}", x: 23, y: 9, color: "#F4F6FA", bold: true }
   - { type: text, text: "{realm_subtitle}", x: "{sub_x}", y: 10, color: "#7A839E", micro: true }
-  - { type: sprite, sprite: pill_status, x: 492, y: 4 }
-  - { type: sprite, sprite: ico_check, x: 499, y: 9, when: "has_bound == true" }
-  - { type: text, text: "{bound_status}", x: 510, y: 10, color: "{bound_accent}", micro: true, when: "has_bound == true" }
-  - { type: sprite, sprite: ico_dot, x: 499, y: 9, tint: "#4E566E", when: "has_bound == false" }
-  - { type: text, text: "CURRENT: NONE", x: 510, y: 10, color: "#7A839E", micro: true, when: "has_bound == false" }
-  - { type: sprite, sprite: btn_close, x: 652, y: 4 }
-  - { type: sprite, sprite: ico_close, x: 657, y: 9 }
-  - { type: hitbox, sprite: hit_close, width: 18, height: 18, x: 652, y: 4, action: close }
+  - { type: sprite, sprite: pill_status, x: 494, y: 4 }
+  - { type: sprite, sprite: ico_check, x: "{pill_icon_x}", y: 9, when: "has_bound == true" }
+  - { type: text, text: "{bound_status}", x: "{pill_text_x}", y: 10, color: "{bound_accent}", micro: true, when: "has_bound == true" }
+  - { type: sprite, sprite: ico_dot, x: "{pill_icon_x}", y: 9, tint: "#4E566E", when: "has_bound == false" }
+  - { type: text, text: "CURRENT: NONE", x: "{pill_text_x}", y: 10, color: "#7A839E", micro: true, when: "has_bound == false" }
+  - { type: sprite, sprite: btn_close, x: 654, y: 4 }
+  - { type: sprite, sprite: ico_close, x: 659, y: 9 }
+  - { type: hitbox, sprite: hit_close, width: 18, height: 18, x: 654, y: 4, action: close }
   - { type: sprite, sprite: rule_header, x: 8, y: 29 }
 
   # --- 6-Class Selector Strip (y: 38..104) ---
@@ -129,19 +129,19 @@ elements:
   - { type: text, text: "{kit_status}", x: 656, y: 232, align: right, color: "{kit_col}", micro: true, when: "tab == overview" }
 
   - { type: sprite, sprite: ico_dot, x: 416, y: 244, tint: "{dot0_tint}", when: "tab == overview" }
-  - { type: text, text: "{k0_name}", x: 426, y: 244, color: "#B8C0D6", max-width: 84, when: "tab == overview" }
+  - { type: text, text: "{k0_name}", x: 426, y: 244, color: "#B8C0D6", max-width: 92, when: "tab == overview" }
   - { type: text, text: "{k0_qty}", x: 530, y: 245, align: right, color: "#7A839E", micro: true, when: "tab == overview" }
 
   - { type: sprite, sprite: ico_dot, x: 542, y: 244, tint: "{dot1_tint}", when: "tab == overview" }
-  - { type: text, text: "{k1_name}", x: 552, y: 244, color: "#B8C0D6", max-width: 84, when: "tab == overview" }
+  - { type: text, text: "{k1_name}", x: 552, y: 244, color: "#B8C0D6", max-width: 92, when: "tab == overview" }
   - { type: text, text: "{k1_qty}", x: 656, y: 245, align: right, color: "#7A839E", micro: true, when: "tab == overview" }
 
   - { type: sprite, sprite: ico_dot, x: 416, y: 260, tint: "{dot2_tint}", when: "tab == overview" }
-  - { type: text, text: "{k2_name}", x: 426, y: 260, color: "#B8C0D6", max-width: 84, when: "tab == overview" }
+  - { type: text, text: "{k2_name}", x: 426, y: 260, color: "#B8C0D6", max-width: 92, when: "tab == overview" }
   - { type: text, text: "{k2_qty}", x: 530, y: 261, align: right, color: "#7A839E", micro: true, when: "tab == overview" }
 
   - { type: sprite, sprite: ico_dot, x: 542, y: 260, tint: "{dot3_tint}", when: "tab == overview" }
-  - { type: text, text: "{k3_name}", x: 552, y: 260, color: "#B8C0D6", max-width: 84, when: "tab == overview" }
+  - { type: text, text: "{k3_name}", x: 552, y: 260, color: "#B8C0D6", max-width: 92, when: "tab == overview" }
   - { type: text, text: "{k3_qty}", x: 656, y: 261, align: right, color: "#7A839E", micro: true, when: "tab == overview" }
 
   # Compare body
@@ -161,8 +161,8 @@ elements:
 
   # CTA Button (4 states: bound | cooldown | armed | ready)
   - { type: sprite, sprite: btn_cta_idle, x: 414, y: 282, when: "cta_state == bound" }
-  - { type: sprite, sprite: ico_check, x: 482, y: 290, when: "cta_state == bound" }
-  - { type: text, text: "CURRENT CLASS", x: 495, y: 290, color: "#52D17B", bold: true, when: "cta_state == bound" }
+  - { type: sprite, sprite: ico_check, x: 486, y: 290, when: "cta_state == bound" }
+  - { type: text, text: "CURRENT CLASS", x: 498, y: 290, color: "#52D17B", bold: true, when: "cta_state == bound" }
   - { type: hitbox, sprite: hit_cta, width: 244, height: 24, x: 414, y: 282, action: noop, when: "cta_state == bound" }
 
   - { type: sprite, sprite: btn_cta_idle, x: 414, y: 282, when: "cta_state == cooldown" }

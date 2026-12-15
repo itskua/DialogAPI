@@ -81,7 +81,7 @@ public final class OathboundAssets {
     public static final String ANIM_BTN_SKILLTREE = "ob_btn_skilltree_anim";
 
     /** Pixel-exact coordinates for animated overlays &amp; Skill Tree pill on {@code /class}. */
-    public static final int CLASS_SKILLTREE_BTN_X = 390;
+    public static final int CLASS_SKILLTREE_BTN_X = 392;
     public static final int CLASS_SKILLTREE_BTN_Y = 4;
     public static final int CLASS_SKILLTREE_BTN_W = 96;
     public static final int CLASS_SKILLTREE_BTN_H = 18;
@@ -159,11 +159,11 @@ public final class OathboundAssets {
     /** Offset from a branch bay's top-left to center a 16x16 skill icon inside its 20x20 socket (canvas y = 44). */
     public static final int ST_BRANCH_ICON_OFFSET_X = 7;
     public static final int ST_BRANCH_ICON_OFFSET_Y = 6;
-    /** Branch progress bar pips inside each bay (6 pips of 17x3 spaced by 20px at canvas y = 57). */
+    /** Branch progress bar pips inside each bay (6 pips of 24x4 spaced by 30px at canvas y = 56). */
     public static final int ST_BRANCH_PIP_OFFSET_X = 31;
-    public static final int ST_BRANCH_PIP_Y = 57;
-    public static final int ST_BRANCH_PIP_STEP = 20;
-    public static final int ST_BRANCH_PIP_W = 17;
+    public static final int ST_BRANCH_PIP_Y = 56;
+    public static final int ST_BRANCH_PIP_STEP = 30;
+    public static final int ST_BRANCH_PIP_W = 24;
 
     // Constellation Graph Panel layout coordinates (448x252 at x=8, y=74)
     public static final int ST_GRAPH_X = 8;
@@ -172,13 +172,13 @@ public final class OathboundAssets {
     public static final int ST_GRAPH_H = 252;
     public static final int ST_ICON_Y_MIN = 74;
     public static final int ST_ICON_Y_MAX = 326;
-    public static final int ST_TIER_HEADER_Y = 80;
+    public static final int ST_TIER_HEADER_Y = 82;
     /** Center X coordinates for the 5 constellation columns: ROOT, T1, T2, T3, KEYSTONE. */
-    public static final int ST_TIER_0_CENTER_X = 52;
-    public static final int ST_TIER_1_CENTER_X = 140;
-    public static final int ST_TIER_2_CENTER_X = 228;
-    public static final int ST_TIER_3_CENTER_X = 316;
-    public static final int ST_TIER_4_CENTER_X = 406;
+    public static final int ST_TIER_0_CENTER_X = 56;
+    public static final int ST_TIER_1_CENTER_X = 144;
+    public static final int ST_TIER_2_CENTER_X = 232;
+    public static final int ST_TIER_3_CENTER_X = 320;
+    public static final int ST_TIER_4_CENTER_X = 408;
     /** Center Y coordinates for the 3 horizontal branch lanes: Lane A (top), Lane B (mid/root), Lane C (bottom). */
     public static final int ST_LANE_A_CENTER_Y = 132;
     public static final int ST_LANE_B_CENTER_Y = 207;
@@ -492,7 +492,7 @@ public final class OathboundAssets {
         }
 
         // 8. Icon Y bindings covering /class chrome, /skilltree header, branch pips (57) & full 74..326 viewport
-        reg.iconYs(4, 6, 8, 9, 10, 12, 14, 16, 18, 22, 29, 44, 45, 48, 57, 130, 198, 245, 292, 244, 260, 290)
+        reg.iconYs(4, 6, 8, 9, 10, 12, 14, 16, 18, 22, 29, 44, 45, 48, 56, 57, 130, 198, 245, 292, 244, 260, 290)
             .iconYRange(ST_ICON_Y_MIN, ST_ICON_Y_MAX);
     }
 

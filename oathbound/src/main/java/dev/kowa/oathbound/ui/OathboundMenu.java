@@ -166,6 +166,15 @@ public final class OathboundMenu {
             st.put("bound_status", "CURRENT: " + bound.name().toUpperCase(Locale.ROOT));
             st.put("bound_accent", bound.accentRgb()); st.put("bound_check_x", 8 + registry.indexOf(bound.id()) * 112 + 90);
         }
+        String statusText = bound != null ? "CURRENT: " + bound.name().toUpperCase(Locale.ROOT) : "CURRENT: NONE";
+        int pillW = 8 + 4 + DialogFonts.measureMicro(statusText);
+        int pillStartX = 494 + (154 - pillW) / 2;
+        st.put("pill_icon_x", pillStartX);
+        st.put("pill_text_x", pillStartX + 12);
+        int boundCtaW = 8 + 4 + DialogFonts.measure("CURRENT CLASS", true);
+        int boundCtaX = 414 + (244 - boundCtaW) / 2;
+        st.put("bound_cta_icon_x", boundCtaX);
+        st.put("bound_cta_text_x", boundCtaX + 12);
         st.put("sel_card_x", 8 + selIdx * 112); st.put("sel_crest_x", 8 + selIdx * 112 + 40);
         st.put("sel_crest", sel.crestSpriteId()); st.put("sel_accent", sel.accentRgb()); st.put("sel_upper", sel.name().toUpperCase(Locale.ROOT));
         st.put("sel_sub", sel.subtitle().toUpperCase(Locale.ROOT) + " · " + sel.roleLabel()); st.put("sel_tagline", sel.tagline());
@@ -184,7 +193,12 @@ public final class OathboundMenu {
         st.put("sel_cta_armed_tint", DialogAnimations.pulseColor(0xD99B38, 0xF2C879, tick, PULSE_PERIOD));
         st.put("skilltree_pill", OathboundAssets.frame(OathboundAssets.ANIM_BTN_SKILLTREE, tick));
         st.put("skilltree_pill_tint", pulse);
-        st.put("skilltree_label", ctx.skillPoints() > 0 ? "SKILLS (" + ctx.skillPoints() + ")" : "SKILL TREE");
+        String stLabelState = ctx.skillPoints() > 0 ? "SKILLS (" + ctx.skillPoints() + ")" : "SKILL TREE";
+        st.put("skilltree_label", stLabelState);
+        int stWState = 8 + 4 + DialogFonts.measureMicro(stLabelState);
+        int stStartXState = OathboundAssets.CLASS_SKILLTREE_BTN_X + (OathboundAssets.CLASS_SKILLTREE_BTN_W - stWState) / 2;
+        st.put("skilltree_icon_x", stStartXState);
+        st.put("skilltree_text_x", stStartXState + 12);
         st.put("ability_spark", OathboundAssets.frame(OathboundAssets.ANIM_SPARK, tick));
         st.put("ability_spark_col", DialogAnimations.pulseColor(accent, 0xFFFFFF, tick, PULSE_PERIOD));
 
@@ -252,27 +266,28 @@ public final class OathboundMenu {
         // --- Header ---
         c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_SPARK, tick), 10, 9, pulse);
         String heading = Objects.toString(ctx.realmTitle(), "").toUpperCase(Locale.ROOT);
-        c.drawText(heading, 23, 8, 0xF4F6FA, true, true, Align.LEFT);
+        c.drawText(heading, 23, 9, 0xF4F6FA, true, true, Align.LEFT);
         c.drawMicro(Objects.toString(ctx.realmSubtitle(), ""), 23 + DialogFonts.measure(heading, true) + 12, 10, 0x7A839E, true, Align.LEFT);
 
-        // Animated SKILL TREE header pill
-        drawIfPresent(c, atlas, OathboundAssets.BTN_SKILLTREE, 390, 4, 0xFFFFFF);
-        c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_BTN_SKILLTREE, tick), 390, 4, pulse);
-        c.drawSprite(OathboundAssets.ST_ICO_TREE, 396, 9, 0xFFFFFF);
+        // Animated SKILL TREE header pill (x = 392..487, flush 6px gap to pill_status at 494)
+        drawIfPresent(c, atlas, OathboundAssets.BTN_SKILLTREE, OathboundAssets.CLASS_SKILLTREE_BTN_X, 4, 0xFFFFFF);
+        c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_BTN_SKILLTREE, tick), OathboundAssets.CLASS_SKILLTREE_BTN_X, 4, pulse);
         String stLabel = ctx.skillPoints() > 0 ? "SKILLS (" + ctx.skillPoints() + ")" : "SKILL TREE";
-        c.drawMicro(stLabel, 447, 10, 0xF4F6FA, true, Align.CENTER);
+        int stW = 8 + 4 + DialogFonts.measureMicro(stLabel);
+        int stStartX = OathboundAssets.CLASS_SKILLTREE_BTN_X + (OathboundAssets.CLASS_SKILLTREE_BTN_W - stW) / 2;
+        c.drawSprite(OathboundAssets.ST_ICO_TREE, stStartX, 9, 0xFFFFFF);
+        c.drawMicro(stLabel, stStartX + 12, 10, 0xF4F6FA, true, Align.LEFT);
 
-        if (bound != null) {
-            drawBox(c, 492, 4, 154, 18, 0x141822, 0x252C3E, atlas, "pill_status");
-            c.drawSprite("ico_check", 499, 9, bound.accentRgb());
-            c.drawMicro("CURRENT: " + bound.name().toUpperCase(Locale.ROOT), 510, 10, bound.accentRgb(), true, Align.LEFT);
-        } else {
-            drawBox(c, 492, 4, 154, 18, 0x141822, 0x252C3E, atlas, "pill_status");
-            c.drawSprite("ico_dot", 499, 9, 0x4E566E);
-            c.drawMicro("CURRENT: NONE", 510, 10, 0x7A839E, true, Align.LEFT);
-        }
-        drawBox(c, 652, 4, 18, 18, 0x181D29, 0x2B3246, atlas, "btn_close");
-        c.drawSprite("ico_close", 657, 9, 0xF4F6FA);
+        String statusText = bound != null ? "CURRENT: " + bound.name().toUpperCase(Locale.ROOT) : "CURRENT: NONE";
+        int statusIconCol = bound != null ? bound.accentRgb() : 0x4E566E;
+        int statusTextCol = bound != null ? bound.accentRgb() : 0x7A839E;
+        int pillW = 8 + 4 + DialogFonts.measureMicro(statusText);
+        int pillStartX = 494 + (154 - pillW) / 2;
+        drawBox(c, 494, 4, 154, 18, 0x141822, 0x252C3E, atlas, "pill_status");
+        c.drawSprite(bound != null ? "ico_check" : "ico_dot", pillStartX, 9, statusIconCol);
+        c.drawMicro(statusText, pillStartX + 12, 10, statusTextCol, true, Align.LEFT);
+        drawBox(c, 654, 4, 18, 18, 0x181D29, 0x2B3246, atlas, "btn_close");
+        c.drawSprite("ico_close", 659, 9, 0xF4F6FA);
         linearRule(c, atlas, 8, 29, 664, 0x202535);
 
         // --- 6-Class Selector Strip ---
@@ -342,7 +357,7 @@ public final class OathboundMenu {
             for (int i = 0; i < Math.min(4, sel.starterKit().size()); i++) {
                 int tint = DialogAnimations.pulseColor(accent, secondary, tick + i * 2L, PULSE_PERIOD);
                 c.drawSprite("ico_dot", dotXs[i], dotYs[i], tint);
-                String nm = DialogFonts.truncate(sel.starterKit().get(i).displayName(), 84, false);
+                String nm = DialogFonts.truncate(sel.starterKit().get(i).displayName(), 92, false);
                 c.drawText(nm, nameXs[i], dotYs[i], 0xB8C0D6, false, true, Align.LEFT);
                 c.drawMicro("x" + sel.starterKit().get(i).amount(), qtyXs[i], qtyYs[i], 0x7A839E, true, Align.RIGHT);
             }
@@ -365,9 +380,11 @@ public final class OathboundMenu {
         // CTA button with sweeping diagonal light-sheen
         String ctaAction;
         if (bound != null && bound.id().equals(sel.id())) {
+            int boundCtaW = 8 + 4 + DialogFonts.measure("CURRENT CLASS", true);
+            int boundCtaX = 414 + (244 - boundCtaW) / 2;
             drawBox(c, 414, 282, 244, 24, 0x181D29, 0x2B3246, atlas, "btn_cta_idle");
-            c.drawSprite("ico_check", 482, 290, POS);
-            c.drawText("CURRENT CLASS", 495, 290, POS, true, true, Align.LEFT);
+            c.drawSprite("ico_check", boundCtaX, 290, POS);
+            c.drawText("CURRENT CLASS", boundCtaX + 12, 290, POS, true, true, Align.LEFT);
             ctaAction = "noop";
         } else if (ctx.cooldownSec() > 0) {
             drawBox(c, 414, 282, 244, 24, 0x181D29, 0x2B3246, atlas, "btn_cta_idle");
@@ -387,7 +404,7 @@ public final class OathboundMenu {
 
         // Hitboxes (namespaced ob_hit_skilltree + existing /class hitboxes)
         c.addHitbox(atlas.get("ob_hit_skilltree"), OathboundAssets.CLASS_SKILLTREE_BTN_X, OathboundAssets.CLASS_SKILLTREE_BTN_Y, "open:skilltree", null);
-        c.addHitbox(atlas.get("hit_close"), 652, 4, "close", null);
+        c.addHitbox(atlas.get("hit_close"), 654, 4, "close", null);
         for (int i = 0; i < Math.min(6, all.size()); i++) {
             c.addHitbox(atlas.get("hit_card"), 8 + i * 112, 38, "select:" + all.get(i).id(), null);
         }

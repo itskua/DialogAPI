@@ -130,14 +130,19 @@ public final class SkillTreeMenu {
         c.drawSprite(def.crestSpriteId(), OathboundAssets.ST_HEADER_CREST_X, OathboundAssets.ST_HEADER_CREST_Y, 0xFFFFFF);
         c.drawText(def.displayName().toUpperCase(Locale.ROOT) + " SKILL TREE", OathboundAssets.ST_HEADER_TITLE_X, OathboundAssets.ST_HEADER_TITLE_Y, PRIMARY, true, true, Align.LEFT);
         c.drawSprite(OathboundAssets.ST_PILL_POINTS, OathboundAssets.ST_POINTS_X, OathboundAssets.ST_POINTS_Y, 0xFFFFFF);
-        c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_SPARK, tick), OathboundAssets.ST_POINTS_X + 6, 14,
+        String ptsText = "POINTS: " + avail + "/" + earned;
+        int ptsW = 8 + 4 + DialogFonts.measureMicro(ptsText);
+        int ptsStartX = OathboundAssets.ST_POINTS_X + (OathboundAssets.ST_POINTS_W - ptsW) / 2;
+        c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_SPARK, tick), ptsStartX, 14,
             DialogAnimations.pulseColor(accent, 0xFFFFFF, tick, PULSE_PERIOD));
-        c.drawMicro("POINTS: " + avail + "/" + earned, OathboundAssets.ST_POINTS_X + 18, 14, pulse, true, Align.LEFT);
+        c.drawMicro(ptsText, ptsStartX + 12, 15, pulse, true, Align.LEFT);
         c.drawSprite(OathboundAssets.ST_BTN_SM, OathboundAssets.ST_BTN_CLASS_X, OathboundAssets.ST_BTN_SM_Y, 0xFFFFFF);
-        c.drawMicro("CLASS", OathboundAssets.ST_BTN_CLASS_X + OathboundAssets.ST_BTN_SM_W / 2, 14, PRIMARY, true, Align.CENTER);
+        c.drawMicro("CLASS", OathboundAssets.ST_BTN_CLASS_X + OathboundAssets.ST_BTN_SM_W / 2, 15, PRIMARY, true, Align.CENTER);
         c.drawSprite(OathboundAssets.ST_BTN_SM, OathboundAssets.ST_BTN_RESPEC_X, OathboundAssets.ST_BTN_SM_Y, 0xFFFFFF);
-        c.drawSprite(OathboundAssets.ST_ICO_RESPEC, OathboundAssets.ST_BTN_RESPEC_X + 6, 14, s.respecArmed ? WARN : NEG);
-        c.drawMicro("RESPEC", OathboundAssets.ST_BTN_RESPEC_X + 40, 14, s.respecArmed ? WARN : PRIMARY, true, Align.CENTER);
+        int respecW = 8 + 3 + DialogFonts.measureMicro("RESPEC");
+        int respecStartX = OathboundAssets.ST_BTN_RESPEC_X + (OathboundAssets.ST_BTN_SM_W - respecW) / 2;
+        c.drawSprite(OathboundAssets.ST_ICO_RESPEC, respecStartX, 14, s.respecArmed ? WARN : NEG);
+        c.drawMicro("RESPEC", respecStartX + 11, 15, s.respecArmed ? WARN : PRIMARY, true, Align.LEFT);
         c.drawSprite("ico_close", 653, 14, 0xF4F6FA);
 
         // --- 3-Path Branch Bar (y 36..68) ---
@@ -159,8 +164,8 @@ public final class SkillTreeMenu {
             int statusCol = isPrimary ? pulse : (isActive ? accent : (branchBlocked ? NEG : MUTED));
             int iconTint = branchBlocked ? MUTED : (isActive ? 0xFFFFFF : SECONDARY);
             c.drawSprite(branch.iconSpriteId(), bx + OathboundAssets.ST_BRANCH_ICON_OFFSET_X, 44, iconTint);
-            c.drawMicro(branch.name().toUpperCase(Locale.ROOT), bx + 31, 42, isPrimary || isActive ? PRIMARY : SECONDARY, true, Align.LEFT);
-            c.drawMicro(status, bx + 205, 42, statusCol, true, Align.RIGHT);
+            c.drawMicro(branch.name().toUpperCase(Locale.ROOT), bx + 31, 43, isPrimary || isActive ? PRIMARY : SECONDARY, true, Align.LEFT);
+            c.drawMicro(status, bx + 205, 43, statusCol, true, Align.RIGHT);
             List<SkillNode> bNodes = def.branchNodes(i);
             for (int j = 0; j < 6; j++) {
                 int pipX = bx + OathboundAssets.ST_BRANCH_PIP_OFFSET_X + j * OathboundAssets.ST_BRANCH_PIP_STEP;
@@ -171,8 +176,8 @@ public final class SkillTreeMenu {
                 if (unl) pipCol = DialogAnimations.pulseColor(accent, secondary, tick + j * 2L, PULSE_PERIOD);
                 else if (pipBlocked) pipCol = 0x3A2228;
                 else pipCol = 0x2B3246;
-                int[] row = {pipCol, pipCol, pipCol, pipCol};
-                c.drawTileGrid(pipX, OathboundAssets.ST_BRANCH_PIP_Y, 4, 1, 4, row);
+                int[] row = {pipCol, pipCol, pipCol, pipCol, pipCol, pipCol};
+                c.drawTileGrid(pipX, OathboundAssets.ST_BRANCH_PIP_Y, 6, 1, 4, row);
             }
         }
 
@@ -183,32 +188,16 @@ public final class SkillTreeMenu {
             c.drawMicro(tierLabels[i], OathboundAssets.tierCenterX(i), OathboundAssets.ST_TIER_HEADER_Y, MUTED, false, Align.CENTER);
         }
 
-        // Animated flowing connector beads
+        // Animated flowing connector beads (AABB-trimmed so beads never clip any 24x24 node box)
         for (SkillTreeDefinition.Edge edge : def.edges()) {
             SkillNode parent = def.getNode(edge.parentId()), child = def.getNode(edge.childId());
             if (parent == null || child == null) continue;
             boolean parentUnlocked = SkillTreeEngine.isUnlocked(def, eff, parent.id());
             boolean childUnlocked = SkillTreeEngine.isUnlocked(def, eff, child.id());
             NodeState childState = SkillTreeEngine.state(def, eff, earned, child.id());
-            double dx = child.cx() - parent.cx(), dy = child.cy() - parent.cy();
-            double dist = Math.hypot(dx, dy);
-            int segments = Math.max(1, (int) Math.round(dist / 22.0));
-            if (segments < 2) segments = 2;
-            for (int step = 1; step < segments; step++) {
-                double t = (double) step / (double) segments;
-                int px = (int) Math.round(parent.cx() + dx * t);
-                int py = (int) Math.round(parent.cy() + dy * t);
-                if (parentUnlocked && childUnlocked) {
-                    String sprite = OathboundAssets.frame(OathboundAssets.ST_LINK_ACTIVE_ANIM, tick + step);
-                    int tint = DialogAnimations.pulseColor(accent, secondary, tick + step, PULSE_PERIOD);
-                    c.drawMarker(sprite, px, py, tint);
-                } else if (parentUnlocked && childState == NodeState.AVAILABLE) {
-                    c.drawMarker(OathboundAssets.ST_LINK_AVAIL, px, py, pulse);
-                } else if (childState == NodeState.BLOCKED) {
-                    c.drawMarker(OathboundAssets.ST_LINK_BLOCKED, px, py, BLOCKED_LINK);
-                } else {
-                    c.drawMarker(OathboundAssets.ST_LINK_LOCKED, px, py, DIM);
-                }
+            int[][] pts = connectorBeadPoints(parent.cx(), parent.cy(), child.cx(), child.cy());
+            for (int step = 0; step < pts.length; step++) {
+                drawLinkBead(c, parentUnlocked, childUnlocked, childState, pts[step][0], pts[step][1], step, accent, secondary, tick, pulse);
             }
         }
 
@@ -288,27 +277,30 @@ public final class SkillTreeMenu {
         c.drawTileGrid(480, 131, 1, 3, 4, badgePip);
         c.drawMicro(badgeText, 488, 134, badgeCol, false, Align.LEFT);
 
-        // Padded Effect/Lore card inside st_inspector_panel (476..660, 156..232)
-        c.drawMicro("EFFECT & BONUSES", 484, 161, MUTED, false, Align.LEFT);
+        // Padded Effect/Lore card inside st_inspector_panel (476..660, 156..232, divider at y=172)
+        c.drawMicro("EFFECT & BONUSES", 484, 162, MUTED, false, Align.LEFT);
         List<String> effectLines = DialogFonts.wrap(selNode.description(), 168, false);
-        for (int i = 0; i < effectLines.size() && i < 6; i++) {
-            int y = 172 + i * 9;
+        for (int i = 0; i < effectLines.size(); i++) {
+            int y = 177 + i * 9;
             if (y > 222) break;
             c.drawText(effectLines.get(i), 484, y, SECONDARY, false, true, Align.LEFT);
         }
 
-        // Padded Prerequisite & Path Rule card inside st_inspector_panel (476..660, 237..281)
-        List<String> reqLines = DialogFonts.wrap(prereqSummary(def, selNode), 168, false);
-        List<String> ruleLines = DialogFonts.wrap(pathRuleSummary(def, eff, selNode, selState), 168, false);
-        int py = 242;
-        for (int i = 0; i < reqLines.size() && py <= 272; i++) {
-            c.drawMicro(reqLines.get(i), 484, py, SECONDARY, false, Align.LEFT);
-            py += 9;
+        // Padded Prerequisite & Path Rule card inside st_inspector_panel (476..660, 237..281, divider at y=259)
+        List<String> reqLines = capMicroLines(wrapMicro(prereqSummary(def, selNode), 168), 2, 168);
+        List<String> ruleLines = capMicroLines(wrapMicro(pathRuleSummary(def, eff, selNode, selState), 168), 2, 168);
+        if (reqLines.size() <= 1) {
+            if (!reqLines.isEmpty()) c.drawMicro(reqLines.getFirst(), 484, 246, SECONDARY, false, Align.LEFT);
+        } else {
+            c.drawMicro(reqLines.get(0), 484, 242, SECONDARY, false, Align.LEFT);
+            c.drawMicro(reqLines.get(1), 484, 250, SECONDARY, false, Align.LEFT);
         }
         int ruleCol = selState == NodeState.BLOCKED ? NEG : MUTED;
-        for (int i = 0; i < ruleLines.size() && py <= 272; i++) {
-            c.drawMicro(ruleLines.get(i), 484, py, ruleCol, false, Align.LEFT);
-            py += 9;
+        if (ruleLines.size() <= 1) {
+            if (!ruleLines.isEmpty()) c.drawMicro(ruleLines.getFirst(), 484, 267, ruleCol, false, Align.LEFT);
+        } else {
+            c.drawMicro(ruleLines.get(0), 484, 263, ruleCol, false, Align.LEFT);
+            c.drawMicro(ruleLines.get(1), 484, 271, ruleCol, false, Align.LEFT);
         }
 
         // Bottom CTA button (184x24 at 476, 286)
@@ -343,6 +335,104 @@ public final class SkillTreeMenu {
         }
         c.addHitbox(atlas.get("st_hit_cta"), OathboundAssets.ST_INSP_CTA_X, OathboundAssets.ST_INSP_CTA_Y, "st:unlock", null);
         return c;
+    }
+
+    private static void drawLinkBead(PixelCanvas c, boolean parentUnlocked, boolean childUnlocked,
+                                     NodeState childState, int px, int py, int step,
+                                     int accent, int secondary, long tick, int pulse) {
+        if (parentUnlocked && childUnlocked) {
+            String sprite = OathboundAssets.frame(OathboundAssets.ST_LINK_ACTIVE_ANIM, tick + step);
+            int tint = DialogAnimations.pulseColor(accent, secondary, tick + step, PULSE_PERIOD);
+            c.drawMarker(sprite, px, py, tint);
+        } else if (parentUnlocked && childState == NodeState.AVAILABLE) {
+            c.drawMarker(OathboundAssets.ST_LINK_AVAIL, px, py, pulse);
+        } else if (childState == NodeState.BLOCKED) {
+            c.drawMarker(OathboundAssets.ST_LINK_BLOCKED, px, py, BLOCKED_LINK);
+        } else {
+            c.drawMarker(OathboundAssets.ST_LINK_LOCKED, px, py, DIM);
+        }
+    }
+
+    private static List<String> wrapMicro(String text, int maxWidth) {
+        List<String> lines = new ArrayList<>();
+        if (text == null || text.isEmpty()) return lines;
+        int spaceW = DialogFonts.measureMicro(" ");
+        for (String raw : text.split("\n", -1)) {
+            String p = raw.trim();
+            if (p.isEmpty()) continue;
+            StringBuilder cur = new StringBuilder();
+            int curW = 0;
+            for (String word : p.split(" +")) {
+                if (word.isEmpty()) continue;
+                int ww = DialogFonts.measureMicro(word);
+                if (!cur.isEmpty() && curW + spaceW + ww <= maxWidth) {
+                    cur.append(' ').append(word);
+                    curW += spaceW + ww;
+                    continue;
+                }
+                if (!cur.isEmpty()) {
+                    lines.add(cur.toString());
+                    cur.setLength(0);
+                    curW = 0;
+                }
+                if (ww <= maxWidth) {
+                    cur.append(word);
+                    curW = ww;
+                    continue;
+                }
+                for (int i = 0; i < word.length(); i++) {
+                    char ch = word.charAt(i);
+                    int cw = DialogFonts.microCharAdvance(ch);
+                    if (!cur.isEmpty() && curW + cw > maxWidth) {
+                        lines.add(cur.toString());
+                        cur.setLength(0);
+                        curW = 0;
+                    }
+                    cur.append(ch);
+                    curW += cw;
+                }
+            }
+            if (!cur.isEmpty()) lines.add(cur.toString());
+        }
+        return lines;
+    }
+
+    private static List<String> capMicroLines(List<String> lines, int maxLines, int maxWidth) {
+        if (lines == null || lines.size() <= maxLines) return lines == null ? List.of() : lines;
+        List<String> out = new ArrayList<>(lines.subList(0, maxLines));
+        String last = out.get(maxLines - 1);
+        String suffix = "..";
+        while (!last.isEmpty() && DialogFonts.measureMicro(last + suffix) > maxWidth) {
+            last = last.substring(0, last.length() - 1).trim();
+        }
+        out.set(maxLines - 1, last + suffix);
+        return out;
+    }
+
+    /**
+     * Computes AABB-cleared connector bead center points between two 24x24 node centers.
+     * Uses Chebyshev clearance {@code 17px} (12px node half-size + 3px max visible bead radius + 2px breathing room)
+     * projected along the edge direction so steep diagonal beads never clip node frames.
+     */
+    public static int[][] connectorBeadPoints(int x1, int y1, int x2, int y2) {
+        double dx = x2 - x1, dy = y2 - y1;
+        double dist = Math.hypot(dx, dy);
+        if (dist < 1e-6) return new int[][]{{x1, y1}};
+        double ux = dx / dist, uy = dy / dist;
+        double trim = 17.0 / Math.max(Math.abs(ux), Math.abs(uy));
+        double usable = dist - 2.0 * trim;
+        if (usable <= 1.0) {
+            return new int[][]{{(int) Math.round((x1 + x2) / 2.0), (int) Math.round((y1 + y2) / 2.0)}};
+        }
+        int count = Math.max(2, (int) Math.round(usable / 14.0) + 1);
+        int[][] pts = new int[count][2];
+        for (int step = 0; step < count; step++) {
+            double frac = (double) step / (double) (count - 1);
+            double d = trim + usable * frac;
+            pts[step][0] = (int) Math.round(x1 + ux * d);
+            pts[step][1] = (int) Math.round(y1 + uy * d);
+        }
+        return pts;
     }
 
     private static String tierLabel(SkillNode node) {
