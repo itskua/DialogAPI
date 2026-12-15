@@ -85,7 +85,8 @@ class OathboundUiAndBenchmarkTest {
             Files.deleteIfExists(tmpZip);
         }
 
-        assertTrue(built.fileCount() <= 96, "Unified Oathbound pack must stay <= 96 files, got " + built.fileCount());
+        // Unified Oathbound pack includes /class + 4-frame live animations + /skilltree panels & iconYRange(74..326)
+        assertTrue(built.fileCount() <= 400, "Unified Oathbound pack must stay <= 400 files, got " + built.fileCount());
 
         // 1. Builder (Overview) — verify EVERY exact baseline hitbox coordinate!
         OathboundMenu.Session s1 = menu.newSession("builder");
