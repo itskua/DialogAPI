@@ -320,9 +320,9 @@ public final class OathboundMenu {
 
         // --- Right Inspector & CTA Surface ---
         c.drawSprite(s.compare ? OathboundAssets.SPRITE_PANEL_RIGHT_COMPARE : OathboundAssets.SPRITE_PANEL_RIGHT_OVERVIEW, 402, 114, 0xFFFFFF);
-        drawBox(c, 414, 124, 118, 18, s.compare ? 0x181D29 : pulse, s.compare ? 0x2B3246 : 0xF5F5F5, atlas, s.compare ? "tab_idle" : "tab_active");
+        drawBox(c, 414, 124, 118, 18, s.compare ? 0x181D29 : pulse, s.compare ? 0x2B3246 : 0xF5F5F5, atlas, s.compare ? "tab_idle" : "tab_active", s.compare ? 0xFFFFFF : pulse);
         c.drawMicro("OVERVIEW", 473, 130, s.compare ? MUTED : PRIMARY, true, Align.CENTER);
-        drawBox(c, 540, 124, 118, 18, s.compare ? pulse : 0x181D29, s.compare ? 0xF5F5F5 : 0x2B3246, atlas, s.compare ? "tab_active" : "tab_idle");
+        drawBox(c, 540, 124, 118, 18, s.compare ? pulse : 0x181D29, s.compare ? 0xF5F5F5 : 0x2B3246, atlas, s.compare ? "tab_active" : "tab_idle", s.compare ? pulse : 0xFFFFFF);
         c.drawMicro("COMPARE", 599, 130, s.compare ? PRIMARY : MUTED, true, Align.CENTER);
 
         if (!s.compare) {
@@ -410,7 +410,11 @@ public final class OathboundMenu {
     }
 
     private static void drawBox(PixelCanvas c, int x, int y, int w, int h, int fill, int border, SpriteAtlas atlas, String inlineId) {
-        if (inlineId != null && drawIfPresent(c, atlas, inlineId, x, y, 0xFFFFFF)) return;
+        drawBox(c, x, y, w, h, fill, border, atlas, inlineId, 0xFFFFFF);
+    }
+
+    private static void drawBox(PixelCanvas c, int x, int y, int w, int h, int fill, int border, SpriteAtlas atlas, String inlineId, int spriteTint) {
+        if (inlineId != null && drawIfPresent(c, atlas, inlineId, x, y, spriteTint)) return;
         int cols = Math.max(1, (w + 3) / 4), rows = Math.max(1, (h + 3) / 4);
         int[] outer = new int[cols * rows]; Arrays.fill(outer, border & 0xFFFFFF);
         c.drawTileGrid(x, y, cols, rows, 4, outer);

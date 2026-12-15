@@ -104,7 +104,8 @@ public final class OathboundPlugin extends JavaPlugin {
 
     private void upgradeOathboundYaml() {
         try {
-            Path menusDir = getDataFolder().toPath().resolve("menus");
+            org.bukkit.plugin.Plugin api = Bukkit.getPluginManager().getPlugin("DialogAPI");
+            Path menusDir = (api != null ? api.getDataFolder().toPath() : getDataFolder().toPath()).resolve("menus");
             Path target = menusDir.resolve("oathbound.yml");
             Files.createDirectories(menusDir);
             boolean needsUpgrade = !Files.exists(target);

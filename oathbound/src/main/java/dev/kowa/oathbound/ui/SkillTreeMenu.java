@@ -138,7 +138,6 @@ public final class SkillTreeMenu {
         c.drawSprite(OathboundAssets.ST_BTN_SM, OathboundAssets.ST_BTN_RESPEC_X, OathboundAssets.ST_BTN_SM_Y, 0xFFFFFF);
         c.drawSprite(OathboundAssets.ST_ICO_RESPEC, OathboundAssets.ST_BTN_RESPEC_X + 6, 14, s.respecArmed ? WARN : NEG);
         c.drawMicro("RESPEC", OathboundAssets.ST_BTN_RESPEC_X + 40, 14, s.respecArmed ? WARN : PRIMARY, true, Align.CENTER);
-        fillRect(c, 649, 10, 16, 16, 0x181D29, 0x2B3246);
         c.drawSprite("ico_close", 653, 14, 0xF4F6FA);
 
         // --- 3-Path Branch Bar (y 36..68) ---
@@ -282,9 +281,10 @@ public final class SkillTreeMenu {
             case BLOCKED -> { badgeText = "PATH LOCKED"; badgeCol = NEG; }
             default -> { badgeText = "REQUIRES PREREQ"; badgeCol = SECONDARY; }
         }
-        fillRect(c, 476, 128, 184, 16, 0x141822, 0x252C3E);
-        fillRect(c, 476, 128, 4, 16, badgeCol, badgeCol);
-        c.drawMicro(badgeText, 486, 133, badgeCol, false, Align.LEFT);
+        // Neon's st_inspector_panel already includes the sculpted status badge tray at (476, 128, 184x18).
+        int[] badgePip = {badgeCol & 0xFFFFFF, badgeCol & 0xFFFFFF, badgeCol & 0xFFFFFF};
+        c.drawTileGrid(480, 131, 1, 3, 4, badgePip);
+        c.drawMicro(badgeText, 488, 134, badgeCol, false, Align.LEFT);
 
         List<String> effectLines = DialogFonts.wrap(selNode.description(), 176, false);
         for (int i = 0; i < effectLines.size() && i < 8; i++) {
@@ -375,16 +375,6 @@ public final class SkillTreeMenu {
             return "PATH RULE: PRIMARY PATH LOCKS OTHER T3/T4";
         }
         return "PATH RULE: 2 BRANCHES, 1 CAPSTONE KEYSTONE";
-    }
-
-    private static void fillRect(PixelCanvas c, int x, int y, int w, int h, int fill, int border) {
-        int cols = Math.max(1, (w + 3) / 4), rows = Math.max(1, (h + 3) / 4);
-        int[] outer = new int[cols]; Arrays.fill(outer, border & 0xFFFFFF);
-        for (int r = 0; r < rows; r++) c.drawTileGrid(x, y + r * 4, cols, 1, 4, outer);
-        if (cols > 2 && rows > 2) {
-            int[] inner = new int[cols - 2]; Arrays.fill(inner, fill & 0xFFFFFF);
-            for (int r = 1; r < rows - 1; r++) c.drawTileGrid(x + 4, y + r * 4, cols - 2, 1, 4, inner);
-        }
     }
 
     public Dialog buildNativeFallback(SkillTreeDefinition def, Session s, Set<String> unlocked, int earnedPoints) {

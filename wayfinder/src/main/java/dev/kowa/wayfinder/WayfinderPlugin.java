@@ -31,7 +31,10 @@ public final class WayfinderPlugin extends JavaPlugin {
 
     private static final int DEFAULT_REFRESH_TICKS = 10;
 
+    private record CachedBiome(UUID worldId, int bx, int bz, String biomeName) {}
+
     private final Map<UUID, WayfinderMenu.Session> sessions = new ConcurrentHashMap<>();
+    private final Map<UUID, CachedBiome> biomeCache = new ConcurrentHashMap<>();
     private WaypointStore waypointStore;
     private TerrainSampler terrainSampler;
     private WayfinderMenu menu;
@@ -55,6 +58,7 @@ public final class WayfinderPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         sessions.clear();
+        biomeCache.clear();
     }
 
     private void registerLiveMenu(DialogEngine engine) {
@@ -118,12 +122,19 @@ public final class WayfinderPlugin extends JavaPlugin {
         String worldName = world != null && world.getName() != null ? world.getName() : "WORLD";
         String biomeName = "UNKNOWN";
         if (world != null && loc != null) {
-            try {
-                var biome = world.getBiome(loc);
-                if (biome != null && biome.getKey() != null) {
-                    biomeName = biome.getKey().getKey().replace('_', ' ').toUpperCase(Locale.ROOT);
-                }
-            } catch (Throwable ignored) {}
+            UUID worldIdForBiome = safeWorldId(world);
+            CachedBiome cb = biomeCache.get(player.getUniqueId());
+            if (cb != null && cb.worldId().equals(worldIdForBiome) && cb.bx() == px && cb.bz() == pz) {
+                biomeName = cb.biomeName();
+            } else {
+                try {
+                    var biome = world.getBiome(loc);
+                    if (biome != null && biome.getKey() != null) {
+                        biomeName = biome.getKey().getKey().replace('_', ' ').toUpperCase(Locale.ROOT);
+                    }
+                    biomeCache.put(player.getUniqueId(), new CachedBiome(worldIdForBiome, px, pz, biomeName));
+                } catch (Throwable ignored) {}
+            }
         }
 
         int onlineCount = 1;
@@ -208,6 +219,7 @@ public final class WayfinderPlugin extends JavaPlugin {
     public void handlePlayerQuit(Player player) {
         if (player == null) return;
         sessions.remove(player.getUniqueId());
+        biomeCache.remove(player.getUniqueId());
     }
 
     @Override

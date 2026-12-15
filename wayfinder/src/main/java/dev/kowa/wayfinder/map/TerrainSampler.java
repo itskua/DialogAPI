@@ -57,10 +57,16 @@ public final class TerrainSampler {
 
     private record CacheKey(UUID worldId, int x, int z) {}
     private record CacheEntry(Column column, long expiresAtMs) {}
+    private record GridKey(UUID worldId, int centerX, int centerZ, int cols, int rows, int blocksPerTile, MapLayer layer) {}
+    private record GridEntry(int[] tiles, long expiresAtMs) {}
+
+    private static final int GRID_CACHE_MAX = 64;
+    private static final long GRID_CACHE_TTL_MS = 1500L;
 
     private final int maxEntries;
     private final long ttlMs;
     private final Map<CacheKey, CacheEntry> cache;
+    private final Map<GridKey, GridEntry> gridCache = new LinkedHashMap<>(32);
 
     public TerrainSampler() {
         this(CACHE_MAX_ENTRIES, CACHE_TTL_MS);
@@ -437,7 +443,31 @@ public final class TerrainSampler {
 
     /** Samples a live world view into a terrain tile RGB grid for the requested layer. Safe for a null world. */
     public int[] sampleWorld(World world, int centerX, int centerZ, int cols, int rows, int blocksPerTile, MapLayer layer) {
-        return sampleGrid((wx, wz) -> worldColumn(world, wx, wz), centerX, centerZ, cols, rows, blocksPerTile, layer);
+        if (world == null) return sampleGrid(null, centerX, centerZ, cols, rows, blocksPerTile, layer);
+        UUID wid = worldId(world);
+        MapLayer activeLayer = layer == null ? MapLayer.RELIEF : layer;
+        int safeCols = Math.max(0, cols), safeRows = Math.max(0, rows), step = Math.max(1, blocksPerTile);
+        long now = System.currentTimeMillis();
+        long gridTtl = Math.min(ttlMs, GRID_CACHE_TTL_MS);
+        GridKey gKey = new GridKey(wid, centerX, centerZ, safeCols, safeRows, step, activeLayer);
+        if (gridTtl > 0L) {
+            synchronized (gridCache) {
+                GridEntry ge = gridCache.get(gKey);
+                if (ge != null) {
+                    if (now <= ge.expiresAtMs()) return ge.tiles();
+                    gridCache.remove(gKey);
+                }
+            }
+        }
+        int[] tiles = sampleGrid((wx, wz) -> worldColumnInternal(world, wid, wx, wz, now),
+            centerX, centerZ, safeCols, safeRows, step, activeLayer);
+        if (gridTtl > 0L) {
+            synchronized (gridCache) {
+                if (gridCache.size() >= GRID_CACHE_MAX) gridCache.clear();
+                gridCache.put(gKey, new GridEntry(tiles, now + gridTtl));
+            }
+        }
+        return tiles;
     }
 
     /**
@@ -446,14 +476,16 @@ public final class TerrainSampler {
      */
     public Column worldColumn(World world, int wx, int wz) {
         if (world == null) return Column.UNLOADED;
+        return worldColumnInternal(world, worldId(world), wx, wz, System.currentTimeMillis());
+    }
+
+    private Column worldColumnInternal(World world, UUID worldId, int wx, int wz, long now) {
         try {
             if (!world.isChunkLoaded(wx >> 4, wz >> 4)) return Column.UNLOADED;
         } catch (Throwable ignored) {
             return Column.UNLOADED;
         }
 
-        UUID worldId = worldId(world);
-        long now = System.currentTimeMillis();
         CacheKey key = new CacheKey(worldId, wx, wz);
         Column cached = cacheGet(key, now);
         if (cached != null) return cached;
@@ -563,6 +595,9 @@ public final class TerrainSampler {
     public void clearCache() {
         synchronized (cache) {
             cache.clear();
+        }
+        synchronized (gridCache) {
+            gridCache.clear();
         }
     }
 

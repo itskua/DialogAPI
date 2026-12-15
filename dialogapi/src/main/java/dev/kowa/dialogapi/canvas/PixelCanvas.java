@@ -20,7 +20,8 @@ public final class PixelCanvas {
     private static final Style SPACE_STYLE = Style.style().font(DialogFonts.SPACE_KEY).build();
     private static final Style[] PLAIN_Y_STYLES = new Style[SpriteAtlas.MAX_CANVAS_HEIGHT];
     private static final ConcurrentHashMap<String, ClickEvent> CLICK_CACHE = new ConcurrentHashMap<>(128);
-    private static final ConcurrentHashMap<Integer, TextColor> COLOR_CACHE = new ConcurrentHashMap<>(64);
+    private static final ConcurrentHashMap<Integer, TextColor> COLOR_CACHE = new ConcurrentHashMap<>(256);
+    private static final ConcurrentHashMap<Long, Style> COLOR_Y_STYLE_CACHE = new ConcurrentHashMap<>(512);
     static { for (int y = 0; y < SpriteAtlas.MAX_CANVAS_HEIGHT; y++) PLAIN_Y_STYLES[y] = Style.style().font(SpriteAtlas.spriteFontKey(y)).build(); }
 
     public record SpriteDraw(SpriteAtlas.Sprite sprite, int x, int y, int tintRgb) {}
@@ -181,8 +182,77 @@ public final class PixelCanvas {
 
     private static TextColor cachedColor(int rgb) {
         if (rgb == 0xFFFFFF) return null;
-        if (COLOR_CACHE.size() > 256) COLOR_CACHE.clear();
+        if (COLOR_CACHE.size() > 4096) COLOR_CACHE.clear();
         return COLOR_CACHE.computeIfAbsent(rgb, TextColor::color);
+    }
+
+    private static Style cachedColoredYStyle(int yIdx, int rgb, Key font, TextColor color) {
+        long key = (((long) yIdx) << 24) | (rgb & 0xFFFFFFL);
+        Style cached = COLOR_Y_STYLE_CACHE.get(key);
+        if (cached != null) return cached;
+        if (COLOR_Y_STYLE_CACHE.size() > 4096) COLOR_Y_STYLE_CACHE.clear();
+        Style built = Style.style().font(font).color(color).build();
+        COLOR_Y_STYLE_CACHE.put(key, built);
+        return built;
+    }
+
+    /**
+     * Zero-compilation 128-bit structural fingerprint of this canvas for ultra-fast live frame deduplication
+     * and compiled-dialog caching (avoids double {@link #compile()} and JSON serialization on the server tick).
+     */
+    public String fastSignature() {
+        long h1 = 0xcbf29ce484222325L;
+        long h2 = 0x9e3779b97f4a7c15L;
+        h1 = mix1(h1, width); h2 = mix2(h2, height);
+        h1 = mix1(h1, spriteDraws.size()); h2 = mix2(h2, textDraws.size());
+        h1 = mix1(h1, hitRegions.size());
+        for (int i = 0, n = spriteDraws.size(); i < n; i++) {
+            SpriteDraw d = spriteDraws.get(i);
+            SpriteAtlas.Sprite sp = d.sprite();
+            long packed = (((long) sp.codepoint()) << 48) ^ (((long) (d.x() & 0xFFFF)) << 32)
+                ^ (((long) (d.y() & 0xFF)) << 24) ^ (d.tintRgb() & 0xFFFFFFL);
+            h1 = mix1(h1, packed);
+            h2 = mix2(h2, packed ^ sp.advance());
+        }
+        for (int i = 0, n = textDraws.size(); i < n; i++) {
+            TextDraw td = textDraws.get(i);
+            int flags = (td.micro() ? 1 : 0) | (td.bold() ? 2 : 0) | (td.shadow() ? 4 : 0);
+            long packed = (((long) (td.x() & 0xFFFF)) << 40) ^ (((long) (td.y() & 0xFFFF)) << 24) ^ (td.colorRgb() & 0xFFFFFFL);
+            h1 = mix1(h1, packed ^ flags);
+            h2 = mix2(h2, packed);
+            String txt = td.text();
+            for (int j = 0, len = txt.length(); j < len; j++) {
+                char ch = txt.charAt(j);
+                h1 = mix1(h1, ch);
+                h2 = mix2(h2, ch + j * 31L);
+            }
+            h1 = mix1(h1, 0xFFFFL);
+        }
+        for (int i = 0, n = hitRegions.size(); i < n; i++) {
+            HitRegion r = hitRegions.get(i);
+            long packed = (((long) r.hitSprite().codepoint()) << 48) ^ (((long) (r.x() & 0xFFFF)) << 32)
+                ^ (((long) (r.y() & 0xFFFF)) << 16) ^ (r.w() ^ (r.h() << 8));
+            h1 = mix1(h1, packed);
+            h2 = mix2(h2, packed);
+            String act = r.actionId();
+            for (int j = 0, len = act.length(); j < len; j++) {
+                char ch = act.charAt(j);
+                h1 = mix1(h1, ch);
+                h2 = mix2(h2, ch * 17L);
+            }
+            if (r.tooltip() != null) {
+                int th = r.tooltip().hashCode();
+                h1 = mix1(h1, th);
+                h2 = mix2(h2, th ^ 0x517CC1B727220A95L);
+            }
+        }
+        return Long.toHexString(h1) + ':' + Long.toHexString(h2);
+    }
+
+    private static long mix1(long h, long v) { return (h ^ v) * 0x100000001b3L; }
+    private static long mix2(long h, long v) {
+        long z = h ^ (v + 0x9e3779b97f4a7c15L + (h << 6) + (h >>> 2));
+        return (z ^ (z >>> 30)) * 0xbf58476d1ce4e5b9L;
     }
 
     public Component compile() {
@@ -251,8 +321,9 @@ public final class PixelCanvas {
         private void flush() {
             if (run.isEmpty()) return;
             Style style;
-            if (plainY >= 0 && color == null && shadow == null && !bold && click == null && hover == null) style = PLAIN_Y_STYLES[plainY];
-            else {
+            if (plainY >= 0 && shadow == null && !bold && click == null && hover == null) {
+                style = color == null ? PLAIN_Y_STYLES[plainY] : cachedColoredYStyle(plainY, color.value(), font, color);
+            } else {
                 Style.Builder sb = Style.style().font(font);
                 if (color != null) sb.color(color); if (shadow != null) sb.shadowColor(shadow); if (bold) sb.decoration(TextDecoration.BOLD, true);
                 if (click != null) sb.clickEvent(click); if (hover != null) sb.hoverEvent(hover);
