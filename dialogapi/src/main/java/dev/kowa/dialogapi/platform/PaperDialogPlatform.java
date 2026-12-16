@@ -1,5 +1,8 @@
 package dev.kowa.dialogapi.platform;
 
+import dev.kowa.dialogapi.api.dialog.DialogButtonSpec;
+import dev.kowa.dialogapi.api.dialog.DialogInputSpec;
+import dev.kowa.dialogapi.api.dialog.ItemBodySpec;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.dialog.DialogResponseView;
@@ -8,13 +11,23 @@ import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.body.ItemDialogBody;
+import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import io.papermc.paper.registry.data.dialog.input.NumberRangeDialogInput;
+import io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput;
+import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
+import io.papermc.paper.registry.data.dialog.type.MultiActionType;
 import net.kyori.adventure.nbt.api.BinaryTagHolder;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Default Paper implementation of {@link DialogPlatform} for Paper 1.21.11 through 26.4. */
@@ -32,23 +45,116 @@ public final class PaperDialogPlatform implements DialogPlatform {
     @Override
     public Dialog compileCanvas(PixelCanvas canvas, boolean hideFooter) {
         try {
-            DialogBase base = DialogBase.builder(Component.empty()).canCloseWithEscape(true).pause(false)
-                .afterAction(DialogBase.DialogAfterAction.NONE)
-                .body(List.of(DialogBody.plainMessage(canvas.compile(), Math.min(1024, canvas.width() + 32)))).build();
-            ActionButton b = hideFooter ? hiddenExit : visibleExit;
-            if (b == null) {
-                b = ActionButton.builder(hideFooter ? Component.empty() : Component.text("Close")).width(hideFooter ? 2 : 90)
-                    .action(DialogAction.customClick(PixelCanvas.CLICK_ACTION_KEY, CLOSE_NBT)).build();
-                if (hideFooter) hiddenExit = b; else visibleExit = b;
+            List<DialogBody> bodies = new ArrayList<>();
+            bodies.add(DialogBody.plainMessage(canvas.compile(), Math.min(1024, canvas.width() + 32)));
+            for (ItemBodySpec spec : canvas.itemBodies()) {
+                ItemDialogBody.Builder b = DialogBody.item(spec.item())
+                    .showDecorations(spec.showDecorations())
+                    .showTooltip(spec.showTooltip())
+                    .width(spec.width())
+                    .height(spec.height());
+                if (spec.description() != null) {
+                    b.description(DialogBody.plainMessage(spec.description(), spec.descriptionWidth()));
+                }
+                bodies.add(b.build());
             }
-            ActionButton exit = b;
-            return Dialog.create(f -> f.empty().base(base).type(DialogType.notice(exit)));
+
+            List<DialogInput> inputs = new ArrayList<>();
+            for (DialogInputSpec spec : canvas.inputs()) {
+                if (spec instanceof DialogInputSpec.TextInput t) {
+                    TextDialogInput.Builder b = DialogInput.text(t.key(), t.label())
+                        .width(t.width())
+                        .labelVisible(t.labelVisible())
+                        .initial(t.initial())
+                        .maxLength(t.maxLength());
+                    if (t.multilineMaxLines() != null || t.multilineHeight() != null) {
+                        b.multiline(TextDialogInput.MultilineOptions.create(t.multilineMaxLines(), t.multilineHeight()));
+                    }
+                    inputs.add(b.build());
+                } else if (spec instanceof DialogInputSpec.NumberRangeInput r) {
+                    NumberRangeDialogInput.Builder b = DialogInput.numberRange(r.key(), r.label(), r.start(), r.end())
+                        .width(r.width())
+                        .labelFormat(r.labelFormat());
+                    if (r.step() != null) b.step(r.step());
+                    if (r.initial() != null) b.initial(r.initial());
+                    inputs.add(b.build());
+                } else if (spec instanceof DialogInputSpec.BooleanInput bl) {
+                    inputs.add(DialogInput.bool(bl.key(), bl.label())
+                        .initial(bl.initial())
+                        .onTrue(bl.onTrue())
+                        .onFalse(bl.onFalse())
+                        .build());
+                } else if (spec instanceof DialogInputSpec.SingleOptionInput s) {
+                    List<SingleOptionDialogInput.OptionEntry> entries = new ArrayList<>(s.entries().size());
+                    for (DialogInputSpec.SingleOptionInput.OptionEntry e : s.entries()) {
+                        entries.add(SingleOptionDialogInput.OptionEntry.create(e.id(), e.display(), e.initial()));
+                    }
+                    inputs.add(DialogInput.singleOption(s.key(), s.label(), entries)
+                        .width(s.width())
+                        .labelVisible(s.labelVisible())
+                        .build());
+                }
+            }
+
+            DialogBase.Builder baseBuilder = DialogBase.builder(Component.empty())
+                .canCloseWithEscape(true)
+                .pause(false)
+                .afterAction(DialogBase.DialogAfterAction.NONE)
+                .body(bodies);
+            if (!inputs.isEmpty()) baseBuilder.inputs(inputs);
+            DialogBase base = baseBuilder.build();
+
+            List<DialogButtonSpec> submitSpecs = canvas.submitButtons();
+            DialogType type;
+            if (submitSpecs.isEmpty()) {
+                ActionButton exit = hideFooter ? hiddenExit() : visibleExit();
+                type = DialogType.notice(exit);
+            } else {
+                List<ActionButton> actionButtons = new ArrayList<>(submitSpecs.size());
+                for (DialogButtonSpec btn : submitSpecs) {
+                    ActionButton.Builder ab = ActionButton.builder(btn.label())
+                        .width(btn.width())
+                        .action(DialogAction.customClick(PixelCanvas.CLICK_ACTION_KEY, PixelCanvas.actionTag(btn.actionId())));
+                    if (btn.tooltip() != null) ab.tooltip(btn.tooltip());
+                    actionButtons.add(ab.build());
+                }
+                if (actionButtons.size() == 1 && hideFooter) {
+                    type = DialogType.notice(actionButtons.get(0));
+                } else {
+                    MultiActionType.Builder mb = DialogType.multiAction(actionButtons)
+                        .columns(Math.min(actionButtons.size(), 4));
+                    if (!hideFooter) mb.exitAction(visibleExit());
+                    else mb.exitAction(null);
+                    type = mb.build();
+                }
+            }
+            return Dialog.create(f -> f.empty().base(base).type(type));
         } catch (Throwable ex) {
             if (isHeadlessTestEnvironment()) return null;
             if (ex instanceof RuntimeException re) throw re;
             if (ex instanceof Error err) throw err;
             throw new IllegalStateException(ex);
         }
+    }
+
+    private ActionButton hiddenExit() {
+        ActionButton b = hiddenExit;
+        if (b == null) {
+            b = ActionButton.builder(Component.empty()).width(2)
+                .action(DialogAction.customClick(PixelCanvas.CLICK_ACTION_KEY, CLOSE_NBT)).build();
+            hiddenExit = b;
+        }
+        return b;
+    }
+
+    private ActionButton visibleExit() {
+        ActionButton b = visibleExit;
+        if (b == null) {
+            b = ActionButton.builder(Component.text("Close")).width(90)
+                .action(DialogAction.customClick(PixelCanvas.CLICK_ACTION_KEY, CLOSE_NBT)).build();
+            visibleExit = b;
+        }
+        return b;
     }
 
     private static boolean isHeadlessTestEnvironment() {
@@ -90,5 +196,69 @@ public final class PaperDialogPlatform implements DialogPlatform {
             } catch (Throwable ignored) {}
         }
         return act == null || act.isEmpty() ? null : act;
+    }
+
+    @Override
+    public Map<String, Object> extractInputValues(PlayerCustomClickEvent event, List<DialogInputSpec> specs) {
+        if (event == null || specs == null || specs.isEmpty()) return Map.of();
+        DialogResponseView view = null;
+        try { view = event.getDialogResponseView(); } catch (Throwable ignored) {}
+        return extractInputsFromView(view, specs);
+    }
+
+    /**
+     * Extracts submitted input values from a {@link DialogResponseView} according to the supplied specs.
+     * Missing or malformed fields are skipped without aborting extraction of the remaining inputs.
+     */
+    public static Map<String, Object> extractInputsFromView(DialogResponseView view, List<DialogInputSpec> specs) {
+        if (view == null || specs == null || specs.isEmpty()) return Map.of();
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (DialogInputSpec spec : specs) {
+            if (spec == null) continue;
+            String key = spec.key();
+            if (spec instanceof DialogInputSpec.BooleanInput b) {
+                Boolean val = null;
+                try { val = view.getBoolean(key); } catch (Throwable ignored) {}
+                if (val == null) {
+                    String text = null;
+                    try { text = view.getText(key); } catch (Throwable ignored) {}
+                    if (text != null) {
+                        if (text.equals(b.onTrue()) || "true".equalsIgnoreCase(text)) val = Boolean.TRUE;
+                        else if (text.equals(b.onFalse()) || "false".equalsIgnoreCase(text)) val = Boolean.FALSE;
+                    }
+                }
+                if (val != null) out.put(key, val);
+            } else if (spec instanceof DialogInputSpec.NumberRangeInput r) {
+                Float val = null;
+                try { val = view.getFloat(key); } catch (Throwable ignored) {}
+                if (val == null) {
+                    String text = null;
+                    try { text = view.getText(key); } catch (Throwable ignored) {}
+                    if (text != null) {
+                        try {
+                            float parsed = Float.parseFloat(text.trim());
+                            if (Float.isFinite(parsed)) val = parsed;
+                        } catch (Throwable ignored) {}
+                    }
+                }
+                if (val != null) out.put(key, val);
+            } else if (spec instanceof DialogInputSpec.TextInput || spec instanceof DialogInputSpec.SingleOptionInput) {
+                String val = null;
+                try { val = view.getText(key); } catch (Throwable ignored) {}
+                if (val == null) {
+                    Float f = null;
+                    try { f = view.getFloat(key); } catch (Throwable ignored) {}
+                    if (f != null) {
+                        val = String.valueOf(f);
+                    } else {
+                        Boolean b = null;
+                        try { b = view.getBoolean(key); } catch (Throwable ignored) {}
+                        if (b != null) val = String.valueOf(b);
+                    }
+                }
+                if (val != null) out.put(key, val);
+            }
+        }
+        return Collections.unmodifiableMap(out);
     }
 }

@@ -1,5 +1,6 @@
 package dev.kowa.dialogapi.api;
 
+import dev.kowa.dialogapi.api.dialog.DialogInputSpec;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.*;
@@ -38,7 +39,18 @@ public final class DialogEngine {
             this(player, menuId, state, atlas, packLoaded, 0L);
         }
     }
-    public record ClickContext(Player player, String menuId, String action, Map<String, Object> state, DialogEngine engine) {}
+    public record ClickContext(Player player, String menuId, String action, Map<String, Object> state, DialogEngine engine, Map<String, Object> inputs) {
+        public ClickContext {
+            inputs = inputs == null || inputs.isEmpty() ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(inputs));
+        }
+        public ClickContext(Player player, String menuId, String action, Map<String, Object> state, DialogEngine engine) {
+            this(player, menuId, action, state, engine, Map.of());
+        }
+        public String inputText(String key) { return DialogClickEvent.textValue(inputs, key); }
+        public Boolean inputBoolean(String key) { return DialogClickEvent.booleanValue(inputs, key); }
+        public Float inputFloat(String key) { return DialogClickEvent.floatValue(inputs, key); }
+        public Integer inputInt(String key) { return DialogClickEvent.intValue(inputs, key); }
+    }
     public record PackInfo(String sha1Hex, byte[] sha1Bytes, int fileCount, int zipBytes, String hostId, String hostSummary, boolean ready) {}
 
     /** Safe fallback dialog plus the exact action strings its buttons are permitted to dispatch. */
@@ -100,7 +112,14 @@ public final class DialogEngine {
     private static Map<String, Object> copyStateDefaults(Map<String, Object> defaults) {
         return defaults == null || defaults.isEmpty() ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(defaults));
     }
-    private record ActiveSession(String menuId, Map<String, Object> state, Set<String> allowedActions, Player player) {}
+    private record ActiveSession(String menuId, Map<String, Object> state, Set<String> allowedActions, Player player, List<DialogInputSpec> inputSpecs) {
+        ActiveSession {
+            inputSpecs = inputSpecs == null ? List.of() : List.copyOf(inputSpecs);
+        }
+        ActiveSession(String menuId, Map<String, Object> state, Set<String> allowedActions, Player player) {
+            this(menuId, state, allowedActions, player, List.of());
+        }
+    }
 
     /**
      * Bounded per-player biome lookup cache keyed by {@code (worldUid, blockX, blockY, blockZ)}
@@ -578,14 +597,22 @@ public final class DialogEngine {
     private void registerBuiltInActionTypes() {
         registerActionType("close", (ctx, arg) -> { ctx.engine().close(ctx.player()); return ActionHandler.ActionResult.STOP; });
         registerActionType("noop", (ctx, arg) -> ActionHandler.ActionResult.CONTINUE);
-        registerActionType("open_menu", (ctx, arg) -> { if (!arg.isEmpty()) ctx.engine().open(ctx.player(), arg); return ActionHandler.ActionResult.STOP; });
-        registerActionType("open", (ctx, arg) -> { if (!arg.isEmpty()) ctx.engine().open(ctx.player(), arg); return ActionHandler.ActionResult.STOP; });
+        registerActionType("open_menu", (ctx, arg) -> {
+            String resolved = YamlMenu.resolve(arg, resolveScope(ctx));
+            if (!resolved.isEmpty()) ctx.engine().open(ctx.player(), resolved);
+            return ActionHandler.ActionResult.STOP;
+        });
+        registerActionType("open", (ctx, arg) -> {
+            String resolved = YamlMenu.resolve(arg, resolveScope(ctx));
+            if (!resolved.isEmpty()) ctx.engine().open(ctx.player(), resolved);
+            return ActionHandler.ActionResult.STOP;
+        });
         registerActionType("set_state", (ctx, arg) -> {
             int eq = arg.indexOf('=');
             if (eq > 0) {
                 String key = arg.substring(0, eq).trim();
                 if (!key.isEmpty()) {
-                    ctx.state().put(key, YamlMenu.resolve(arg.substring(eq + 1).trim(), ctx.state()));
+                    ctx.state().put(key, YamlMenu.resolve(arg.substring(eq + 1).trim(), resolveScope(ctx)));
                     return ActionHandler.ActionResult.RERENDER;
                 }
             }
@@ -600,7 +627,7 @@ public final class DialogEngine {
             return ActionHandler.ActionResult.RERENDER;
         });
         ActionHandler playerCommand = (ctx, arg) -> {
-            String cmd = YamlMenu.resolve(arg, ctx.state());
+            String cmd = YamlMenu.resolve(arg, resolveScope(ctx));
             if (!cmd.isEmpty()) ctx.player().performCommand(DialogFonts.normalizeText(cmd));
             return ActionHandler.ActionResult.CONTINUE;
         };
@@ -608,7 +635,7 @@ public final class DialogEngine {
         registerActionType("cmd", playerCommand);
         registerActionType("player_cmd", playerCommand);
         ActionHandler consoleCommand = (ctx, arg) -> {
-            String cmd = YamlMenu.resolve(arg, ctx.state());
+            String cmd = YamlMenu.resolve(arg, resolveScope(ctx));
             if (!cmd.isEmpty()) {
                 try {
                     if (Bukkit.getServer() != null) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), DialogFonts.normalizeText(cmd));
@@ -624,7 +651,7 @@ public final class DialogEngine {
             return ActionHandler.ActionResult.CONTINUE;
         });
         registerActionType("sound", (ctx, arg) -> {
-            String resolved = YamlMenu.resolve(arg, ctx.state()).trim();
+            String resolved = YamlMenu.resolve(arg, resolveScope(ctx)).trim();
             if (!resolved.isEmpty()) {
                 try {
                     String[] parts = resolved.split("\\s+");
@@ -636,7 +663,7 @@ public final class DialogEngine {
             return ActionHandler.ActionResult.CONTINUE;
         });
         ActionHandler message = (ctx, arg) -> {
-            String resolved = YamlMenu.resolve(arg, ctx.state());
+            String resolved = YamlMenu.resolve(arg, resolveScope(ctx));
             if (!resolved.isEmpty()) {
                 try { ctx.player().sendMessage(Component.text(resolved)); } catch (Throwable ignored) {}
             }
@@ -644,6 +671,16 @@ public final class DialogEngine {
         };
         registerActionType("msg", message);
         registerActionType("message", message);
+    }
+
+    private static Map<String, Object> resolveScope(ClickContext ctx) {
+        if (ctx.inputs().isEmpty()) return ctx.state();
+        Map<String, Object> scope = new LinkedHashMap<>();
+        if (ctx.state() != null) scope.putAll(ctx.state());
+        for (Map.Entry<String, Object> entry : ctx.inputs().entrySet()) {
+            if (entry.getKey() != null) scope.put("input." + entry.getKey(), entry.getValue());
+        }
+        return scope;
     }
 
     private static float parseFloatOr(String raw, float def) {
@@ -772,7 +809,7 @@ public final class DialogEngine {
     public void open(Player p, Dialog dialog) { platform.showDialog(p, dialog); }
     public void open(Player p, String menuId, Map<String, Object> state, Dialog dialog) {
         UUID uid = p.getUniqueId();
-        sessions.put(uid, new ActiveSession(menuId.toLowerCase(Locale.ROOT), state, Set.of(), p));
+        sessions.put(uid, new ActiveSession(menuId.toLowerCase(Locale.ROOT), state, Set.of(), p, List.of()));
         if (liveSessions.remove(uid) != null) stopLiveTaskIfEmpty();
         platform.showDialog(p, dialog);
     }
@@ -818,6 +855,7 @@ public final class DialogEngine {
         MenuContext ctx = new MenuContext(player, id, state, atlas, loaded, 0L);
         Dialog dialog;
         Set<String> allowed = Set.of();
+        List<DialogInputSpec> inputSpecs = List.of();
         String signature;
         boolean javaRendered = reg != null && reg.renderer() != null;
         if (!loaded && reg != null && reg.fallback() != null) {
@@ -829,13 +867,14 @@ public final class DialogEngine {
             PixelCanvas canvas = javaRendered ? reg.renderer().render(ctx) : (yaml != null ? yaml.render(atlas, state) : null);
             if (canvas == null) throw new IllegalArgumentException("Unknown DialogAPI menu: " + id);
             allowed = canvas.allowedActions();
+            inputSpecs = canvas.inputs();
             boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
             signature = canvas.fastSignature();
             dialog = compileOrReuseLiveDialog(canvas, signature, hide);
         }
         UUID uid = player.getUniqueId();
         biomeCaches.put(uid, biomeCache);
-        sessions.put(uid, new ActiveSession(id, state, allowed, player));
+        sessions.put(uid, new ActiveSession(id, state, allowed, player, inputSpecs));
         if (live && refreshTicks > 0) {
             LiveRefreshTracker tracker = new LiveRefreshTracker(refreshTicks, liveTickClock.get() + refreshTicks, signature);
             liveSessions.put(uid, tracker);
@@ -894,7 +933,7 @@ public final class DialogEngine {
             FallbackView view = reg.fallback().renderFallbackView(ctx);
             Dialog dialog = view.dialog();
             String signature = "fallback:" + String.valueOf(dialog);
-            sessions.put(uid, new ActiveSession(id, state, view.allowedActions(), player));
+            sessions.put(uid, new ActiveSession(id, state, view.allowedActions(), player, List.of()));
             if (tracker.shouldEmit(signature)) {
                 platform.showDialog(player, dialog);
             }
@@ -914,7 +953,7 @@ public final class DialogEngine {
         Set<String> allowed = canvas.allowedActions();
         boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
         Dialog dialog = compileOrReuseLiveDialog(canvas, signature, hide);
-        sessions.put(uid, new ActiveSession(id, state, allowed, player));
+        sessions.put(uid, new ActiveSession(id, state, allowed, player, canvas.inputs()));
         platform.showDialog(player, dialog);
         return true;
     }
@@ -998,19 +1037,26 @@ public final class DialogEngine {
     }
 
     public void handleClickAction(Player p, String action) {
+        handleClickAction(p, action, Map.of());
+    }
+
+    public void handleClickAction(Player p, String action, Map<String, Object> inputs) {
         if (p == null || action == null) return;
+        Map<String, Object> safeInputs = inputs == null || inputs.isEmpty()
+            ? Map.of()
+            : Collections.unmodifiableMap(new LinkedHashMap<>(inputs));
         UUID uid = p.getUniqueId();
         ActiveSession session = sessions.get(uid);
         if ("close".equals(action)) {
-            if (session != null && !fireEvent(new DialogClickEvent(p, session.menuId(), action, session.state(), this))) return;
+            if (session != null && !fireEvent(new DialogClickEvent(p, session.menuId(), action, session.state(), this, safeInputs))) return;
             close(p);
             return;
         }
         if (session == null || "noop".equals(action)) return;
         if (!allowClick(uid)) return;
-        if (!fireEvent(new DialogClickEvent(p, session.menuId(), action, session.state(), this))) return;
+        if (!fireEvent(new DialogClickEvent(p, session.menuId(), action, session.state(), this, safeInputs))) return;
         RegisteredMenu reg = menus.get(session.menuId());
-        ClickContext ctx = new ClickContext(p, session.menuId(), action, session.state(), this);
+        ClickContext ctx = new ClickContext(p, session.menuId(), action, session.state(), this, safeInputs);
         if (reg != null && reg.click() != null) { reg.click().onClick(ctx); return; }
         if (!session.allowedActions().contains(action)) return;
         boolean rerender = false;
@@ -1041,6 +1087,11 @@ public final class DialogEngine {
 
     public String extractClickAction(PlayerCustomClickEvent event) {
         return platform.extractClickAction(event);
+    }
+
+    public Map<String, Object> extractClickInputs(Player player, PlayerCustomClickEvent event) {
+        ActiveSession session = player == null ? null : sessions.get(player.getUniqueId());
+        return platform.extractInputValues(event, session != null ? session.inputSpecs() : List.of());
     }
 
     public PixelCanvas renderYamlMenu(String menuId, Map<String, Object> state) {
@@ -1177,6 +1228,7 @@ public final class DialogEngine {
         MenuContext ctx = new MenuContext(p, id, session.state(), atlas, loaded, 0L);
         Dialog dialog;
         Set<String> allowed;
+        List<DialogInputSpec> inputSpecs = List.of();
         boolean javaRendered = reg != null && reg.renderer() != null;
         if (!loaded && reg != null && reg.fallback() != null) {
             FallbackView view = reg.fallback().renderFallbackView(ctx);
@@ -1189,10 +1241,11 @@ public final class DialogEngine {
                 return false;
             }
             allowed = canvas.allowedActions();
+            inputSpecs = canvas.inputs();
             boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
             dialog = compileCanvas(canvas, hide);
         }
-        sessions.put(uid, new ActiveSession(id, session.state(), allowed, p));
+        sessions.put(uid, new ActiveSession(id, session.state(), allowed, p, inputSpecs));
         platform.showDialog(p, dialog);
         return true;
     }

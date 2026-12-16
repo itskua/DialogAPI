@@ -59,8 +59,11 @@ public final class DialogApiPlugin extends JavaPlugin implements Listener {
         if (eng == null) return;
         String act = eng.extractClickAction(e);
         if (act == null || act.isEmpty()) return;
-        Player p = conn.getPlayer(); String finalAct = act;
-        if (Bukkit.isPrimaryThread()) eng.handleClickAction(p, finalAct); else Bukkit.getScheduler().runTask(this, () -> eng.handleClickAction(p, finalAct));
+        Player p = conn.getPlayer();
+        Map<String, Object> inputs = eng.extractClickInputs(p, e);
+        String finalAct = act;
+        if (Bukkit.isPrimaryThread()) eng.handleClickAction(p, finalAct, inputs);
+        else Bukkit.getScheduler().runTask(this, () -> eng.handleClickAction(p, finalAct, inputs));
     }
 
     @EventHandler

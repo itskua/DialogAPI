@@ -1,11 +1,14 @@
 package dev.kowa.dialogapi.platform;
 
+import dev.kowa.dialogapi.api.dialog.DialogInputSpec;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.event.player.PlayerCustomClickEvent;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -28,4 +31,12 @@ public interface DialogPlatform {
 
     /** Extracts the DialogAPI click action from a Paper custom click event, or {@code null}. */
     String extractClickAction(PlayerCustomClickEvent event);
+
+    /**
+     * Extracts submitted dialog input values from a Paper custom click event for the given input specs.
+     * The default implementation returns an empty map for platforms that do not support dialog inputs.
+     */
+    default Map<String, Object> extractInputValues(PlayerCustomClickEvent event, List<DialogInputSpec> specs) {
+        return Map.of();
+    }
 }
