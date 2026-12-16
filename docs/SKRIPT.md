@@ -1,23 +1,22 @@
 # Skript addon guide
 
-DialogAPI-skript is the Skript addon for DialogAPI. It lets a `.sk` script build a menu and its sprites, text, bars, hitboxes, animations, conditions, and assets, then register that menu with DialogAPI and open it for players. Script-authored menus compile to the same `YamlMenu` pipeline used by `plugins/DialogAPI/menus/*.yml`, so elements, placeholders, live refresh, animations, built-in click actions, and state work the same way as YAML menus.
+DialogAPI-Skript is the Skript addon for DialogAPI. It lives in `addons/DialogAPI-Skript/` and lets a `.sk` script build a menu and its sprites, text, bars, hitboxes, animations, conditions, and assets, then register that menu with DialogAPI and open it for players. Script-authored menus compile to the same `YamlMenu` pipeline used by `plugins/DialogAPI/menus/*.yml`, so elements, placeholders, live refresh, animations, built-in click actions, and state work the same way as YAML menus.
 
-The repository ships versioned JARs for both DialogAPI lines:
+The repository ships one universal Java 21 JAR for the addon:
 
-- `DialogAPI-skript-1.0.0+1.21.11.jar` for Paper 1.21.11 through 26.2 on Java 21
-- `DialogAPI-skript-1.0.0+26.3.jar` for Paper 26.3 through 26.4 on Java 25
+- `DialogAPI-Skript-1.0.0.jar` for Paper 1.21.11 through 26.4 on Java 21 or newer
 
 ## Requirements
 
 | Requirement | Version |
 | --- | --- |
-| DialogAPI | Matching version node (`+1.21.11` or `+26.3`) |
-| Skript | 2.17.2 |
-| Server | Paper 1.21.11 through 26.3 with Skript 2.17.2 |
+| DialogAPI | Same version universal JAR (`DialogAPI-1.0.0.jar`) |
+| Skript | 2.17+ (tested with 2.17.2) |
+| Server | Paper 1.21.11 through 26.4 on Java 21 or newer |
 
 Skript 2.17.2 supports Paper 1.21.5 through 26.3. On Paper 26.4, use a newer Skript build that supports 26.4; Skript 2.17.2 itself fails to enable on Paper 26.4 before any addon loads.
 
-Install the matching `DialogAPI-1.0.0+<node>.jar`, `DialogAPI-skript-1.0.0+<node>.jar`, and the Skript JAR in `plugins/`. `plugin.yml` declares `depend: [DialogAPI, Skript]`, so Paper enables both before DialogAPI-skript.
+Install `DialogAPI-1.0.0.jar`, `DialogAPI-Skript-1.0.0.jar`, and the Skript JAR in `plugins/`. `plugin.yml` declares `depend: [DialogAPI, Skript]`, so Paper enables both before DialogAPI-Skript.
 
 ## Quick start
 
@@ -56,7 +55,7 @@ on dialogapi click:
             send "Purchased VIP!" to event-player
 ```
 
-Paths passed to asset effects resolve from the folder of the `.sk` file that contains the effect. Absolute paths are also accepted.
+Paths passed to asset effects resolve from the folder of the `.sk` file that contains the effect. Absolute or relative paths are accepted only when they stay within allowed script/asset directories; `..` traversal segments and symbolic links are rejected.
 
 ## Menu builders
 
@@ -169,8 +168,12 @@ register dialogapi raw file "assets/minecraft/textures/gui/custom.png" from file
 - `sprite`: images up to `24 x 24` register as icons; larger images register as standalone sprites. Sprite IDs must use lowercase letters, digits, underscores, hyphens, or dots.
 - `icon sheet`: cell width and height must be `1..24`. Names map left to right, then top to bottom.
 - `animated strip`: frames become `<name>_0`, `<name>_1`, and so on, sliced left to right then top to bottom.
-- `raw file`: the first path is the destination inside the resource pack; the second is the local source file.
+- `raw file`: the first path is the destination inside the resource pack; the second is the local source file. Destination paths are validated with `PackIO.validateZipPath` so they cannot escape the resource pack root.
 - PNGs dropped into `plugins/DialogAPI/assets/` are still loaded automatically by DialogAPI and need no script registration.
+
+### Asset path safety
+
+DialogAPI-Skript confines script asset path resolution to allowed script/asset directories. Relative paths resolve from the folder of the `.sk` file that contains the effect; absolute paths are accepted only inside allowed asset directories. Paths containing `..` traversal segments or resolving through symbolic links are rejected, and invalid paths fail registration with an error instead of being written into the pack.
 
 ## Opening, closing, and state
 
@@ -208,7 +211,8 @@ on dialogapi click:
 - `event-action`: the clicked action string.
 - Read session state with `dialogapi state "key" of event-player`.
 - `cancel event` prevents the click from reaching DialogAPI's built-in actions or a registered Java click handler.
-- Built-in action strings still run after the Skript event unless cancelled: `close`, `command:<command>`, `console:<command>`, `open_menu:<id>`, `set_state:key=value`, and `callback:<id>`.
+- Built-in action strings still run after the Skript event unless cancelled: `close`, `command:<command>`, `console:<command>`, `open_menu:<id>`, `set_state:key=value`, `toggle_state:<key>`, `sound:<id> [volume] [pitch]`, `msg:<message>`, and `callback:<id>`.
+- Rapid repeated non-close clicks are rate-limited per player by `clicks.min-interval-ms` in `plugins/DialogAPI/config.yml` (default `50` ms). An exact `close` action always bypasses the limiter and is never dropped by rate limiting.
 - The click event also fires for YAML menus and for Java menus registered with DialogAPI.
 
 ### Open and close
@@ -288,12 +292,16 @@ Skript effects do not need to run every tick for placeholders to update. Use `on
 
 ## Native fallback and resource pack
 
-Players who decline the DialogAPI resource pack receive a compact vanilla fallback dialog built from the script menu's text elements and hitbox actions. The full pixel UI still requires the pack. Use `send dialogapi pack to player` to resend it, and listen to `on dialogapi pack status` to react to the player's response.
+Players who decline the DialogAPI resource pack receive a compact vanilla fallback dialog built from the script menu's text elements and hitbox actions. `NativeFallback` evaluates each element's `when:` condition before rendering text and hitbox actions and enforces the fallback dialog's action allowlist, so undeclared or forged actions are ignored. The full pixel UI still requires the pack. Use `send dialogapi pack to player` to resend it, and listen to `on dialogapi pack status` to react to the player's response.
+
+## Disable and unload lifecycle
+
+When DialogAPI-Skript is disabled or scripts are unloaded, pending pack rebuilds are cancelled and the addon unregisters its asset source, script menus, callbacks, and prewarmers from DialogAPI. Script reloads and plugin disables do not leave stale registrations behind.
 
 ## Troubleshooting
 
 - **`Can't understand this condition/effect`**: check that quotes are present around text containing spaces or punctuation, and use the exact syntax shown above. Coordinates use `at x 10 and y 20`.
-- **PNG asset error**: confirm the file exists relative to the `.sk` file, is a valid PNG, and is not larger than the DialogAPI atlas limits. Check the server log for the `DialogAPI-skript` warning with the resolved path.
+- **PNG asset error**: confirm the file exists relative to the `.sk` file, stays inside an allowed asset directory, is not a `..` traversal or symbolic link, is a valid PNG, and is not larger than the DialogAPI atlas limits. Check the server log for the `DialogAPI-Skript` warning with the resolved path.
 - **Sprite not rendering**: confirm the sprite ID matches the registered ID, and that a static or dynamic element `y` row caused DialogAPI to bind the sprite. If you dropped a PNG into `plugins/DialogAPI/assets/`, its ID is the relative path with `/` replaced by `_` and the extension removed.
 - **Menu missing after reload**: `register dialogapi menu` runs during `on load`. Put menu construction inside `on load:` so `/skript reload` registers it again.
 - **Pack rebuild**: registering a script asset or menu schedules a pack rebuild on the next tick. Inspect the result with `dialogapi resource pack file count`, `dialogapi resource pack sha1`, and `/dialogapi perf`.

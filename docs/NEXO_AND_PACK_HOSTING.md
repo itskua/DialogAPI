@@ -1,8 +1,8 @@
 # Nexo integration and pack hosting
 
-DialogAPI compiles built-in icons, tile and map sprites, drop-in PNG files, plugin sprite sheets, animated strip frames, sparse `y<N>.json` fonts, and dual-version GLSL shader overlays into one deterministic ZIP file written to `plugins/DialogAPI/pack/<sha1>.zip` and `plugins/DialogAPI/pack/dialogapi-pack.zip`. The pack layout is shared by the `+1.21.11` and `+26.3` Stonecutter builds and by companion plugins such as Oathbound and Wayfinder that register assets through DialogAPI.
+DialogAPI compiles built-in icons, tile and map sprites, drop-in PNG files, plugin sprite sheets, animated strip frames, sparse `y<N>.json` fonts, and dual-version GLSL shader overlays into one deterministic ZIP file written to `plugins/DialogAPI/pack/<sha1>.zip` and `plugins/DialogAPI/pack/dialogapi-pack.zip`. The single universal Java 21 JAR and its pack layout are shared across Paper 1.21.11 through 26.4 and by companion plugins such as Oathbound and Wayfinder that register assets through DialogAPI. Shader overlay partitions come from `ShaderOverlayRegistry` / `ShaderOverlaySpec` (`oath_v75` and `oath_v97` are built-in).
 
-Delivery to players runs through a pluggable `PackHost` (`dev.kowa.dialogapi.pack.host.PackHost`) configured by `pack.hosting` in `plugins/DialogAPI/config.yml`.
+Delivery to players runs through a pluggable `PackHost` (`dev.kowa.dialogapi.pack.host.PackHost`) configured by `pack.hosting` in `plugins/DialogAPI/config.yml`. `DialogEngine` keeps a registry of `PackHostFactory` entries keyed by normalized ID: the built-in hosts (`nexo`, `embedded`, `external`, and `none`) populate the same registry, and plugins can add custom hosts with `registerPackHost(id, factory)` (or the `Plugin owner` overload) and remove them with `unregisterPackHost(id)` or `unregisterAll(owner)`. `pack.hosting: auto` selects `nexo` when Nexo is enabled, otherwise `embedded`.
 
 ## Hosting modes
 
@@ -22,7 +22,7 @@ Under `embedded` and `external`, DialogAPI tracks `PlayerResourcePackStatusEvent
 
 ### Startup and merging flow
 
-1. **Idempotent listener lifecycle.** During tick-1 `finalizeStartup()`, `DialogEngine.rebuildInternal()` compares the current host ID against `PackHost.resolveId(mode)` so reloads reuse the existing host without creating throwaway instances. `NexoPackHost` registers its Bukkit listeners inside `start(...)` using an `AtomicBoolean` guard and unregisters them in `stop()`:
+1. **Idempotent listener lifecycle.** During tick-1 `finalizeStartup()`, `DialogEngine.rebuildInternal()` resolves the configured host ID through the `PackHost` registry and compares it with the active host ID so reloads reuse the existing host without creating throwaway instances. `NexoPackHost` registers its Bukkit listeners inside `start(...)` using an `AtomicBoolean` guard and unregisters them in `stop()`:
    - `NexoPostPackGenerateEvent` at `EventPriority.HIGH`
    - `NexoPackFinishedEvent` to record the latest Nexo pack hash
    - `NexoPackUploadEvent` to record the latest uploaded Nexo pack hash
@@ -93,7 +93,7 @@ Use `pack.hosting: external` when you upload DialogAPI's pack to S3, Cloudflare 
      url: "https://cdn.example.com/packs/{sha1}.zip"
      send-on-join: true
    ```
-2. Start the server or run `/dialogapi reload` to write `plugins/DialogAPI/pack/<sha1>.zip` and `plugins/DialogAPI/pack/dialogapi-pack.zip`.
+2. Start the server or run `/dialogapi reload` to write `plugins/DialogAPI/pack/<sha1>.zip` and `plugins/DialogAPI/pack/dialogapi-pack.zip`. Staging also prunes stale `<40-hex>.zip` archives from `plugins/DialogAPI/pack/`, preserving the current content-addressed archive, `dialogapi-pack.zip`, and unrelated files.
 3. Upload `plugins/DialogAPI/pack/<sha1>.zip` to your CDN at the matching path. `PackIO.toZip()` uses a timezone-independent fixed DOS local timestamp (`LocalDateTime.of(2025, 1, 1, 0, 0, 0)`), sorted `TreeMap` ordering, and `pack.mcmeta` first, so identical inputs always yield the same SHA-1 across every JVM timezone.
 
 ## Manual merging
@@ -105,6 +105,6 @@ pack:
   hosting: none
 ```
 
-- DialogAPI writes `plugins/DialogAPI/pack/dialogapi-pack.zip` and `<sha1>.zip` on startup and on `/dialogapi reload`.
+- DialogAPI writes `plugins/DialogAPI/pack/dialogapi-pack.zip` and `<sha1>.zip` on startup and on `/dialogapi reload`, pruning stale 40-hex-char archives.
 - No HTTP server starts and no pack prompt is sent on join (`sendsOnJoinExternally() == true`, `defaultAssumedLoaded() == true`, `matchesPackUuid(...) == false`).
 - When merging into another pack manually, keep both overlay directories (`oath_v75/` and `oath_v97/`) and their `overlays.entries` block in `pack.mcmeta`.

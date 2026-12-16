@@ -1,8 +1,8 @@
 # DialogAPI documentation
 
-DialogAPI is a 2D dialog UI engine for Paper servers running Minecraft 1.21.11 through 26.4. It renders custom full-screen menus inside Minecraft's native dialog screen from declarative YAML files, drop-in PNG sprites, and a Java API. Live menus refresh on a tick interval, YAML elements can animate sprite frames and colors, and `PixelCanvas` draws tile grids for map interfaces.
+DialogAPI is a 2D dialog UI engine for Paper servers running Minecraft 1.21.11 through 26.4. It ships as a single universal Java 21 JAR and renders custom full-screen menus inside Minecraft's native dialog screen from declarative YAML files, drop-in PNG sprites, and a Java API. Live menus refresh on a tick interval, YAML elements can animate sprite frames and colors, and `PixelCanvas` draws tile grids for map interfaces.
 
-The repository also ships DialogAPI-skript, a Skript addon for authoring DialogAPI menus and assets from scripts; Oathbound, a survival class chooser plugin built on DialogAPI; and Wayfinder, a separate live interactive world map and radar plugin built on DialogAPI. You can install them or use them as references for your own plugins.
+The repository also ships three official addons under `addons/`: DialogAPI-Skript, a Skript 2.17+ addon for authoring DialogAPI menus and assets from scripts; Oathbound, a survival class chooser plugin built on DialogAPI; and Wayfinder, a separate live interactive world map and radar plugin built on DialogAPI. You can install them or use them as references for your own plugins.
 
 ## Where to start
 

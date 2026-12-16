@@ -19,6 +19,8 @@ width: 340               # Optional; default 680. Valid range: 1 to 992
 height: 180              # Optional; default 340. Valid range: 1 to 360
 hide-footer: true        # Optional; default true, requires pack.include-chrome-shaders: true
 refresh-ticks: 0         # Optional; live refresh interval in ticks, minimum effective value 5
+permission: null         # Optional; permission node required for /dialogapi open
+command-openable: true   # Optional; alias public:, false hides the menu from /dialogapi open
 
 state-defaults:          # Optional; initial key-value pairs copied on every open
   tab: home
@@ -47,6 +49,8 @@ elements:                # Ordered list of elements drawn back to front
 | `height` | `int` | `340` | Must be between `1` and `360`, matching `SpriteAtlas.MAX_CANVAS_HEIGHT` |
 | `hide-footer` | `boolean` | `true` | Hides Paper's mandatory dialog footer button when `pack.include-chrome-shaders` is `true`; when `false` or when chrome shaders are off, DialogAPI renders a 90px `"Close"` button |
 | `refresh-ticks` | `int` | `0` | Live refresh interval in ticks. Positive values clamp to at least `5` through `DialogEngine.normalizeRefreshTicks`. When `0` or omitted, a menu with animated elements uses the smallest animated `frame-ticks` value, also clamped to at least `5` |
+| `permission` | `string` | None | Permission node required to open the menu through `/dialogapi open`. Senders with `dialogapi.admin` bypass this check. Does not restrict programmatic opens from plugins or scripts |
+| `command-openable` | `boolean` | `true` | Alias `public:`. When `false`, the menu is rejected by `/dialogapi open` and excluded from its tab completion unless the sender has `dialogapi.admin`. Java-registered menus default to `false` via `MenuOptions` |
 | `state-defaults` | `map` | `{}` | Scalar key-value pairs copied into the player's session state before live placeholders, `{player}`, and any caller-supplied `initialState` |
 | `sprites` | `list` | `[]` | Inline standalone sprites registered into `SpriteAtlas` |
 | `elements` | `list` | `[]` | Drawable and clickable entries: `sprite`, `text`, `bar`, or `hitbox` |
@@ -129,7 +133,7 @@ Draws a 10-segment progress bar using pre-baked sprites `bar_1` through `bar_10`
 | `x` | `int` | `0` | Yes | Left pixel coordinate |
 | `y` | `int` | `0` | Yes | Top pixel coordinate; a static `y` binds `bar_1..bar_10` to `y<N>.json` |
 | `value` | `int` | `0` | Yes | Filled units from `0` through `total`, scaled onto `0..10` visual segments; `0` draws nothing |
-| `total` | `int` | `10` | Yes | Optional maximum scale (`>= 1`, default `10`) used to normalize `value` onto the 10-segment bar |
+| `total` | `int` | `10` | Yes | Optional maximum scale used to normalize `value` onto the 10-segment bar. Supports placeholders and expressions and clamps to at least `1` at render time; static values below `1` are rejected at load |
 | `tint` | `color` | `#FFFFFF` | Yes | Multiplicative RGB color tint for filled segments |
 | `when` | `string` | None | No | Conditional visibility expression |
 
@@ -225,17 +229,22 @@ When a player clicks a hitbox, Paper fires `PlayerCustomClickEvent` with identif
 
 If a Java plugin registered a `ClickHandler` through `engine.registerMenu(id, renderer, clickHandler, ...)`, `"close"` closes the dialog and `"noop"` does nothing. All other action strings go verbatim to that `ClickHandler`.
 
-For declarative YAML menus without a custom `ClickHandler`, `DialogEngine.handleClickAction` first verifies the incoming action against the active session's `canvas.allowedActions()` whitelist so modified clients cannot forge `command:` or `console:` payloads that were not rendered on screen. It then splits the action string on `;` and runs each segment left to right:
+For declarative YAML menus without a custom `ClickHandler`, `DialogEngine.handleClickAction` first verifies the incoming action against the active session's `canvas.allowedActions()` whitelist so modified clients cannot forge `command:` or `console:` payloads that were not rendered on screen. Non-close clicks are also rate-limited per player by `clicks.min-interval-ms` in `config.yml` (default `50` ms); an exact `close` action always bypasses the limiter. Action strings then split on `;` and run each segment left to right:
 
 | Action syntax | Behavior |
 | --- | --- |
-| `close` | Closes the dialog, removes the session, and stops further chained actions |
+| `close` | Closes the dialog, removes the session, and stops further chained actions; always allowed even inside the click rate-limit window |
 | `noop` | Does nothing |
 | `open_menu:<menuId>` | Opens another DialogAPI menu by ID and stops further chained actions; alias `open:<menuId>` |
 | `set_state:<key>=<value>` | Resolves `{placeholders}` in `<value>`, puts the value into session state, and re-renders the menu after the chain finishes |
-| `command:<cmd>` | Resolves `{placeholders}` and runs `player.performCommand(<cmd>)`; omit the leading `/` |
-| `console:<cmd>` | Resolves `{placeholders}` and runs `<cmd>` from the server console |
+| `toggle_state:<key>` | Toggles the boolean value of `<key>` in session state and re-renders the menu after the chain finishes |
+| `command:<cmd>` | Resolves `{placeholders}` and runs `player.performCommand(<cmd>)`; omit the leading `/`. Aliases `cmd:` and `player_cmd:` |
+| `console:<cmd>` | Resolves `{placeholders}` and runs `<cmd>` from the server console; alias `console_cmd:` |
+| `sound:<soundId> [volume] [pitch]` | Resolves `{placeholders}` and plays the sound at the player's location; volume and pitch default to `1` |
+| `msg:<message>` | Resolves `{placeholders}` and sends a chat message to the player; alias `message:<message>` |
 | `callback:<id>` | Calls the Java `ClickHandler` registered via `DialogAPI.registerCallback("<id>", handler)`, case-insensitive |
+
+Java plugins can register custom action prefixes with `DialogEngine.registerActionType(prefix, handler)`; the built-in actions above use the same `ActionHandler` registry.
 
 ### Chaining examples
 
