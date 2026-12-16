@@ -56,7 +56,13 @@ public class EffRegisterAnimatedStripAsset extends Effect {
             error("Animated strip frame size must be positive, got: " + frameWidth + "x" + frameHeight);
             return;
         }
-        Path file = DialogSkriptService.resolveAssetPath(scriptDirectory, rawPath);
+        Path file;
+        try {
+            file = DialogSkriptService.resolveAssetPath(scriptDirectory, rawPath);
+        } catch (IllegalArgumentException ex) {
+            error("Invalid DialogAPI asset path: " + ex.getMessage());
+            return;
+        }
         if (!Files.isRegularFile(file)) { error("DialogAPI asset file not found: " + file); return; }
         service.registerAsset(new ScriptAsset.AnimatedStrip(prefix.trim().toLowerCase(Locale.ROOT), file, frameWidth, frameHeight));
     }

@@ -8,14 +8,22 @@ import dev.kowa.dialogapi.skript.model.ScriptMenu;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
+import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Level;
 
 /** Runtime bridge between Skript-authored definitions and the active DialogAPI engine. */
 public final class DialogSkriptService {
+
+    public static final String ASSET_SOURCE_ID = "dialogapi_skript";
 
     public record RegisteredScriptMenu(ScriptMenu menu, YamlMenu yaml) {}
 
@@ -39,10 +47,63 @@ public final class DialogSkriptService {
 
     public static DialogSkriptService get() { return instance; }
 
+    synchronized Set<String> menuIds() { return new LinkedHashSet<>(menus.keySet()); }
+
+    synchronized void clear() {
+        assets.clear();
+        menus.clear();
+        rebuildScheduled = false;
+    }
+
+    /**
+     * Resolves a script asset path within the script file's directory.
+     * Rejects blank paths, escapes outside the script directory, absolute paths outside it,
+     * and any symbolic link (including symlinked parent directories).
+     */
     public static Path resolveAssetPath(Path scriptDirectory, String rawPath) {
-        Path path = Path.of(rawPath);
-        if (!path.isAbsolute() && scriptDirectory != null) path = scriptDirectory.resolve(path);
-        return path.toAbsolutePath().normalize();
+        if (rawPath == null || rawPath.isBlank()) {
+            throw new IllegalArgumentException("DialogAPI asset path must not be blank");
+        }
+        if (scriptDirectory == null) {
+            throw new IllegalArgumentException("DialogAPI asset directory is unavailable for path: " + rawPath);
+        }
+        Path root = scriptDirectory.toAbsolutePath().normalize();
+        if (Files.isSymbolicLink(root)) {
+            throw new IllegalArgumentException("DialogAPI asset directory must not be a symbolic link: " + root);
+        }
+        Path raw;
+        try {
+            raw = Path.of(rawPath);
+        } catch (InvalidPathException ex) {
+            throw new IllegalArgumentException("Invalid DialogAPI asset path: " + rawPath, ex);
+        }
+        Path candidate = (raw.isAbsolute() ? raw : root.resolve(raw)).normalize();
+        if (!candidate.startsWith(root) || candidate.equals(root)) {
+            throw new IllegalArgumentException("DialogAPI asset path escapes allowed directory: " + rawPath);
+        }
+        Path current = root;
+        for (Path part : root.relativize(candidate)) {
+            current = current.resolve(part);
+            if (Files.isSymbolicLink(current)) {
+                throw new IllegalArgumentException("DialogAPI asset path must not traverse symbolic links: " + rawPath);
+            }
+        }
+        try {
+            Path realRoot = root.toRealPath();
+            if (Files.exists(candidate, LinkOption.NOFOLLOW_LINKS)) {
+                Path realCandidate = candidate.toRealPath();
+                if (!realCandidate.startsWith(realRoot)) {
+                    throw new IllegalArgumentException("DialogAPI asset path escapes allowed directory: " + rawPath);
+                }
+            }
+        } catch (NoSuchFileException ignored) {
+            // Non-existent files resolve structurally; callers check Files.isRegularFile.
+        } catch (InvalidPathException ex) {
+            throw new IllegalArgumentException("Invalid DialogAPI asset path: " + rawPath, ex);
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Could not validate DialogAPI asset path: " + rawPath, ex);
+        }
+        return candidate;
     }
 
     public synchronized void registerAsset(ScriptAsset asset) {
@@ -59,11 +120,11 @@ public final class DialogSkriptService {
         }
         DialogEngine engine = DialogAPI.engine();
         DialogEngine.MenuRenderer renderer = ctx -> yaml.render(ctx.atlas(), ctx.state());
-        DialogEngine.FallbackRenderer fallback = ctx -> NativeFallback.build(menu, ctx);
+        DialogEngine.FallbackRenderer fallback = new NativeFallback(menu);
         if (yaml.refreshTicks() > 0) {
-            engine.registerLiveMenu(menu.id(), yaml.refreshTicks(), renderer, null, fallback, null, menu.stateDefaults(), menu.hideFooter());
+            engine.registerLiveMenu(plugin, menu.id(), yaml.refreshTicks(), renderer, null, fallback, null, menu.stateDefaults(), menu.hideFooter());
         } else {
-            engine.registerMenu(menu.id(), renderer, null, fallback, null, menu.stateDefaults(), menu.hideFooter());
+            engine.registerMenu(plugin, menu.id(), renderer, null, fallback, null, menu.stateDefaults(), menu.hideFooter());
         }
         menus.put(menu.id(), new RegisteredScriptMenu(menu, yaml));
         schedulePackRebuild();
@@ -97,6 +158,7 @@ public final class DialogSkriptService {
         try {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 rebuildScheduled = false;
+                if (instance != this) return;
                 try {
                     DialogEngine engine = DialogAPI.engine();
                     if (engine.isPackReady()) engine.rebuildPack();

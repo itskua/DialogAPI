@@ -47,7 +47,13 @@ public class EffRegisterSpriteAsset extends Effect {
         if (service == null) { error("DialogAPI-skript is not enabled."); return; }
         String id = idExpr.getSingle(event), rawPath = pathExpr.getSingle(event);
         if (id == null || rawPath == null) return;
-        Path file = DialogSkriptService.resolveAssetPath(scriptDirectory, rawPath);
+        Path file;
+        try {
+            file = DialogSkriptService.resolveAssetPath(scriptDirectory, rawPath);
+        } catch (IllegalArgumentException ex) {
+            error("Invalid DialogAPI asset path: " + ex.getMessage());
+            return;
+        }
         if (!Files.isRegularFile(file)) { error("DialogAPI asset file not found: " + file); return; }
         service.registerAsset(new ScriptAsset.Sprite(id.trim().toLowerCase(java.util.Locale.ROOT), file));
     }

@@ -55,7 +55,13 @@ public class EffRegisterRawAsset extends Effect {
             error("Invalid DialogAPI pack path: " + ex.getMessage());
             return;
         }
-        Path file = DialogSkriptService.resolveAssetPath(scriptDirectory, rawSource);
+        Path file;
+        try {
+            file = DialogSkriptService.resolveAssetPath(scriptDirectory, rawSource);
+        } catch (IllegalArgumentException ex) {
+            error("Invalid DialogAPI asset path: " + ex.getMessage());
+            return;
+        }
         if (!Files.isRegularFile(file)) { error("DialogAPI asset file not found: " + file); return; }
         service.registerAsset(new ScriptAsset.RawFile(validated, file));
     }

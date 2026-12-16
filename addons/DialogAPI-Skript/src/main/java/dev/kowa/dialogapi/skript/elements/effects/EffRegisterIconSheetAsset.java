@@ -59,7 +59,13 @@ public class EffRegisterIconSheetAsset extends Effect {
             error("Icon sheet cell size must be between 1 and 24, got: " + cellWidth + "x" + cellHeight);
             return;
         }
-        Path file = DialogSkriptService.resolveAssetPath(scriptDirectory, rawPath);
+        Path file;
+        try {
+            file = DialogSkriptService.resolveAssetPath(scriptDirectory, rawPath);
+        } catch (IllegalArgumentException ex) {
+            error("Invalid DialogAPI asset path: " + ex.getMessage());
+            return;
+        }
         if (!Files.isRegularFile(file)) { error("DialogAPI asset file not found: " + file); return; }
         List<String> ids = Arrays.stream(names).map(name -> name.trim().toLowerCase(Locale.ROOT)).toList();
         service.registerAsset(new ScriptAsset.IconSheet(file, cellWidth, cellHeight, ids));

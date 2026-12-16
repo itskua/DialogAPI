@@ -70,8 +70,8 @@ class ScriptMenuCompileTest {
         Path base = Path.of("/tmp/scripts/shop");
         assertEquals(Path.of("/tmp/scripts/shop/assets/bg.png").toAbsolutePath().normalize(),
             DialogSkriptService.resolveAssetPath(base, "assets/bg.png"));
-        assertEquals(Path.of("/tmp/other/bg.png").toAbsolutePath().normalize(),
-            DialogSkriptService.resolveAssetPath(base, "/tmp/other/bg.png"));
+        assertThrows(IllegalArgumentException.class,
+            () -> DialogSkriptService.resolveAssetPath(base, "/tmp/other/bg.png"));
         assertEquals(Path.of("/tmp/scripts/shop/bg.png").toAbsolutePath().normalize(),
             DialogSkriptService.resolveAssetPath(base, "./bg.png"));
     }
