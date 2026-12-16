@@ -7,12 +7,18 @@ import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.*;
 import dev.kowa.dialogapi.pack.host.NexoPackHost;
 import dev.kowa.dialogapi.pack.host.PackHost;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.ObjectComponent;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.UnaryOperator;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -172,6 +179,128 @@ class CanvasAndFontPropertiesTest {
                 }
                 assertEquals(expected, c.hitTest(px, py), "Last-painter-wins hitTest mismatch at (" + px + "," + py + ")");
             }
+        }
+    }
+
+    @Test
+    void pt15_phase2ObjectComponentsItemHoversAndNativeClicksPreserveInvariants() throws Exception {
+        YamlMenu welcome = YamlMenu.load(
+            new InputStreamReader(getClass().getResourceAsStream("/menus/welcome.yml"), StandardCharsets.UTF_8), "welcome");
+        ResourcePackBuilder.BuiltPack built = ResourcePackBuilder.build(
+            ResourcePackBuilder.Options.defaults(), null, List.of(
+                welcome::contributeToAtlas,
+                atlas -> {
+                    atlas.registerIcon("p15_icon", PackIO.solidRect(8, 8, 0xFFFF0000));
+                    atlas.registerStandalone("p15_panel", PackIO.roundedBox(96, 32, 0xFF112233, 0xFF445566, 0xFF223344), null, 0, 12, 40, 100);
+                    atlas.registerHitbox("p15_hit", 48, 16, 0, 24, 60);
+                    atlas.registerIconYs(0, 8, 16, 24, 32, 48, 64, 96, 128);
+                    atlas.registerBars(10, 50, 90);
+                }
+            ), Map.of());
+        FontSimulator sim = FontSimulator.fromPackZip(built.zipBytes());
+
+        int[] validIconYs = {0, 8, 16, 24, 32, 48, 64, 96, 128};
+        int[] validPanelYs = {0, 12, 40, 100};
+        int[] validHitYs = {0, 24, 60};
+        int[] validBarYs = {10, 50, 90};
+        Material[] itemMaterials = {Material.STONE, Material.DIAMOND, Material.IRON_INGOT, Material.DIRT};
+        String[] playerNames = {"Kowa", "Hero123", "Tester_1"};
+        Key[] spriteKeys = {
+            Key.key("minecraft", "block/stone"),
+            Key.key("dialogapi", "p15_icon"),
+            Key.key("custom", "gem")
+        };
+        Key[] atlasKeys = {Key.key("minecraft", "blocks"), Key.key("custom", "atlas")};
+        String sampleAlphabet = "ABCabc019 .,-:+/!?·—–•★☆\n\r\t\uE000";
+        List<Player> stubPlayers = new ArrayList<>();
+        for (int i = 0; i < playerNames.length; i++) {
+            stubPlayers.add(stubPlayer(UUID.nameUUIDFromBytes(("p15-" + i).getBytes(StandardCharsets.UTF_8)), playerNames[i]));
+        }
+
+        SplittableRandom rng = new SplittableRandom(0x7A2E0B1E5L);
+        for (int trial = 0; trial < 500; trial++) {
+            int w = 200 + rng.nextInt(481);
+            int h = 140 + rng.nextInt(221);
+            PixelCanvas c = new PixelCanvas(built.atlas(), w, h);
+
+            int nSprites = 1 + rng.nextInt(4);
+            for (int i = 0; i < nSprites; i++) {
+                if (rng.nextBoolean()) {
+                    c.drawSprite("p15_icon", rng.nextInt(w - 8), validIconYs[rng.nextInt(validIconYs.length)],
+                        rng.nextBoolean() ? 0xFFFFFF : rng.nextInt(0x1000000));
+                } else {
+                    c.drawSprite("p15_panel", rng.nextInt(w - 96), validPanelYs[rng.nextInt(validPanelYs.length)],
+                        rng.nextBoolean() ? 0xFFFFFF : rng.nextInt(0x1000000));
+                }
+            }
+            int barTotal = 1 + rng.nextInt(20);
+            c.drawBar(rng.nextInt(w - 80), validBarYs[rng.nextInt(validBarYs.length)],
+                rng.nextInt(barTotal + 3), barTotal, rng.nextInt(0x1000000));
+
+            int nTexts = 1 + rng.nextInt(5);
+            for (int i = 0; i < nTexts; i++) {
+                String txt = randomString(rng, sampleAlphabet, 1 + rng.nextInt(18));
+                int x = 10 + rng.nextInt(w - 20);
+                int y = rng.nextInt(h);
+                int rgb = rng.nextInt(3) == 0 ? 0xFFFFFF : rng.nextInt(0x1000000);
+                PixelCanvas.Align align = PixelCanvas.Align.values()[rng.nextInt(3)];
+                boolean shadow = rng.nextBoolean();
+                int kind = rng.nextInt(3);
+                if (kind == 0) c.drawMicro(txt, x, y, rgb, shadow, align);
+                else c.drawText(txt, x, y, rgb, kind == 2, shadow, align);
+            }
+
+            int hitY = validHitYs[rng.nextInt(validHitYs.length)];
+            int hitX = rng.nextInt(w - 48);
+            c.addHitbox(built.atlas().get("p15_hit"), hitX, hitY, "custom_act_" + trial,
+                rng.nextBoolean() ? Component.text("Tip " + trial + "\nLine 2") : null);
+            c.addItemHitbox(built.atlas().get("p15_hit"), rng.nextInt(w - 48), validHitYs[rng.nextInt(validHitYs.length)],
+                "item_act_" + trial, new StubItemStack(itemMaterials[rng.nextInt(itemMaterials.length)], 1 + rng.nextInt(16)));
+            c.addUrlHitbox(built.atlas().get("p15_hit"), rng.nextInt(w - 48), validHitYs[rng.nextInt(validHitYs.length)],
+                rng.nextBoolean() ? "https://example.com/page/" + trial : "http://example.com/a?b=" + trial,
+                rng.nextBoolean() ? Component.text("Open") : null);
+            c.addCopyHitbox(built.atlas().get("p15_hit"), rng.nextInt(w - 48), validHitYs[rng.nextInt(validHitYs.length)],
+                "copy-" + trial + " " + rng.nextInt(100), rng.nextBoolean() ? Component.text("Copy") : null);
+            c.addSuggestHitbox(built.atlas().get("p15_hit"), rng.nextInt(w - 48), validHitYs[rng.nextInt(validHitYs.length)],
+                "/cmd " + trial, rng.nextBoolean() ? Component.text("Suggest") : null);
+
+            UUID headUuid = UUID.nameUUIDFromBytes(("head-" + trial).getBytes(StandardCharsets.UTF_8));
+            c.drawPlayerHead(headUuid, rng.nextInt(w - 8), rng.nextInt(h), rng.nextBoolean());
+            c.drawPlayerHead(playerNames[rng.nextInt(playerNames.length)], rng.nextInt(w - 8), rng.nextInt(h), rng.nextBoolean());
+            Player p = stubPlayers.get(rng.nextInt(stubPlayers.size()));
+            c.drawPlayerHead(p, rng.nextInt(w - 8), rng.nextInt(h), rng.nextBoolean());
+            c.drawAtlasSprite(spriteKeys[rng.nextInt(spriteKeys.length)], rng.nextInt(w - 8), rng.nextInt(h));
+            c.drawAtlasSprite(atlasKeys[rng.nextInt(atlasKeys.length)], spriteKeys[rng.nextInt(spriteKeys.length)],
+                rng.nextInt(w - 8), rng.nextInt(h));
+
+            int extraOps = 3 + rng.nextInt(6);
+            for (int i = 0; i < extraOps; i++) {
+                switch (rng.nextInt(11)) {
+                    case 0 -> c.drawSprite("p15_icon", rng.nextInt(w - 8), validIconYs[rng.nextInt(validIconYs.length)], rng.nextInt(0x1000000));
+                    case 1 -> c.drawBar(rng.nextInt(w - 80), validBarYs[rng.nextInt(validBarYs.length)], rng.nextInt(12), 10, rng.nextInt(0x1000000));
+                    case 2 -> c.drawText(randomString(rng, sampleAlphabet, 1 + rng.nextInt(16)), rng.nextInt(w - 8), rng.nextInt(h),
+                        rng.nextInt(0x1000000), rng.nextBoolean(), rng.nextBoolean(), PixelCanvas.Align.values()[rng.nextInt(3)]);
+                    case 3 -> c.drawMicro(randomString(rng, sampleAlphabet, 1 + rng.nextInt(12)), rng.nextInt(w - 8), rng.nextInt(h),
+                        rng.nextInt(0x1000000), rng.nextBoolean(), PixelCanvas.Align.values()[rng.nextInt(3)]);
+                    case 4 -> c.addHitbox(built.atlas().get("p15_hit"), rng.nextInt(w - 48), validHitYs[rng.nextInt(validHitYs.length)],
+                        "extra_" + trial + "_" + i, rng.nextBoolean() ? Component.text("Extra " + i) : null);
+                    case 5 -> c.addItemHitbox(built.atlas().get("p15_hit"), rng.nextInt(w - 48), validHitYs[rng.nextInt(validHitYs.length)],
+                        "extra_item_" + i, new StubItemStack(itemMaterials[rng.nextInt(itemMaterials.length)], 1 + rng.nextInt(8)));
+                    case 6 -> c.addUrlHitbox(built.atlas().get("p15_hit"), rng.nextInt(w - 48), validHitYs[rng.nextInt(validHitYs.length)],
+                        "https://docs.papermc.io/paper", null);
+                    case 7 -> c.addCopyHitbox(built.atlas().get("p15_hit"), rng.nextInt(w - 48), validHitYs[rng.nextInt(validHitYs.length)],
+                        "copy-extra-" + i, null);
+                    case 8 -> c.addSuggestHitbox(built.atlas().get("p15_hit"), rng.nextInt(w - 48), validHitYs[rng.nextInt(validHitYs.length)],
+                        "/suggest " + i, null);
+                    case 9 -> c.drawPlayerHead(UUID.randomUUID(), rng.nextInt(w - 8), rng.nextInt(h), rng.nextBoolean());
+                    default -> c.drawAtlasSprite(atlasKeys[rng.nextInt(atlasKeys.length)], spriteKeys[rng.nextInt(spriteKeys.length)],
+                        rng.nextInt(w - 8), rng.nextInt(h));
+                }
+            }
+
+            Component compiled = c.compile();
+            sim.verifyCanvas(c, compiled);
+            assertNoRedundantNonRootStyleDefaults(GsonComponentSerializer.gson().serialize(compiled));
         }
     }
 
@@ -463,6 +592,85 @@ class CanvasAndFontPropertiesTest {
         return sb.toString();
     }
 
+    private static boolean isSpaceGlyph(char ch) { return ch >= 0xE000 && ch <= 0xE03F; }
+
+    private static boolean containsSpaceGlyph(String text) {
+        if (text == null) return false;
+        for (int i = 0; i < text.length(); i++) if (isSpaceGlyph(text.charAt(i))) return true;
+        return false;
+    }
+
+    /**
+     * True when a clickable/hoverable text run has space-font glyphs fused into it. Multi-column wide sprite glyphs
+     * internally stitch their 256px-wide slices with negative space-font offsets and are the sole permitted case.
+     */
+    private static boolean containsFusedSpaceGlyph(String text) {
+        if (!containsSpaceGlyph(text)) return false;
+        int spriteGlyphs = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (isSpaceGlyph(ch)) continue;
+            if (ch >= 0xE100 && ch <= 0xF8FF) { spriteGlyphs++; continue; }
+            return true;
+        }
+        return spriteGlyphs < 2;
+    }
+
+    private static Player stubPlayer(UUID id, String name) {
+        return (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class}, (p, m, a) -> switch (m.getName()) {
+            case "getUniqueId" -> id;
+            case "getName" -> name;
+            case "getPlayerProfile" -> null;
+            case "hashCode" -> System.identityHashCode(p);
+            case "equals" -> p == a[0];
+            case "toString" -> name;
+            default -> defaultValue(m.getReturnType());
+        });
+    }
+
+    private static Object defaultValue(Class<?> type) {
+        if (!type.isPrimitive()) return null;
+        if (type == boolean.class) return false;
+        if (type == char.class) return '\0';
+        if (type == byte.class) return (byte) 0;
+        if (type == short.class) return (short) 0;
+        if (type == int.class) return 0;
+        if (type == long.class) return 0L;
+        if (type == float.class) return 0f;
+        if (type == double.class) return 0d;
+        return null;
+    }
+
+    /** Headless ItemStack test double that forces PixelCanvas.itemHoverEvent() fallback extraction via Material/amount. */
+    static final class StubItemStack extends ItemStack {
+        private Material material;
+        private int amount;
+
+        StubItemStack(Material material, int amount) {
+            super();
+            this.material = material;
+            this.amount = amount;
+        }
+
+        @Override public Material getType() { return material; }
+        @Override public void setType(Material type) { this.material = type; }
+        @Override public int getAmount() { return amount; }
+        @Override public void setAmount(int amount) { this.amount = amount; }
+        @Override public int getMaxStackSize() { return 64; }
+        @Override public ItemMeta getItemMeta() { return null; }
+        @Override public boolean hasItemMeta() { return false; }
+        @Override public boolean setItemMeta(ItemMeta meta) { return false; }
+        @Override public ItemStack clone() { return new StubItemStack(material, amount); }
+        @Override public String toString() { return "StubItemStack{type=" + material + ", amount=" + amount + "}"; }
+        @Override public int hashCode() { return Objects.hash(material, amount); }
+        @Override public boolean equals(Object o) {
+            return o instanceof StubItemStack other && material == other.material && amount == other.amount;
+        }
+        @Override public HoverEvent<HoverEvent.ShowItem> asHoverEvent(UnaryOperator<HoverEvent.ShowItem> op) {
+            return null;
+        }
+    }
+
     static void assertNoRedundantNonRootStyleDefaults(String json) {
         JsonObject root = JsonParser.parseString(json).getAsJsonObject();
         if (root.has("extra")) for (JsonElement child : root.getAsJsonArray("extra")) checkNonRootNode(child);
@@ -553,16 +761,29 @@ class CanvasAndFontPropertiesTest {
             return new FontSimulator(fonts);
         }
 
+        private static String plainTextExcludingObjects(Component comp) {
+            StringBuilder sb = new StringBuilder();
+            appendPlainExcludingObjects(comp, sb);
+            return sb.toString();
+        }
+
+        private static void appendPlainExcludingObjects(Component comp, StringBuilder sb) {
+            if (comp instanceof TextComponent tc) sb.append(tc.content());
+            for (Component child : comp.children()) appendPlainExcludingObjects(child, sb);
+        }
+
         void verifyCanvas(PixelCanvas canvas, Component compiled) {
-            String plain = PlainTextComponentSerializer.plainText().serialize(compiled);
-            assertFalse(plain.contains(" "), "Compiled plain_message must contain zero breakable ASCII spaces");
+            String plain = plainTextExcludingObjects(compiled);
+            assertFalse(plain.contains(" "), "Compiled plain_message must contain zero breakable ASCII spaces: " + plain);
             assertFalse(plain.contains("\r") || plain.contains("\t"), "Compiled plain_message must contain zero \\r or \\t");
+
+            assertInvariant05(compiled, false);
 
             int expectedLines = Math.max(0, (canvas.height() - 1) / DialogFonts.LINE_HEIGHT) + 1;
             List<Integer> lineCursors = new ArrayList<>();
             List<Boolean> lineNonEmpty = new ArrayList<>();
             lineCursors.add(0); lineNonEmpty.add(false);
-            walk(compiled, null, false, lineCursors, lineNonEmpty);
+            walk(compiled, null, false, false, lineCursors, lineNonEmpty);
 
             assertEquals(expectedLines, lineCursors.size(), "Line count mismatch");
             for (int i = 0; i < lineCursors.size(); i++) {
@@ -573,13 +794,33 @@ class CanvasAndFontPropertiesTest {
             }
         }
 
-        private void walk(Component comp, String inheritedFont, boolean inheritedBold, List<Integer> cursors, List<Boolean> nonEmpty) {
+        /** INV-05: clickable/hoverable text runs and ObjectComponents must never fuse space-font glyphs or children. */
+        static void assertInvariant05(Component comp, boolean inheritedClickHover) {
+            boolean clickHover = inheritedClickHover || comp.style().clickEvent() != null || comp.style().hoverEvent() != null;
+            if (comp instanceof TextComponent tc && clickHover) {
+                assertFalse(containsFusedSpaceGlyph(tc.content()),
+                    "INV-05 violated: ClickEvent/HoverEvent component contains fused space-font glyphs: " + tc.content());
+            }
+            if (comp instanceof ObjectComponent oc) {
+                assertTrue(oc.children().isEmpty(), "INV-05 violated: ObjectComponent must not contain children");
+                assertFalse(containsSpaceGlyph(String.valueOf(oc.contents())),
+                    "INV-05 violated: ObjectComponent contents contain space-font glyphs");
+                assertFalse(containsSpaceGlyph(PlainTextComponentSerializer.plainText().serialize(oc)),
+                    "INV-05 violated: ObjectComponent serialized text contains space-font glyphs");
+            }
+            for (Component child : comp.children()) assertInvariant05(child, clickHover);
+        }
+
+        private void walk(Component comp, String inheritedFont, boolean inheritedBold, boolean inheritedClickHover,
+                          List<Integer> cursors, List<Boolean> nonEmpty) {
             String font = comp.style().font() != null ? comp.style().font().asString() : inheritedFont;
             boolean bold = comp.style().decoration(net.kyori.adventure.text.format.TextDecoration.BOLD)
                 == net.kyori.adventure.text.format.TextDecoration.State.TRUE || (comp.style().decoration(net.kyori.adventure.text.format.TextDecoration.BOLD)
                 == net.kyori.adventure.text.format.TextDecoration.State.NOT_SET && inheritedBold);
+            boolean clickHover = inheritedClickHover || comp.style().clickEvent() != null || comp.style().hoverEvent() != null;
             if (comp instanceof TextComponent tc && !tc.content().isEmpty()) {
                 String text = tc.content();
+                if (clickHover) assertFalse(containsFusedSpaceGlyph(text), "INV-05 violated: space glyph fused into click/hover component: " + text);
                 for (int i = 0; i < text.length(); i++) {
                     char ch = text.charAt(i);
                     if (ch == '\n') { cursors.add(0); nonEmpty.add(false); continue; }
@@ -594,7 +835,14 @@ class CanvasAndFontPropertiesTest {
                     nonEmpty.set(idx, true);
                 }
             }
-            for (Component child : comp.children()) walk(child, font, bold, cursors, nonEmpty);
+            if (comp instanceof ObjectComponent oc) {
+                assertTrue(oc.children().isEmpty(), "INV-05 violated: ObjectComponent must not contain children");
+                assertFalse(containsSpaceGlyph(String.valueOf(oc.contents())), "INV-05 violated: ObjectComponent contains space glyphs");
+                int idx = cursors.size() - 1;
+                cursors.set(idx, cursors.get(idx) + PixelCanvas.OBJECT_ADVANCE);
+                nonEmpty.set(idx, true);
+            }
+            for (Component child : comp.children()) walk(child, font, bold, clickHover, cursors, nonEmpty);
         }
     }
 }
