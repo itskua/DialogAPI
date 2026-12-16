@@ -1,6 +1,6 @@
 # Getting started
 
-This guide covers requirements, building DialogAPI, Oathbound, and Wayfinder from source with Gradle and Stonecutter, server installation, configuration files, and every `/dialogapi`, `/class`, and `/map` command.
+This guide covers requirements, building DialogAPI, DialogAPI-skript, Oathbound, and Wayfinder from source with Gradle and Stonecutter, server installation, configuration files, and every `/dialogapi`, `/class`, and `/map` command.
 
 ## Requirements
 
@@ -11,10 +11,11 @@ This guide covers requirements, building DialogAPI, Oathbound, and Wayfinder fro
 | Gradle wrapper | Gradle 9.9.4, build only | Use `./gradlew`. Stonecutter 0.10.1 requires JDK 25+ for the Gradle daemon |
 | JDK toolchains | JDK 21 and JDK 25, build only | The Foojay resolver downloads missing toolchains. The `1.21.11` node compiles with JDK 21 and the `26.3` node compiles with JDK 25 |
 | Nexo | Nexo 1.30 or newer, optional | Declared with `softdepend: [Nexo]` and detected in `pack.hosting: auto` mode |
+| Skript | Skript 2.17.2, optional | Required by DialogAPI-skript only. Supports Paper 1.21.5 through 26.3 |
 
 ## Building from source
 
-The repository is a Gradle 9.9.4 project configured with Stonecutter 0.10.1. Stonecutter defines three branches (`dialogapi`, `oathbound`, and `wayfinder`) with the `1.21.11` and `26.3` version nodes for each branch. The root `gradle.properties` sets `mod.version=1.0.0`.
+The repository is a Gradle 9.9.4 project configured with Stonecutter 0.10.1. Stonecutter defines four branches (`dialogapi`, `oathbound`, `wayfinder`, and `DialogAPI-Skript`) with the `1.21.11` and `26.3` version nodes for each branch. The root `gradle.properties` sets `mod.version=1.0.0` and `skript.version=2.17.2`.
 
 ```bash
 git clone https://github.com/itskua/DialogAPI.git
@@ -24,9 +25,9 @@ cd DialogAPI
 
 Run Gradle with JDK 25 or newer because Stonecutter 0.10.1 requires JDK 25+ for the Gradle daemon. Stonecutter compiles the `1.21.11` nodes with the JDK 21 toolchain and the `26.3` nodes with the JDK 25 toolchain. The resulting classes use class file major version `65` in the `+1.21.11` JARs and major version `69` in the `+26.3` JARs.
 
-`./gradlew chiseledTest` runs the test suite for every version node. `./gradlew chiseledBuild stageDist` builds every plugin and copies the six JARs into `dist/`.
+`./gradlew chiseledTest` runs the test suite for every version node. `./gradlew chiseledBuild stageDist` builds every plugin and copies the eight JARs into `dist/`.
 
-Gradle resolves `paper-api` from `https://repo.papermc.io/repository/maven-public/` and `nexo` `1.30.0` from `https://repo.nexomc.com/releases`. The `1.21.11` node uses `paper-api` `1.21.11-R0.1-SNAPSHOT`, and the `26.3` node uses `26.3.build.277-stable`.
+Gradle resolves `paper-api` from `https://repo.papermc.io/repository/maven-public/`, `nexo` `1.30.0` from `https://repo.nexomc.com/releases`, and Skript `2.17.2` from `https://repo.skriptlang.org/releases`. The `1.21.11` node uses `paper-api` `1.21.11-R0.1-SNAPSHOT`, and the `26.3` node uses `26.3.build.277-stable`.
 
 ### Choosing a JAR
 
@@ -36,6 +37,8 @@ Copy the `+1.21.11` JARs to run on Paper 1.21.11 through 26.2 with Java 21. Copy
 | --- | --- | --- |
 | `DialogAPI-1.0.0+1.21.11.jar` | DialogAPI core engine | Paper 1.21.11 through 26.2 on Java 21 |
 | `DialogAPI-1.0.0+26.3.jar` | DialogAPI core engine | Paper 26.3 through 26.4 on Java 25 |
+| `DialogAPI-skript-1.0.0+1.21.11.jar` | DialogAPI Skript addon | Paper 1.21.11 through 26.2 on Java 21 |
+| `DialogAPI-skript-1.0.0+26.3.jar` | DialogAPI Skript addon | Paper 26.3 through 26.4 on Java 25 |
 | `Oathbound-1.0.0+1.21.11.jar` | Oathbound class chooser | Paper 1.21.11 through 26.2 on Java 21 |
 | `Oathbound-1.0.0+26.3.jar` | Oathbound class chooser | Paper 26.3 through 26.4 on Java 25 |
 | `Wayfinder-1.0.0+1.21.11.jar` | Wayfinder map and radar | Paper 1.21.11 through 26.2 on Java 21 |
@@ -44,9 +47,10 @@ Copy the `+1.21.11` JARs to run on Paper 1.21.11 through 26.2 with Java 21. Copy
 ## Server installation
 
 1. Copy `DialogAPI-1.0.0+1.21.11.jar` or `DialogAPI-1.0.0+26.3.jar` into your server's `plugins/` folder.
-2. Copy the matching `Oathbound-1.0.0+1.21.11.jar` or `Oathbound-1.0.0+26.3.jar` into `plugins/` if you want the survival class chooser. Oathbound declares `depend: [DialogAPI]`, so Paper enables DialogAPI first.
-3. Copy the matching `Wayfinder-1.0.0+1.21.11.jar` or `Wayfinder-1.0.0+26.3.jar` into `plugins/` if you want the separate live interactive world map and radar companion plugin.
-4. Start the server once to generate the default configs, starter menus, and resource pack.
+2. Copy the matching `DialogAPI-skript-1.0.0+1.21.11.jar` or `DialogAPI-skript-1.0.0+26.3.jar` and `Skript-2.17.2.jar` into `plugins/` if you want script-authored menus. DialogAPI-skript declares `depend: [DialogAPI, Skript]`.
+3. Copy the matching `Oathbound-1.0.0+1.21.11.jar` or `Oathbound-1.0.0+26.3.jar` into `plugins/` if you want the survival class chooser. Oathbound declares `depend: [DialogAPI]`, so Paper enables DialogAPI first.
+4. Copy the matching `Wayfinder-1.0.0+1.21.11.jar` or `Wayfinder-1.0.0+26.3.jar` into `plugins/` if you want the separate live interactive world map and radar companion plugin.
+5. Start the server once to generate the default configs, starter menus, and resource pack.
 
 ### Startup lifecycle and generated files
 
@@ -64,6 +68,8 @@ After first boot with Oathbound installed, the `plugins/` tree looks like this o
 ```text
 plugins/
 ├── DialogAPI-1.0.0+1.21.11.jar
+├── DialogAPI-skript-1.0.0+1.21.11.jar
+├── Skript-2.17.2.jar
 ├── Oathbound-1.0.0+1.21.11.jar
 ├── Wayfinder-1.0.0+1.21.11.jar
 ├── DialogAPI/
@@ -75,8 +81,11 @@ plugins/
 │   └── pack/
 │       ├── dialogapi-pack.zip
 │       └── <40-char-sha1>.zip
-└── Oathbound/
-    └── config.yml
+├── Oathbound/
+│   └── config.yml
+└── Skript/
+    └── scripts/
+        └── *.sk
 ```
 
 ### Configuration files

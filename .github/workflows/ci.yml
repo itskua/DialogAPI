@@ -62,6 +62,8 @@ jobs:
           expected=(
             "DialogAPI-${MOD_VERSION}+1.21.11.jar"
             "DialogAPI-${MOD_VERSION}+26.3.jar"
+            "DialogAPI-skript-${MOD_VERSION}+1.21.11.jar"
+            "DialogAPI-skript-${MOD_VERSION}+26.3.jar"
             "Oathbound-${MOD_VERSION}+1.21.11.jar"
             "Oathbound-${MOD_VERSION}+26.3.jar"
             "Wayfinder-${MOD_VERSION}+1.21.11.jar"
@@ -77,8 +79,8 @@ jobs:
           done
 
           mapfile -t jars < <(find dist -maxdepth 1 -type f -name '*.jar' -printf '%f\n' | LC_ALL=C sort)
-          if [ "${#jars[@]}" -ne 6 ]; then
-            echo "Expected 6 JARs in dist/, found ${#jars[@]}" >&2
+          if [ "${#jars[@]}" -ne 8 ]; then
+            echo "Expected 8 JARs in dist/, found ${#jars[@]}" >&2
             ls -la dist/ >&2
             exit 1
           fi

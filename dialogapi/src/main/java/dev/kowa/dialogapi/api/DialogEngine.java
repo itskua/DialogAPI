@@ -74,10 +74,14 @@ public final class DialogEngine {
     }
 
     private static final BinaryTagHolder CLOSE_NBT = PixelCanvas.actionTag("close");
-    private record RegisteredMenu(MenuRenderer renderer, ClickHandler click, FallbackRenderer fallback, Consumer<Player> onClose, int refreshTicks) {
+    private record RegisteredMenu(MenuRenderer renderer, ClickHandler click, FallbackRenderer fallback, Consumer<Player> onClose, int refreshTicks, Map<String, Object> stateDefaults, boolean hideFooter) {
         public RegisteredMenu(MenuRenderer renderer, ClickHandler click, FallbackRenderer fallback, Consumer<Player> onClose) {
-            this(renderer, click, fallback, onClose, 0);
+            this(renderer, click, fallback, onClose, 0, Map.of(), true);
         }
+    }
+
+    private static Map<String, Object> copyStateDefaults(Map<String, Object> defaults) {
+        return defaults == null || defaults.isEmpty() ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(defaults));
     }
     private record ActiveSession(String menuId, Map<String, Object> state, Set<String> allowedActions, Player player) {}
 
@@ -140,6 +144,7 @@ public final class DialogEngine {
     private final Map<UUID, Boolean> packLoaded = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Object, Dialog> pinnedCache = new ConcurrentHashMap<>(64);
     private final ConcurrentHashMap<Object, Dialog> dialogCache = new ConcurrentHashMap<>(256);
+    private final ConcurrentHashMap<String, Dialog> liveDialogCache = new ConcurrentHashMap<>(128);
     private final AtomicLong cacheHits = new AtomicLong(), cacheMisses = new AtomicLong(), packGeneration = new AtomicLong();
     private final AtomicLong liveTickClock = new AtomicLong();
     private final Set<UUID> refreshingLive = ConcurrentHashMap.newKeySet();
@@ -168,6 +173,16 @@ public final class DialogEngine {
         return Logger.getLogger("DialogAPI");
     }
 
+    private static boolean fireEvent(org.bukkit.event.Event event) {
+        try {
+            if (Bukkit.getServer() == null) return true;
+            Bukkit.getPluginManager().callEvent(event);
+            return !(event instanceof org.bukkit.event.Cancellable c) || !c.isCancelled();
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
     public void initAndAttachHost() {
         try {
             Files.createDirectories(menusDir); Files.createDirectories(assetsDir); Files.createDirectories(packDir);
@@ -193,12 +208,20 @@ public final class DialogEngine {
         cancelLiveTask();
         liveSessions.clear();
         if (packHost != null) packHost.stop();
-        sessions.clear(); packLoaded.clear(); pinnedCache.clear(); dialogCache.clear();
+        sessions.clear(); packLoaded.clear(); pinnedCache.clear(); dialogCache.clear(); liveDialogCache.clear();
     }
     public void registerAssets(String ns, Consumer<AssetRegistrar> c) { assets.put(ns.toLowerCase(Locale.ROOT), c); }
-    public void registerMenu(String id, MenuRenderer r, ClickHandler h, FallbackRenderer f, Consumer<Player> onClose) { menus.put(id.toLowerCase(Locale.ROOT), new RegisteredMenu(r, h, f, onClose, 0)); }
+    public void registerMenu(String id, MenuRenderer r, ClickHandler h, FallbackRenderer f, Consumer<Player> onClose) {
+        registerMenu(id, r, h, f, onClose, Map.of(), true);
+    }
+    public void registerMenu(String id, MenuRenderer r, ClickHandler h, FallbackRenderer f, Consumer<Player> onClose, Map<String, Object> stateDefaults, boolean hideFooter) {
+        menus.put(id.toLowerCase(Locale.ROOT), new RegisteredMenu(r, h, f, onClose, 0, copyStateDefaults(stateDefaults), hideFooter));
+    }
     public void registerLiveMenu(String id, int refreshTicks, MenuRenderer r, ClickHandler h, FallbackRenderer f, Consumer<Player> onClose) {
-        menus.put(id.toLowerCase(Locale.ROOT), new RegisteredMenu(r, h, f, onClose, normalizeRefreshTicks(refreshTicks)));
+        registerLiveMenu(id, refreshTicks, r, h, f, onClose, Map.of(), true);
+    }
+    public void registerLiveMenu(String id, int refreshTicks, MenuRenderer r, ClickHandler h, FallbackRenderer f, Consumer<Player> onClose, Map<String, Object> stateDefaults, boolean hideFooter) {
+        menus.put(id.toLowerCase(Locale.ROOT), new RegisteredMenu(r, h, f, onClose, normalizeRefreshTicks(refreshTicks), copyStateDefaults(stateDefaults), hideFooter));
     }
     public void registerCallback(String id, ClickHandler h) { callbacks.put(id.toLowerCase(Locale.ROOT), h); }
     public void registerPrewarmer(String ns, Runnable r) { prewarmers.put(ns.toLowerCase(Locale.ROOT), r); }
@@ -317,9 +340,11 @@ public final class DialogEngine {
                               Map<String, Object> initialState, int refreshTicks, boolean live) {
         Map<String, Object> state = new LinkedHashMap<>();
         if (yaml != null) state.putAll(yaml.stateDefaults());
+        if (reg != null) state.putAll(reg.stateDefaults());
         if (live) state.putAll(buildLivePlaceholders(player, 0L));
         try { state.put("player", player.getName()); } catch (Throwable ignored) { state.put("player", ""); }
         if (initialState != null) state.putAll(initialState);
+        if (!fireEvent(new DialogOpenEvent(player, id, state, this))) return;
         boolean loaded = hasPackLoaded(player);
         SpriteAtlas atlas = atlas();
         MenuContext ctx = new MenuContext(player, id, state, atlas, loaded, 0L);
@@ -332,9 +357,9 @@ public final class DialogEngine {
         } else {
             PixelCanvas canvas = (reg != null && reg.renderer() != null) ? reg.renderer().render(ctx) : yaml.render(atlas, state);
             allowed = canvas.allowedActions();
-            boolean hide = (reg != null && reg.renderer() != null || (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
-            dialog = compileCanvas(canvas, hide);
-            signature = computeCanvasSignature(canvas);
+            boolean hide = (reg != null && reg.renderer() != null ? reg.hideFooter() : (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
+            signature = canvas.fastSignature();
+            dialog = compileOrReuseLiveDialog(canvas, signature, hide);
         }
         UUID uid = player.getUniqueId();
         sessions.put(uid, new ActiveSession(id, state, allowed, player));
@@ -353,7 +378,7 @@ public final class DialogEngine {
     public void tickLiveSessions() {
         long now = liveTickClock.incrementAndGet();
         if (liveSessions.isEmpty()) { stopLiveTaskIfEmpty(); return; }
-        for (Map.Entry<UUID, LiveRefreshTracker> entry : new ArrayList<>(liveSessions.entrySet())) {
+        for (Map.Entry<UUID, LiveRefreshTracker> entry : liveSessions.entrySet()) {
             UUID uid = entry.getKey();
             LiveRefreshTracker tracker = entry.getValue();
             ActiveSession session = sessions.get(uid);
@@ -375,30 +400,51 @@ public final class DialogEngine {
         long frameTick = tracker.beginRefresh(now);
         Player player = session.player();
         Map<String, Object> state = session.state();
-        state.putAll(buildLivePlaceholders(player, frameTick));
         String id = session.menuId();
         YamlMenu yaml = yamlMenus.get(id);
         RegisteredMenu reg = menus.get(id);
+        boolean javaRendered = reg != null && reg.renderer() != null;
+        if (javaRendered) {
+            state.put("tick", frameTick);
+        } else {
+            state.putAll(buildLivePlaceholders(player, frameTick));
+        }
         boolean loaded = hasPackLoaded(player);
         SpriteAtlas atlas = atlas();
         MenuContext ctx = new MenuContext(player, id, state, atlas, loaded, frameTick);
-        Dialog dialog;
-        Set<String> allowed = session.allowedActions();
-        String signature;
         if (!loaded && reg != null && reg.fallback() != null) {
-            dialog = reg.fallback().renderFallback(ctx);
-            signature = "fallback:" + String.valueOf(dialog);
-        } else {
-            PixelCanvas canvas = (reg != null && reg.renderer() != null) ? reg.renderer().render(ctx) : yaml.render(atlas, state);
-            allowed = canvas.allowedActions();
-            boolean hide = (reg != null && reg.renderer() != null || (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
-            dialog = compileCanvas(canvas, hide);
-            signature = computeCanvasSignature(canvas);
+            Dialog dialog = reg.fallback().renderFallback(ctx);
+            String signature = "fallback:" + String.valueOf(dialog);
+            if (tracker.shouldEmit(signature)) {
+                sessions.put(uid, new ActiveSession(id, state, session.allowedActions(), player));
+                player.showDialog(dialog);
+            }
+            return;
         }
-        if (tracker.shouldEmit(signature)) {
-            sessions.put(uid, new ActiveSession(id, state, allowed, player));
-            player.showDialog(dialog);
+        PixelCanvas canvas = javaRendered ? reg.renderer().render(ctx) : yaml.render(atlas, state);
+        String signature = canvas.fastSignature();
+        if (!tracker.shouldEmit(signature)) return;
+        Set<String> allowed = canvas.allowedActions();
+        boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
+        Dialog dialog = compileOrReuseLiveDialog(canvas, signature, hide);
+        sessions.put(uid, new ActiveSession(id, state, allowed, player));
+        player.showDialog(dialog);
+    }
+
+    private Dialog compileOrReuseLiveDialog(PixelCanvas canvas, String signature, boolean hideFooter) {
+        String key = (hideFooter ? "H:" : "V:") + signature;
+        Dialog cached = liveDialogCache.get(key);
+        if (cached != null) {
+            cacheHits.incrementAndGet();
+            return cached;
         }
+        cacheMisses.incrementAndGet();
+        Dialog compiled = compileCanvas(canvas, hideFooter);
+        if (compiled != null) {
+            if (liveDialogCache.size() >= Math.max(256, maxCacheEntries)) liveDialogCache.clear();
+            liveDialogCache.put(key, compiled);
+        }
+        return compiled;
     }
 
     private synchronized void ensureLiveTask() {
@@ -432,13 +478,21 @@ public final class DialogEngine {
         ActiveSession prev = sessions.remove(uid);
         liveSessions.remove(uid);
         stopLiveTaskIfEmpty();
-        if (prev != null) { RegisteredMenu reg = menus.get(prev.menuId()); if (reg != null && reg.onClose() != null) reg.onClose().accept(p); }
+        if (prev != null) {
+            fireEvent(new DialogCloseEvent(p, prev.menuId(), prev.state(), this));
+            RegisteredMenu reg = menus.get(prev.menuId()); if (reg != null && reg.onClose() != null) reg.onClose().accept(p);
+        }
     }
 
     public void handleClickAction(Player p, String action) {
-        if ("close".equals(action)) { close(p); return; }
         ActiveSession session = sessions.get(p.getUniqueId());
+        if ("close".equals(action)) {
+            if (session != null && !fireEvent(new DialogClickEvent(p, session.menuId(), action, session.state(), this))) return;
+            close(p);
+            return;
+        }
         if (session == null || "noop".equals(action)) return;
+        if (!fireEvent(new DialogClickEvent(p, session.menuId(), action, session.state(), this))) return;
         RegisteredMenu reg = menus.get(session.menuId());
         ClickContext ctx = new ClickContext(p, session.menuId(), action, session.state(), this);
         if (reg != null && reg.click() != null) { reg.click().onClick(ctx); return; }
@@ -521,7 +575,7 @@ public final class DialogEngine {
 
         builtPack = ResourcePackBuilder.build(new ResourcePackBuilder.Options(cfg.getBoolean("pack.disable-menu-blur", true),
             cfg.getBoolean("pack.transparent-menu-backdrop", true), cfg.getBoolean("pack.include-chrome-shaders", true)), assetsDir, contribs, extra);
-        pinnedCache.clear(); dialogCache.clear(); packGeneration.incrementAndGet();
+        pinnedCache.clear(); dialogCache.clear(); liveDialogCache.clear(); packGeneration.incrementAndGet();
         try { stagedZipPath = ResourcePackBuilder.writeToDirectory(builtPack, packDir); } catch (IOException ex) { log.severe("Failed writing pack zip: " + ex.getMessage()); }
 
         String mode = cfg.getString("pack.hosting", "auto");
@@ -534,6 +588,67 @@ public final class DialogEngine {
         if (cfg.getBoolean("cache.prewarm", true)) synchronized (prewarmers) {
             for (Runnable r : prewarmers.values()) try { r.run(); } catch (Throwable ex) { log.warning("Prewarmer: " + ex.getMessage()); }
         }
+    }
+
+    /** Returns the lower-case id of the menu the player currently has an active DialogAPI session for, or null. */
+    public String activeMenuId(Player p) {
+        ActiveSession session = p == null ? null : sessions.get(p.getUniqueId());
+        return session == null ? null : session.menuId();
+    }
+
+    /** Returns a snapshot of the player's active session state, or null when no session is active. */
+    public Map<String, Object> sessionState(Player p) {
+        ActiveSession session = p == null ? null : sessions.get(p.getUniqueId());
+        return session == null ? null : new LinkedHashMap<>(session.state());
+    }
+
+    /** Updates one session state key and immediately re-renders the active menu. */
+    public boolean setSessionState(Player p, String key, Object value) {
+        ActiveSession session = p == null ? null : sessions.get(p.getUniqueId());
+        if (session == null) return false;
+        session.state().put(key, value);
+        return refreshActive(p);
+    }
+
+    /** Removes one session state key and immediately re-renders the active menu. */
+    public boolean removeSessionState(Player p, String key) {
+        ActiveSession session = p == null ? null : sessions.get(p.getUniqueId());
+        if (session == null) return false;
+        session.state().remove(key);
+        return refreshActive(p);
+    }
+
+    /** Re-renders and pushes the player's active menu with its current state. */
+    public boolean refreshActive(Player p) {
+        if (p == null) return false;
+        UUID uid = p.getUniqueId();
+        ActiveSession session = sessions.get(uid);
+        if (session == null) return false;
+        LiveRefreshTracker tracker = liveSessions.get(uid);
+        if (tracker != null) {
+            refreshLiveSession(uid, session, tracker, liveTickClock.get());
+            return true;
+        }
+        String id = session.menuId();
+        YamlMenu yaml = yamlMenus.get(id);
+        RegisteredMenu reg = menus.get(id);
+        boolean loaded = hasPackLoaded(p);
+        SpriteAtlas atlas = atlas();
+        MenuContext ctx = new MenuContext(p, id, session.state(), atlas, loaded, 0L);
+        Dialog dialog;
+        Set<String> allowed;
+        if (!loaded && reg != null && reg.fallback() != null) {
+            dialog = reg.fallback().renderFallback(ctx);
+            allowed = session.allowedActions();
+        } else {
+            PixelCanvas canvas = (reg != null && reg.renderer() != null) ? reg.renderer().render(ctx) : yaml.render(atlas, session.state());
+            allowed = canvas.allowedActions();
+            boolean hide = (reg != null && reg.renderer() != null ? reg.hideFooter() : (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
+            dialog = compileCanvas(canvas, hide);
+        }
+        sessions.put(uid, new ActiveSession(id, session.state(), allowed, p));
+        p.showDialog(dialog);
+        return true;
     }
 
     public PackHost packHost() { return packHost; }

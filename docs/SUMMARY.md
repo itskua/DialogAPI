@@ -6,6 +6,7 @@
 ## Building menus
 
 * [YAML menus reference](MENUS_YAML_REFERENCE.md)
+* [Skript addon guide](SKRIPT.md)
 * [Custom assets and sprite atlas](CUSTOM_ASSETS.md)
 * [Java API guide](JAVA_API.md)
 
