@@ -1,67 +1,31 @@
+import org.gradle.api.artifacts.VersionCatalogsExtension
+
 plugins {
-    java
+    id("dialogapi.plugin-conventions")
+    id("dialogapi.publish-conventions")
 }
 
-val modVersion = property("mod.version") as String
-val paperVersion = property("paper.version") as String
-val apiVersion = property("api.version") as String
-val nexoVersion = property("nexo.version") as String
-val junitVersion = property("junit.version") as String
-val junitPlatformVersion = property("junit.platform.version") as String
+val catalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
+
+fun catalogLibrary(alias: String) = catalog.findLibrary(alias).orElseThrow {
+    IllegalStateException("Missing library '$alias' in gradle/libs.versions.toml")
+}
 
 group = "dev.kowa.dialogapi"
-version = "$modVersion+${sc.current.version}"
+description = "Reusable Paper dialog UI engine, declarative YAML menus, and multi-version resource pack host."
 base {
     archivesName.set("DialogAPI")
 }
 
-val requiredJava = if (sc.current.parsed >= "26.0") 25 else 21
-
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(requiredJava))
-    }
-}
-
-tasks.withType<JavaCompile>().configureEach {
-    options.encoding = "UTF-8"
-    options.release.set(requiredJava)
-}
-
-tasks.processResources {
-    filesMatching("plugin.yml") {
-        expand(
-            "apiVersion" to apiVersion,
-            "pluginVersion" to modVersion,
-        )
-    }
-}
-
-tasks.test {
-    useJUnitPlatform()
-}
-
-tasks.withType<Jar>().configureEach {
-    isPreserveFileTimestamps = false
-    isReproducibleFileOrder = true
-}
-
-repositories {
-    mavenCentral()
-    maven("https://repo.papermc.io/repository/maven-public/")
-    maven("https://repo.nexomc.com/releases")
-}
-
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:$paperVersion")
-    compileOnly("com.nexomc:nexo:$nexoVersion") {
-        exclude(group = "dev.triumphteam", module = "triumph-gui")
-    }
+    compileOnly(catalogLibrary("paper-api-1-21-11"))
+    compileOnly(catalogLibrary("nexo"))
 
-    testImplementation("io.papermc.paper:paper-api:$paperVersion")
-    testImplementation("com.nexomc:nexo:$nexoVersion") {
-        exclude(group = "dev.triumphteam", module = "triumph-gui")
-    }
-    testImplementation("org.junit.jupiter:junit-jupiter:$junitVersion")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher:$junitPlatformVersion")
+    testImplementation(catalogLibrary("paper-api-1-21-11"))
+    testImplementation(catalogLibrary("nexo"))
+    testImplementation(catalogLibrary("junit-jupiter"))
+    testRuntimeOnly(catalogLibrary("junit-platform-launcher"))
+
+    "paper26TestImplementation"(catalogLibrary("nexo"))
+    addProvider("abiRuntimeClasspath", catalogLibrary("nexo"))
 }

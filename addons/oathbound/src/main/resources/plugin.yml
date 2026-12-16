@@ -1,5 +1,5 @@
 name: Oathbound
-version: '1.0.0'
+version: '${pluginVersion}'
 main: dev.kowa.oathbound.OathboundPlugin
 api-version: '${apiVersion}'
 authors: [kowa]
