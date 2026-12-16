@@ -96,7 +96,7 @@ Oathbound loads its six class definitions from [`oathbound/src/main/resources/cl
    /dialogapi reload
    /dialogapi open hello
    ```
-   If Oathbound is installed, run `/class` to open the class chooser. If Wayfinder is installed, run `/map` to open the live interactive map and radar. If DialogAPI-skript and Skript 2.17.2 are installed, load the example at [`Skript-Addons/examples/shop.sk`](Skript-Addons/examples/shop.sk) and run `/shop`.
+   If Oathbound is installed, run `/class` to open the class chooser. If Wayfinder is installed, run `/map` to open the live interactive map and radar. If DialogAPI-skript and Skript 2.17.2 are installed, load the example at [`DialogAPI-Skript/examples/shop.sk`](DialogAPI-Skript/examples/shop.sk) and run `/shop`.
 
 ## Documentation
 

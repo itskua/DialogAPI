@@ -18,7 +18,7 @@ depend: [DialogAPI]
 
 ### Gradle (`build.gradle.kts`)
 
-The repository uses Stonecutter with four module branches (`dialogapi`, `oathbound`, `wayfinder`, and `Skript-Addons`) and two version nodes (`1.21.11` and `26.3`). Companion modules inside this repository depend on the matching DialogAPI node:
+The repository uses Stonecutter with four module branches (`dialogapi`, `oathbound`, `wayfinder`, and `DialogAPI-Skript`) and two version nodes (`1.21.11` and `26.3`). Companion modules inside this repository depend on the matching DialogAPI node:
 
 ```kotlin
 dependencies {
@@ -379,7 +379,7 @@ private Dialog buildNativeFallback(Player player) {
 
 ## Reference implementations: Oathbound and Wayfinder
 
-Two plugins in this repository use DialogAPI as reference implementations: Oathbound and Wayfinder. The [Skript addon guide](SKRIPT.md) documents the `DialogAPI-skript` module in `Skript-Addons/`.
+Two plugins in this repository use DialogAPI as reference implementations: Oathbound and Wayfinder. The [Skript addon guide](SKRIPT.md) documents the `DialogAPI-skript` module in `DialogAPI-Skript/`.
 
 - Oathbound is a survival class chooser. Read [`oathbound/src/main/java/dev/kowa/oathbound/OathboundPlugin.java`](../oathbound/src/main/java/dev/kowa/oathbound/OathboundPlugin.java) and [`oathbound/src/main/java/dev/kowa/oathbound/ui/OathboundMenu.java`](../oathbound/src/main/java/dev/kowa/oathbound/ui/OathboundMenu.java). `OathboundPlugin` calls `registerAssets`, `seedMenuYaml`, `registerMenu`, and `registerPrewarmer`, routes `select:<id>`, `right:overview`, `right:compare`, `oath:arm`, `oath:cooldown`, and `oath:confirm` clicks in `handleUiClick`, and opens cached dialogs via `engine.open(p, OathboundMenu.MENU_ID, Map.of(), ...)`. `OathboundMenu` registers two icon sheets (`crests.png` at 24 by 24 and `perks.png` at 16 by 16) and five panel PNGs (`cards_row_idle.png`, `card_active.png`, `panel_left.png`, `panel_right_overview.png`, `panel_right_compare.png`). It pre-warms 36 common chooser states into `DialogEngine.IndexedCache(36)`, uses `engine.getOrCompile(CacheKey, ...)` for bound and cooldown states, and builds a `DialogType.multiAction` fallback when `hasPackLoaded(player)` is `false`.
 - Wayfinder is a separate live interactive world map and radar plugin. The `wayfinder/` module uses `DialogEngine.registerLiveMenu` and `openLive` for live redraws, `DialogAnimations` for pulse and marker frames, `PixelCanvas.drawTileGrid`, `drawDashedLine`, and `drawMarker` for map rendering, and the built-in tile and map sprites described in [Custom assets and sprite atlas](CUSTOM_ASSETS.md). Its module wiring in [`wayfinder/build.gradle.kts`](../wayfinder/build.gradle.kts) shows the same Stonecutter version-node dependency pattern as Oathbound.

@@ -23,7 +23,7 @@ stonecutter {
         branch("wayfinder") {
             versions("1.21.11", "26.3")
         }
-        branch("Skript-Addons") {
+        branch("DialogAPI-Skript") {
             versions("1.21.11", "26.3")
         }
     }

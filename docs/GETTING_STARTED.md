@@ -15,7 +15,7 @@ This guide covers requirements, building DialogAPI, DialogAPI-skript, Oathbound,
 
 ## Building from source
 
-The repository is a Gradle 9.9.4 project configured with Stonecutter 0.10.1. Stonecutter defines four branches (`dialogapi`, `oathbound`, `wayfinder`, and `Skript-Addons`) with the `1.21.11` and `26.3` version nodes for each branch. The root `gradle.properties` sets `mod.version=1.0.0` and `skript.version=2.17.2`.
+The repository is a Gradle 9.9.4 project configured with Stonecutter 0.10.1. Stonecutter defines four branches (`dialogapi`, `oathbound`, `wayfinder`, and `DialogAPI-Skript`) with the `1.21.11` and `26.3` version nodes for each branch. The root `gradle.properties` sets `mod.version=1.0.0` and `skript.version=2.17.2`.
 
 ```bash
 git clone https://github.com/itskua/DialogAPI.git
