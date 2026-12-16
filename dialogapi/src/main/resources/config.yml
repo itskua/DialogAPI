@@ -26,3 +26,7 @@ pack:
 cache:
   prewarm: true
   max-entries: 1024
+
+clicks:
+  # Minimum milliseconds between non-close clicks per player (<= 0 disables rate limiting)
+  min-interval-ms: 50

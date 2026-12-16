@@ -42,23 +42,23 @@ public final class YamlMenu {
             if (kind == 2) return new Val(raw, null, false, parseColor(raw, defInt, false), false);
             return new Val(raw, null, false, 0, raw == null || raw.isBlank() ? defBool : Boolean.parseBoolean(raw.trim()));
         }
-        int asInt(Map<String, Object> st) {
+        public int asInt(Map<String, Object> st) {
             if (!dyn) return intVal;
             if (key != null && st != null && st.get(key) instanceof Number n) return n.intValue();
             try { return Integer.parseInt(asStr(st).trim()); } catch (Exception e) { return intVal; }
         }
-        int asCol(Map<String, Object> st) {
+        public int asCol(Map<String, Object> st) {
             if (!dyn) return intVal;
             if (key != null && st != null && st.get(key) instanceof Number n) return n.intValue() & 0xFFFFFF;
             return parseColor(asStr(st), intVal, false);
         }
-        boolean asBool(Map<String, Object> st) {
+        public boolean asBool(Map<String, Object> st) {
             if (!dyn) return boolVal;
             if (key != null && st != null && st.get(key) instanceof Boolean b) return b;
             String s = asStr(st).trim();
             return s.isEmpty() ? boolVal : Boolean.parseBoolean(s);
         }
-        String asStr(Map<String, Object> st) {
+        public String asStr(Map<String, Object> st) {
             if (!dyn) return raw;
             if (key != null) { Object v = st == null ? null : st.get(key); return v == null ? "" : String.valueOf(v); }
             return resolve(raw, st);
@@ -92,25 +92,42 @@ public final class YamlMenu {
         }
         public boolean animated() { return tintFrames.length > 0; }
     }
-    public record BarEl(Val x, Val y, Val value, int total, Val tint, Condition when) implements Element {}
+    public record BarEl(Val x, Val y, Val value, Val total, Val tint, Condition when) implements Element {
+        public BarEl(Val x, Val y, Val value, int total, Val tint, Condition when) {
+            this(x, y, value, Val.of(String.valueOf(total), 1, total, false), tint, when);
+        }
+        /** Resolves the dynamic total, clamping invalid values below 1 to 1 to avoid division by zero. */
+        public int totalInt(Map<String, Object> state) {
+            return Math.max(1, total.asInt(state));
+        }
+    }
     public record HitboxEl(Val sprite, int w, int h, Val x, Val y, Val action, Condition when) implements Element {}
 
     private final String id;
     private final int width, height;
     private final boolean hideFooter;
     private final int refreshTicks;
+    private final String permission;
+    private final boolean commandOpenable;
     private final Map<String, Object> stateDefaults;
     private final List<InlineSprite> inlineSprites;
     private final Element[] elements;
 
-    private YamlMenu(String id, int w, int h, boolean hideFooter, int refreshTicks, Map<String, Object> def, List<InlineSprite> sp, Element[] els) {
+    private YamlMenu(String id, int w, int h, boolean hideFooter, int refreshTicks, String permission, boolean commandOpenable,
+                     Map<String, Object> def, List<InlineSprite> sp, Element[] els) {
         this.id = id; this.width = w; this.height = h; this.hideFooter = hideFooter; this.refreshTicks = refreshTicks;
+        this.permission = permission; this.commandOpenable = commandOpenable;
         this.stateDefaults = def; this.inlineSprites = sp; this.elements = els;
     }
 
     public String id() { return id; }
     public boolean hideFooter() { return hideFooter; }
     public int refreshTicks() { return refreshTicks; }
+    public String permission() { return permission; }
+    public boolean commandOpenable() { return commandOpenable; }
+    public boolean isCommandOpenable() { return commandOpenable; }
+    public boolean publicMenu() { return commandOpenable; }
+    public boolean isPublic() { return commandOpenable; }
     public Map<String, Object> stateDefaults() { return stateDefaults; }
 
     public static YamlMenu load(Path file) throws IOException {
@@ -160,8 +177,11 @@ public final class YamlMenu {
                         bool(m, "micro", false), Val.of(str(m, "bold", "false"), 3, 0, false), Val.of(str(m, "shadow", "true"), 3, 0, true),
                         num(m, "max-width", 0), c, tintFrames, frameTicks, loop));
                 }
-                case "bar" -> { int total = num(m, "total", 10); if (total < 1) throw new IllegalArgumentException("Invalid bar total: " + total);
-                    elems.add(new BarEl(Val.of(str(m, "x", "0"), 1, 0, false), y, Val.of(str(m, "value", "0"), 1, 0, false), total, Val.of(str(m, "tint", "#FFFFFF"), 2, 0xFFFFFF, false), c)); }
+                case "bar" -> {
+                    Val total = Val.of(str(m, "total", "10"), 1, 10, false);
+                    if (!total.dyn() && total.intVal() < 1) throw new IllegalArgumentException("Invalid bar total: " + total.raw());
+                    elems.add(new BarEl(Val.of(str(m, "x", "0"), 1, 0, false), y, Val.of(str(m, "value", "0"), 1, 0, false), total, Val.of(str(m, "tint", "#FFFFFF"), 2, 0xFFFFFF, false), c));
+                }
                 case "hitbox" -> { int hw = num(m, "width", 0), hh = num(m, "height", 0); if (hw < 0 || hh < 0) throw new IllegalArgumentException("Invalid hitbox: " + hw + "x" + hh);
                     elems.add(new HitboxEl(Val.of(str(m, "sprite", hw > 0 && hh > 0 ? ("hit_" + hw + "x" + hh) : ""), 0, 0, false), hw, hh,
                         Val.of(str(m, "x", "0"), 1, 0, false), y, Val.of(str(m, "action", "noop"), 0, 0, false), c)); }
@@ -178,7 +198,13 @@ public final class YamlMenu {
             }
             if (minFrameTicks != Integer.MAX_VALUE) refresh = Math.max(5, minFrameTicks);
         }
-        return new YamlMenu(id.toLowerCase(Locale.ROOT), mw, mh, cfg.getBoolean("hide-footer", true), refresh, defaults, sprites, elementArr);
+        String rawPermission = cfg.getString("permission", null);
+        String permission = rawPermission == null || rawPermission.isBlank() ? null : rawPermission.trim();
+        boolean commandOpenable = true;
+        if (cfg.contains("command-openable")) commandOpenable = cfg.getBoolean("command-openable", true);
+        else if (cfg.contains("public")) commandOpenable = cfg.getBoolean("public", true);
+        return new YamlMenu(id.toLowerCase(Locale.ROOT), mw, mh, cfg.getBoolean("hide-footer", true), refresh,
+            permission, commandOpenable, defaults, sprites, elementArr);
     }
 
     private static List<String> stringList(Map<?, ?> m, String key) {
@@ -271,7 +297,7 @@ public final class YamlMenu {
                         c.drawSprite(sp, s.x().asInt(state), s.y().asInt(state), tint);
                     }
                 }
-                case BarEl b -> c.drawBar(b.x().asInt(state), b.y().asInt(state), b.value().asInt(state), b.total(), b.tint().asCol(state));
+                case BarEl b -> c.drawBar(b.x().asInt(state), b.y().asInt(state), b.value().asInt(state), b.totalInt(state), b.tint().asCol(state));
                 case HitboxEl h -> { SpriteAtlas.Sprite sp = atlas.getOrNull(h.sprite().asStr(state)); if (sp != null) c.addHitbox(sp, h.x().asInt(state), h.y().asInt(state), h.action().asStr(state), null); }
                 case TextEl t -> {
                     String txt = t.text().asStr(state);

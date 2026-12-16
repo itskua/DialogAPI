@@ -2,6 +2,8 @@ package dev.kowa.dialogapi.pack.host;
 
 import com.sun.net.httpserver.*;
 import dev.kowa.dialogapi.pack.ResourcePackBuilder;
+import dev.kowa.dialogapi.platform.DialogPlatform;
+import dev.kowa.dialogapi.platform.PaperDialogPlatform;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.entity.Player;
@@ -26,13 +28,20 @@ public final class HttpPackHost implements PackHost {
 
     private final Plugin plugin;
     private final boolean embedded;
+    private final DialogPlatform platform;
     private final Semaphore inflight = new Semaphore(MAX_CONCURRENT_REQUESTS);
     private HttpServer server;
     private volatile PackSnapshot snapshot;
     private volatile String bindAddress = "0.0.0.0";
     private volatile int port = 8765;
 
-    public HttpPackHost(Plugin plugin, boolean embedded) { this.plugin = plugin; this.embedded = embedded; }
+    public HttpPackHost(Plugin plugin, boolean embedded) { this(plugin, embedded, PaperDialogPlatform.INSTANCE); }
+
+    public HttpPackHost(Plugin plugin, boolean embedded, DialogPlatform platform) {
+        this.plugin = plugin;
+        this.embedded = embedded;
+        this.platform = platform != null ? platform : PaperDialogPlatform.INSTANCE;
+    }
 
     @Override public String id() { return embedded ? "embedded" : "external"; }
     @Override public synchronized void stop() { if (server != null) { server.stop(0); server = null; } }
@@ -77,7 +86,7 @@ public final class HttpPackHost implements PackHost {
         PackSnapshot s = snapshot;
         if (s == null || s.pack() == null || s.resolvedUrl() == null) return;
         String prompt = plugin.getConfig().getString("pack.prompt-message", "Load the DialogAPI custom UI resource pack");
-        player.setResourcePack(s.packUuid(), s.resolvedUrl(), s.pack().sha1Bytes(), Component.text(prompt, TextColor.color(0xF4CE6A)), false);
+        platform.setResourcePack(player, s.packUuid(), s.resolvedUrl(), s.pack().sha1Bytes(), Component.text(prompt, TextColor.color(0xF4CE6A)), false);
     }
 
     private void handle(HttpExchange ex) throws IOException {
