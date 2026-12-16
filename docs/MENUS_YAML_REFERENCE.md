@@ -35,6 +35,15 @@ sprites:                 # Optional; inline generated sprites
     border: "#1F2534"
     sheen: "#161A26"
 
+inputs:                  # Optional; native dialog input controls
+  - { type: text, key: hero, label: "Hero name", initial: "{player}" }
+
+items:                   # Optional; native item body descriptions
+  - { material: diamond, amount: 1, description: "A native item body." }
+
+submit:                  # Optional; native submit/action buttons (alias buttons:)
+  - { label: "Submit", action: "close" }
+
 elements:                # Ordered list of elements drawn back to front
   - type: sprite
     sprite: panel_bg
@@ -53,7 +62,10 @@ elements:                # Ordered list of elements drawn back to front
 | `command-openable` | `boolean` | `true` | Alias `public:`. When `false`, the menu is rejected by `/dialogapi open` and excluded from its tab completion unless the sender has `dialogapi.admin`. Java-registered menus default to `false` via `MenuOptions` |
 | `state-defaults` | `map` | `{}` | Scalar key-value pairs copied into the player's session state before live placeholders, `{player}`, and any caller-supplied `initialState` |
 | `sprites` | `list` | `[]` | Inline standalone sprites registered into `SpriteAtlas` |
-| `elements` | `list` | `[]` | Drawable and clickable entries: `sprite`, `text`, `bar`, or `hitbox` |
+| `inputs` | `list` | `[]` | Native dialog input controls: `text`, `range`/`slider`/`number_range`, `boolean`/`toggle`, or `select`/`option`/`single_option` |
+| `items` | `list` | `[]` | Native `ItemDialogBody` entries built from `material`, `amount`, item name/lore, description, and sizing options |
+| `submit` | `list` | `[]` | Native footer submit/action buttons; alias `buttons:` is parsed after `submit:` |
+| `elements` | `list` | `[]` | Drawable and clickable entries: `sprite`, `text`, `bar`, `hitbox`, `player_head`, or `atlas_sprite` |
 
 ## Live refresh
 
@@ -79,7 +91,7 @@ Define a neutral grayscale `rounded_box` such as `fill: "#B8B8B8"`, `border: "#F
 
 ## Elements
 
-DialogAPI evaluates elements in list order. Inside a compiled `PixelCanvas`, all `sprite` and `bar` draws emit first on line 0, followed by all `hitbox` regions on line 0, followed by `text` draws on their `y / 9` row with vertical font shift `y % 9`.
+DialogAPI evaluates elements in list order. Inside a compiled `PixelCanvas`, all `sprite` and `bar` draws emit first on line 0, followed by all `hitbox` regions on line 0, then `player_head` and `atlas_sprite` `ObjectComponent` draws on their `y / DialogFonts.LINE_HEIGHT` row with an 8 px advance, followed by `text` draws on their `y / 9` row with vertical font shift `y % 9`.
 
 Every element accepts an optional `when:` condition.
 
@@ -139,7 +151,7 @@ Draws a 10-segment progress bar using pre-baked sprites `bar_1` through `bar_10`
 
 ### Hitbox elements
 
-Registers an invisible clickable rectangle backed by an alpha-1 (`0x01FFFFFF`) bitmap glyph bound to `ClickEvent.custom(dialogapi:ui_click, {action:"..."})`.
+Registers an invisible clickable rectangle backed by an alpha-1 (`0x01FFFFFF`) bitmap glyph. By default the glyph binds `ClickEvent.custom(dialogapi:ui_click, {action:"..."})`; `open_url:`, `copy:`, and `suggest:` actions instead bind native client `ClickEvent`s. Hitboxes can also carry a text tooltip or an item hover.
 
 | Key | Type | Default | Dynamic `{...}` | Description |
 | --- | --- | --- | :---: | --- |
@@ -149,10 +161,227 @@ Registers an invisible clickable rectangle backed by an alpha-1 (`0x01FFFFFF`) b
 | `width` | `int` | `0` | No | Hitbox width in pixels; when `width > 0` and `height > 0`, DialogAPI creates or reuses an alpha-1 hitbox sprite |
 | `height` | `int` | `0` | No | Hitbox height in pixels, bottom-padded to `Math.max(8, height)` in the font sheet |
 | `sprite` | `string` | `hit_<w>x<h>` | Yes | Optional explicit sprite ID; defaults to `hit_<width>x<height>` when `width > 0` and `height > 0` |
-| `action` | `string` | `noop` | Yes | Action string dispatched on click |
+| `action` | `string` | `noop` | Yes | Custom DialogAPI action string, or a native client action prefixed with `open_url:`, `copy:`, or `suggest:` |
+| `tooltip` | `string` | None | Yes | Optional text tooltip emitted as a `HoverEvent.showText`; supports `{placeholders}` and multi-line `\n` content |
 | `when` | `string` | None | No | Conditional visibility expression |
 
+#### Tooltips
+
+When `tooltip:` is present, DialogAPI builds a `HoverEvent.showText` component from the resolved string. Placeholders are resolved at render time, and `\n` line breaks (for example inside a YAML double-quoted string) become `Component.newline()` separators.
+
+```yaml
+- { type: hitbox, x: 20, y: 20, width: 120, height: 20, action: "open_url:https://docs.papermc.io/", tooltip: "OPEN PAPER DOCS" }
+- { type: hitbox, x: 20, y: 44, width: 120, height: 20, action: "copy:/dialogapi open shop", tooltip: "COPY COMMAND\nTO CLIPBOARD" }
+- { type: hitbox, x: 20, y: 68, width: 120, height: 20, action: "suggest:/dialogapi open shop", tooltip: "SUGGEST: {player}" }
+```
+
+#### Native client actions
+
+Action prefixes are matched case-insensitively at render time and execute on the client through native Adventure `ClickEvent`s instead of dispatching a `dialogapi:ui_click` server action:
+
+- `open_url:<url>` — emits `ClickEvent.openUrl(url)`. URLs are validated with strict `http://` or `https://` scheme checks: `javascript:`, `file:`, `data:`, control characters, embedded whitespace, malformed URIs, and missing hosts are rejected. Static `open_url:` values are validated when the YAML menu loads; dynamic values are validated when the hitbox is rendered.
+- `copy:<text>` — emits `ClickEvent.copyToClipboard(text)`.
+- `suggest:<command>` — emits `ClickEvent.suggestCommand(command)`.
+
+Because these are handled client-side, they are not entered into the server-side `allowedActions()` whitelist and do not fire `DialogClickEvent`. Any other action string is a custom `dialogapi:ui_click` action and is registered in `allowedActions()`.
+
 When two hitboxes overlap, both `PixelCanvas.hitTest(px, py)` and the Minecraft client match the hitbox declared later in the YAML file.
+
+### Player head elements
+
+Draws a live player head through Adventure `ObjectComponent` (`ObjectContents.playerHead()`) on line `y / DialogFonts.LINE_HEIGHT` with an `8` px advance. No DialogAPI bitmap glyph or resource-pack entry is required.
+
+| Key | Type | Default | Dynamic `{...}` | Description |
+| --- | --- | --- | :---: | --- |
+| `type` | `string` | Required | No | Must be `"player_head"` |
+| `player` | `string` | `{player}` | Yes | Player name used when `uuid` is blank or not a valid UUID |
+| `uuid` | `string` | `""` | Yes | Optional UUID string; a valid UUID takes precedence over `player` |
+| `hat` | `boolean` | `true` | Yes | Whether the outer hat layer is shown |
+| `x` | `int` | `0` | Yes | Left pixel coordinate |
+| `y` | `int` | `0` | Yes | Top pixel coordinate; selects the dialog line `y / 9` |
+| `when` | `string` | None | No | Conditional visibility expression |
+
+```yaml
+- { type: player_head, x: 16, y: 16, hat: true }
+- { type: player_head, uuid: "069a79f4-44e9-4726-a5be-fca90e38aaf5", x: 40, y: 16, hat: false }
+- { type: player_head, player: "Notch", x: 64, y: 16, when: "show_badge" }
+```
+
+### Atlas sprite elements
+
+Draws a native client atlas sprite through Adventure `ObjectComponent` (`ObjectContents.sprite(...)`) on line `y / DialogFonts.LINE_HEIGHT` with an `8` px advance. No DialogAPI bitmap glyph or resource-pack entry is required.
+
+| Key | Type | Default | Dynamic `{...}` | Description |
+| --- | --- | --- | :---: | --- |
+| `type` | `string` | Required | No | Must be `"atlas_sprite"` |
+| `atlas` | `string` | `""` | Yes | Optional namespaced atlas `Key` such as `minecraft:blocks`; when blank, the default atlas is used |
+| `sprite` | `string` | Required | Yes | Namespaced sprite `Key` such as `minecraft:block/diamond_block` or `item/diamond`; static blank values are rejected at load |
+| `x` | `int` | `0` | Yes | Left pixel coordinate |
+| `y` | `int` | `0` | Yes | Top pixel coordinate; selects the dialog line `y / 9` |
+| `when` | `string` | None | No | Conditional visibility expression |
+
+```yaml
+- { type: atlas_sprite, sprite: "item/diamond", x: 16, y: 16 }
+- { type: atlas_sprite, atlas: "minecraft:blocks", sprite: "block/diamond_block", x: 40, y: 16, when: "premium" }
+```
+
+## Dialog inputs
+
+The top-level `inputs:` list declares native Paper dialog input controls emitted through `DialogInputSpec` and `PaperDialogPlatform`. Every input requires a `key` matching `^[A-Za-z0-9_]+$`; the key `"action"` is reserved and rejected, and duplicate keys across `inputs:` are rejected when the canvas renders. Inputs are added in list order, and `when:` conditions are evaluated with the render state.
+
+| Key | Input types | Default | Constraints and notes |
+| --- | --- | --- | --- |
+| `type` | all | Required | `text`, `range` / `slider` / `number_range`, `boolean` / `toggle`, or `select` / `option` / `single_option` (case-insensitive) |
+| `key` | all | Required | Input key; must match `^[A-Za-z0-9_]+$`, must not be `"action"`, and must be unique within the menu |
+| `label` | all | `key` | Input label; supports `{placeholders}` and multiline text |
+| `when` | all | None | Conditional visibility expression evaluated before adding the input |
+| `width` | text, range, select | `200` | Control width in pixels; must be in `[1, 1024]` |
+| `initial` | text, range, boolean | text `""`, range none, boolean `false` | Initial value; text supports `{placeholders}`, range must resolve within `[start, end]` when present, boolean parses `true` / `false` |
+| `max-length` | text | `32` | Maximum character count; must be `>= 1` |
+| `label-visible` | text, select | `true` | Whether the input label is shown |
+| `multiline` | text | None | Boolean or map. `multiline: true` sets multiline height `64`; a map accepts `max-lines` (`>= 1`) and `height` (`[1, 512]`). When `multiline` is omitted, flat `multiline-max-lines` and `multiline-height` keys are also parsed |
+| `min` / `start` | range | `min` defaults to `0` (`start` is an alias) | Finite lower bound; `start <= end` required |
+| `max` / `end` | range | `max` defaults to `100` (`end` is an alias) | Finite upper bound |
+| `step` | range | None | Optional finite slider step; must be `> 0` |
+| `label-format` | range | `options.generic_value` | Minecraft translation key used for the slider value label |
+| `on-true` / `on-false` | boolean | `"true"` / `"false"` | Text returned for the enabled and disabled toggle states |
+| `options` | select | Required | Non-empty list of option maps or strings. Map keys: `id` (required, non-blank), `display` (fallback `label`, default `id`, supports `{placeholders}` and multiline), and `initial` (boolean, default `false`). A bare string sets both `id` and display text. At most one option may have `initial: true` |
+
+### Text and multiline inputs
+
+```yaml
+inputs:
+  - type: text
+    key: hero
+    label: "Hero name"
+    width: 240
+    initial: "{player}"
+    max-length: 24
+    label-visible: true
+  - type: text
+    key: notes
+    label: "Notes"
+    width: 260
+    max-length: 200
+    multiline:
+      max-lines: 4
+      height: 72
+```
+
+### Number range and slider inputs
+
+```yaml
+inputs:
+  - type: range
+    key: rating
+    label: "Rating"
+    width: 240
+    min: 1
+    max: 5
+    step: 1
+    initial: 5
+    label-format: "options.generic_value"
+  - type: slider
+    key: volume
+    label: "Volume"
+    start: 0
+    end: 100
+    step: 5
+    initial: 50
+```
+
+### Boolean toggle inputs
+
+```yaml
+inputs:
+  - type: toggle
+    key: public
+    label: "Public"
+    initial: true
+    on-true: "YES"
+    on-false: "NO"
+```
+
+### Single-option selector inputs
+
+```yaml
+inputs:
+  - type: select
+    key: role
+    label: "Role"
+    width: 240
+    label-visible: true
+    options:
+      - { id: builder, display: "Builder", initial: true }
+      - { id: miner, display: "Miner", initial: false }
+      - farmer
+```
+
+## Item bodies
+
+The top-level `items:` list declares native item bodies emitted through `ItemBodySpec` and `DialogBody.item(...)`. Each entry is built on render, so placeholders in `name`, `lore`, and `description` resolve from session state, and `when:` is evaluated per render.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `material` | `string` | Required | Bukkit `Material` name parsed with `Material.matchMaterial`; unknown materials are rejected at load |
+| `amount` | `int` | `1` | Item stack amount; must be `>= 1` |
+| `name` | `string` | None | Optional item display name; supports `{placeholders}` and multiline text |
+| `lore` | `string` list or scalar | None | Optional item lore lines; each line supports `{placeholders}` and multiline text |
+| `description` | `string` | None | Optional item body description component; supports `{placeholders}` and multiline `\n` |
+| `description-width` | `int` | `200` | Wrap width for the description; must be in `[1, 1024]` |
+| `show-tooltip` | `boolean` | `true` | Passed to `ItemDialogBody.showTooltip` |
+| `show-decorations` | `boolean` | `true` | Passed to `ItemDialogBody.showDecorations` |
+| `width` | `int` | `16` | Item body icon width; must be in `[1, 256]` |
+| `height` | `int` | `16` | Item body icon height; must be in `[1, 256]` |
+| `when` | `string` | None | Conditional visibility expression evaluated before adding the item body |
+
+```yaml
+items:
+  - material: diamond
+    amount: 2
+    name: "Reward: {player}"
+    lore:
+      - "Granted for completing the survey."
+      - "Value: 250 coins"
+    description: "A stack of diamonds.\nCollected from the vault."
+    description-width: 200
+    show-tooltip: true
+    show-decorations: true
+    width: 16
+    height: 16
+    when: "public"
+```
+
+## Submit buttons
+
+The top-level `submit:` list and its alias `buttons:` declare native footer action buttons emitted through `DialogButtonSpec`. Both sections are parsed and combined in order: all `submit:` entries first, then all `buttons:` entries.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | `string` | `"Submit"` | Button label component; supports `{placeholders}` and multiline text |
+| `width` | `int` | `150` | Button width in pixels; must be in `[1, 1024]` |
+| `action` | `string` | `"submit"` | Action ID included in `allowedActions()` and dispatched through `dialogapi:ui_click` when clicked; supports `{placeholders}`. Static blank values are rejected at load |
+| `tooltip` | `string` | None | Optional button tooltip component; supports `{placeholders}` and multiline `\n` |
+| `when` | `string` | None | Conditional visibility expression evaluated before adding the button |
+
+Footer behavior in `PaperDialogPlatform.compileCanvas`:
+
+- With no rendered submit buttons, the dialog uses `DialogType.notice(exit)`: a hidden `width = 2` exit button when `hide-footer: true` (discarded by the orthographic footer shader), or a visible 90px `"Close"` exit button when `hide-footer: false`.
+- With exactly one rendered submit button and `hide-footer: true`, the dialog uses `DialogType.notice(button)`.
+- With multiple rendered submit buttons, or with `hide-footer: false`, the dialog uses `DialogType.multiAction(buttons)` with `columns = min(buttonCount, 4)`. When `hide-footer: true`, `exitAction` is `null`, so the compiler avoids the 2px hidden-footer exit button and its shader path; when `hide-footer: false`, `exitAction` is the visible 90px `"Close"` button.
+- Every submit button `action` is added to `PixelCanvas.allowedActions()`, so declarative YAML click action chains from submit buttons pass the same whitelist check as hitbox actions.
+
+```yaml
+submit:
+  - label: "Submit"
+    width: 160
+    action: "callback:form_submit"
+    tooltip: "Save your response"
+  - label: "Cancel"
+    width: 120
+    action: "close"
+    when: "inline_form"
+```
 
 ## Animations
 
@@ -195,6 +424,7 @@ Any column marked **Dynamic `{...}`: Yes** interpolates values from the active s
 - An exact single placeholder such as `"{key}"` reads `Number` or `Boolean` values directly in `YamlMenu.Val` without string conversion.
 - An interpolated string such as `"Welcome, {player}!"`, `"{b0}/10"`, or `"select:{c0_id}"` replaces every `{key}` token through `YamlMenu.resolve(...)`. Missing keys resolve to `""`.
 - `YamlMenu.parseColor` accepts `#RRGGBB`, `#AARRGGBB` for inline sprite colors, `0xRRGGBB`, bare 6-digit hex strings like `"4CC9F0"`, and Java `Integer` RGB values passed in a state map.
+- During YAML click action dispatch, submitted dialog input values are exposed to action placeholder resolution as `{input.<key>}` alongside session state. They are not copied into `session.state()` unless an action explicitly writes them, such as `set_state`.
 
 ### Built-in live placeholders
 
@@ -229,13 +459,13 @@ When a player clicks a hitbox, Paper fires `PlayerCustomClickEvent` with identif
 
 If a Java plugin registered a `ClickHandler` through `engine.registerMenu(id, renderer, clickHandler, ...)`, `"close"` closes the dialog and `"noop"` does nothing. All other action strings go verbatim to that `ClickHandler`.
 
-For declarative YAML menus without a custom `ClickHandler`, `DialogEngine.handleClickAction` first verifies the incoming action against the active session's `canvas.allowedActions()` whitelist so modified clients cannot forge `command:` or `console:` payloads that were not rendered on screen. Non-close clicks are also rate-limited per player by `clicks.min-interval-ms` in `config.yml` (default `50` ms); an exact `close` action always bypasses the limiter. Action strings then split on `;` and run each segment left to right:
+For declarative YAML menus without a custom `ClickHandler`, `DialogEngine.handleClickAction` first verifies the incoming action against the active session's `canvas.allowedActions()` whitelist so modified clients cannot forge `command:` or `console:` payloads that were not rendered on screen. The whitelist contains `"close"`, every custom hitbox action ID, and every rendered `submit:`/`buttons:` action ID; native hitbox actions (`open_url:`, `copy:`, `suggest:`) run client-side and do not enter this server dispatch path. Non-close clicks are also rate-limited per player by `clicks.min-interval-ms` in `config.yml` (default `50` ms); an exact `close` action always bypasses the limiter. Action strings then split on `;` and run each segment left to right:
 
 | Action syntax | Behavior |
 | --- | --- |
 | `close` | Closes the dialog, removes the session, and stops further chained actions; always allowed even inside the click rate-limit window |
 | `noop` | Does nothing |
-| `open_menu:<menuId>` | Opens another DialogAPI menu by ID and stops further chained actions; alias `open:<menuId>` |
+| `open_menu:<menuId>` | Resolves `{placeholders}` in `<menuId>`, opens another DialogAPI menu by ID, and stops further chained actions; alias `open:<menuId>` |
 | `set_state:<key>=<value>` | Resolves `{placeholders}` in `<value>`, puts the value into session state, and re-renders the menu after the chain finishes |
 | `toggle_state:<key>` | Toggles the boolean value of `<key>` in session state and re-renders the menu after the chain finishes |
 | `command:<cmd>` | Resolves `{placeholders}` and runs `player.performCommand(<cmd>)`; omit the leading `/`. Aliases `cmd:` and `player_cmd:` |
@@ -245,6 +475,34 @@ For declarative YAML menus without a custom `ClickHandler`, `DialogEngine.handle
 | `callback:<id>` | Calls the Java `ClickHandler` registered via `DialogAPI.registerCallback("<id>", handler)`, case-insensitive |
 
 Java plugins can register custom action prefixes with `DialogEngine.registerActionType(prefix, handler)`; the built-in actions above use the same `ActionHandler` registry.
+
+### `{input.<key>}` placeholders in click actions
+
+When a dialog contains inputs, DialogAPI extracts their submitted values from `DialogResponseView` and exposes them to action placeholder resolution as `input.<key>` entries alongside session state (`DialogEngine.resolveScope`). The built-in actions `set_state`, `msg`/`message`, `command`/`cmd`/`player_cmd`, `console`/`console_cmd`, `sound`, and `open_menu`/`open` resolve placeholders against this combined scope.
+
+- Resolution happens at click dispatch time; input values are not automatically copied into `session.state()`.
+- `session.state()` changes only when an action such as `set_state` explicitly writes a key (or through the Java session state API).
+- The `allowedActions()` whitelist check still runs before declarative action chains dispatch, so only actions rendered on the canvas or registered submit buttons are accepted.
+
+```yaml
+# Store a submitted input value in session state
+action: "set_state:hero={input.hero}"
+
+# Send a message using submitted inputs
+action: "msg:Thanks {input.hero}! Rating: {input.rating}"
+
+# Run a player command using submitted inputs
+action: "command:give {player} diamond {input.amount}"
+
+# Run a console command using submitted inputs
+action: "console:say {input.hero} submitted the form"
+
+# Play a sound while resolving placeholders in the action argument
+action: "sound:entity.experience_orb.pickup 1 1"
+
+# Open the submitted destination menu
+action: "open_menu:{input.destination}"
+```
 
 ### Chaining examples
 
@@ -257,6 +515,9 @@ action: "command:warp spawn;close"
 
 # Run a console command using {player} and update status text
 action: "console:give {player} bread 4;set_state:status=CLAIMED RATIONS!"
+
+# Persist submitted inputs and close the dialog
+action: "set_state:hero={input.hero};set_state:rating={input.rating};msg:Saved {input.hero};close"
 ```
 
 ## Built-in sprites
@@ -282,6 +543,7 @@ During pack compilation, `YamlMenu.contributeToAtlas(SpriteAtlas)` inspects ever
 - A static `y` with a static `sprite`, such as `sprite: my_panel, y: 12`, binds `my_panel` to `y12.json`.
 - A static `y` with a dynamic `sprite`, such as `sprite: "{sel_crest}", y: 45`, registers `y = 45` in `iconYs` so every icon-bucket sprite (`<= 24x24`) can render at `y = 45`.
 - A dynamic `y` like `y: "{row_y}"`, or a dynamic standalone sprite larger than 24 pixels, cannot be predicted from YAML alone. Place the sprite at fixed Y rows using `when:` branches, or bind the required Y rows from Java with `AssetRegistrar.standalone(...)`, `iconYs(...)`, or `iconYRange(minY, maxY)`.
+- `player_head` and `atlas_sprite` elements emit Adventure `ObjectComponent`s and need no `y<N>.json` bitmap font binding or DialogAPI sprite glyph.
 
 ## Complete example: server warps menu
 
@@ -398,4 +660,86 @@ elements:
   - { type: text, text: "SERVER CAPACITY", x: 18, y: 182, color: "#7A839E", micro: true }
   - { type: bar, x: 102, y: 181, value: "{load_level}", tint: "#52D17B" }
   - { type: text, text: "{status}", x: 362, y: 182, align: right, color: "#7A839E", micro: true }
+```
+
+## Complete example: native Paper feedback form
+
+Save this file to `plugins/DialogAPI/menus/feedback.yml`, register a matching `form_submit` callback in Java (or use `action: "close"` on the submit button), run `/dialogapi reload`, and open it with `/dialogapi open feedback`:
+
+```yaml
+id: feedback
+width: 380
+height: 240
+hide-footer: true
+
+state-defaults:
+  inline_form: true
+
+sprites:
+  - id: feedback_bg
+    shape: rounded_box
+    width: 364
+    height: 224
+    fill: "#11141C"
+    border: "#2B3246"
+    sheen: "#1A2030"
+
+inputs:
+  - type: text
+    key: hero
+    label: "Hero name"
+    width: 240
+    initial: "{player}"
+    max-length: 24
+  - type: range
+    key: rating
+    label: "Rating"
+    min: 1
+    max: 5
+    step: 1
+    initial: 5
+  - type: toggle
+    key: public
+    label: "Public"
+    initial: true
+    on-true: "YES"
+    on-false: "NO"
+  - type: select
+    key: role
+    label: "Role"
+    width: 240
+    options:
+      - { id: builder, display: "Builder", initial: true }
+      - { id: miner, display: "Miner", initial: false }
+      - farmer
+
+items:
+  - material: diamond
+    amount: 1
+    name: "Reward"
+    description: "Shown as a native item body."
+    description-width: 200
+    show-tooltip: true
+    show-decorations: true
+    width: 16
+    height: 16
+
+submit:
+  - label: "Submit feedback"
+    width: 160
+    action: "callback:form_submit"
+    tooltip: "Save your response"
+  - label: "Cancel"
+    width: 120
+    action: "close"
+    when: "inline_form"
+
+elements:
+  - { type: sprite, sprite: feedback_bg, x: 8, y: 8 }
+  - { type: text, text: "FEEDBACK", x: 20, y: 16, color: "#F4F6FA", bold: true }
+  - { type: player_head, x: 16, y: 32, hat: true }
+  - { type: atlas_sprite, atlas: "minecraft:blocks", sprite: "block/diamond_block", x: 40, y: 32 }
+  - { type: hitbox, x: 16, y: 64, width: 140, height: 20, action: "open_url:https://docs.papermc.io/", tooltip: "OPEN PAPER DOCS" }
+  - { type: hitbox, x: 168, y: 64, width: 140, height: 20, action: "copy:/dialogapi open feedback", tooltip: "COPY COMMAND\nTO CLIPBOARD" }
+  - { type: hitbox, x: 16, y: 192, width: 348, height: 20, action: "suggest:/dialogapi open feedback", tooltip: "SUGGEST COMMAND IN CHAT" }
 ```

@@ -76,10 +76,10 @@ Check `DialogAPI.isAvailable()` first if your plugin uses `softdepend: [DialogAP
 | Type | Package | Role |
 | --- | --- | --- |
 | `DialogAPI` | `dev.kowa.dialogapi` | Static facade over the active `DialogEngine`, with parity for live menus, batch state, SPIs, and unregister helpers |
-| `DialogEngine` | `dev.kowa.dialogapi.api` | Core service for asset registration, menus, live menus with `registerLiveMenu` and `openLive`, callbacks, prewarmers, `MenuOptions` access control, `PackHost` and `ActionHandler` registries, `updateState` and `broadcastRefresh`, lifecycle cleanup, `getOrCompile` and `pinDialog` caching, `packGeneration()`, live placeholders, pack host, and sessions |
+| `DialogEngine` | `dev.kowa.dialogapi.api` | Core service for asset registration, menus, live menus with `registerLiveMenu` and `openLive`, callbacks, prewarmers, `MenuOptions` access control, `PackHost` and `ActionHandler` registries, `updateState` and `broadcastRefresh`, `handleClickAction(Player, String, Map<String, Object>)` with click inputs, `extractClickInputs(Player, PlayerCustomClickEvent)`, lifecycle cleanup, `getOrCompile` and `pinDialog` caching, `packGeneration()`, live placeholders, pack host, and sessions |
 | `DialogEngine.AssetRegistrar` | `dev.kowa.dialogapi.api` | Helper for registering icons, sprite sheets, animated strips, standalone PNGs, hitboxes, bars, icon Y rows, icon Y ranges, and raw pack files |
 | `DialogEngine.MenuContext` | `dev.kowa.dialogapi.api` | Record `(Player player, String menuId, Map<String, Object> state, SpriteAtlas atlas, boolean packLoaded, long frameTick)` with a 5-argument constructor that passes `0L` for `frameTick` |
-| `DialogEngine.ClickContext` | `dev.kowa.dialogapi.api` | Record `(Player player, String menuId, String action, Map<String, Object> state, DialogEngine engine)` |
+| `DialogEngine.ClickContext` | `dev.kowa.dialogapi.api` | Record `(Player player, String menuId, String action, Map<String, Object> state, DialogEngine engine, Map<String, Object> inputs)` with a 5-argument constructor defaulting inputs to an empty map, plus `inputs()`, `inputText`, `inputBoolean`, `inputFloat`, and `inputInt` |
 | `DialogEngine.PackInfo` | `dev.kowa.dialogapi.api` | Record `(String sha1Hex, byte[] sha1Bytes, int fileCount, int zipBytes, String hostId, String hostSummary, boolean ready)` |
 | `DialogEngine.MenuRenderer` | `dev.kowa.dialogapi.api` | Functional interface `PixelCanvas render(MenuContext ctx)` |
 | `DialogEngine.ClickHandler` | `dev.kowa.dialogapi.api` | Functional interface `void onClick(ClickContext ctx)` |
@@ -87,12 +87,15 @@ Check `DialogAPI.isAvailable()` first if your plugin uses `softdepend: [DialogAP
 | `DialogEngine.FallbackView` | `dev.kowa.dialogapi.api` | Record `(Dialog dialog, Set<String> allowedActions)`; defensively copies the action allowlist and offers a dialog-only constructor with an empty allowlist |
 | `DialogEngine.IndexedCache` | `dev.kowa.dialogapi.api` | Lock-free `AtomicReferenceArray<Dialog>` cache (`get`, `put`, `clear`) for fixed-slot menus |
 | `MenuOptions` | `dev.kowa.dialogapi.api` | Per-menu access control (`permission`, `commandOpenable`) with `builder()`, `of(...)`, `defaults()`, `publicMenu(boolean)`, `withPermission(...)`, and `withCommandOpenable(...)` |
-| `ActionHandler` | `dev.kowa.dialogapi.api` | Extensible click-action SPI handled through `registerActionType(prefix, handler)` / `unregisterActionType(prefix)`, returning `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`) |
+| `ActionHandler` | `dev.kowa.dialogapi.api` | Extensible click-action SPI handled through `registerActionType(prefix, handler)` / `unregisterActionType(prefix)`, returning `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`); `ClickContext` receives submitted input values |
+| `DialogInputSpec` | `dev.kowa.dialogapi.api.dialog` | Sealed interface for native dialog inputs: `TextInput`, `NumberRangeInput`, `BooleanInput`, and `SingleOptionInput` (with `OptionEntry`), each with builders and `of(...)` factories |
+| `ItemBodySpec` | `dev.kowa.dialogapi.api.dialog` | Record `(ItemStack item, Component description, int descriptionWidth, boolean showDecorations, boolean showTooltip, int width, int height)` with `of(ItemStack)` and `builder(ItemStack)` |
+| `DialogButtonSpec` | `dev.kowa.dialogapi.api.dialog` | Record `(Component label, Component tooltip, int width, String actionId)` with `of(...)` factories and `builder(...)` for native submit/action footer buttons |
 | `PackHost` / `PackHostFactory` | `dev.kowa.dialogapi.pack.host` | Pluggable pack hosting SPI registered through `DialogEngine.registerPackHost(id, factory)` and built-ins `nexo`, `embedded`, `external`, and `none` |
-| `DialogPlatform` / `PaperDialogPlatform` | `dev.kowa.dialogapi.platform` | Internal seam isolating Paper dialog, resource-pack, and click-event calls; defaults to `PaperDialogPlatform.INSTANCE` |
+| `DialogPlatform` / `PaperDialogPlatform` | `dev.kowa.dialogapi.platform` | Internal seam isolating Paper dialog, resource-pack, and click-event calls; defaults to `PaperDialogPlatform.INSTANCE`, with default `extractInputValues(PlayerCustomClickEvent, List<DialogInputSpec>)` and `PaperDialogPlatform.extractInputsFromView(DialogResponseView, List<DialogInputSpec>)` |
 | `ShaderOverlayRegistry` / `ShaderOverlaySpec` | `dev.kowa.dialogapi.pack` | Internal seam for ordered shader overlay partitions; fresh registries start with `oath_v75` (`75..96`) and `oath_v97` (`97..104`) |
 | `DialogAnimations` | `dev.kowa.dialogapi.animation` | Frame selection, easing, RGB interpolation, pulse colors, palette cycling, and loop mode parsing for live UI rendering |
-| `PixelCanvas` | `dev.kowa.dialogapi.canvas` | 2D pixel canvas (`1..992` by `1..360`), `drawSprite`, `drawBar(x, y, val, [total,] rgb)`, `drawTileGrid`, `drawDashedLine`, `drawMarker`, `drawText`, `drawMicro`, `addHitbox`, `allowedActions()`, `actionTag(action)`, `hitTest`, `compile()` |
+| `PixelCanvas` | `dev.kowa.dialogapi.canvas` | 2D pixel canvas (`1..992` by `1..360`), `drawSprite`, `drawBar(x, y, val, [total,] rgb)`, `drawTileGrid`, `drawDashedLine`, `drawMarker`, `drawText`, `drawMicro`, `drawPlayerHead`, `drawAtlasSprite`, `addHitbox`, `addItemHitbox`, `addUrlHitbox`, `addCopyHitbox`, `addSuggestHitbox`, `HitClick`, `validateHttpUrl`, `itemHoverEvent`, `addInput`, `addItemBody`, `addSubmitButton`, `inputs()`, `itemBodies()`, `submitButtons()`, `allowedActions()`, `fastSignature()`, `actionTag(action)`, `hitTest`, `compile()`, and `OBJECT_ADVANCE = 8` |
 | `SpriteAtlas` | `dev.kowa.dialogapi.pack` | Sprite lookup (`get`, `getOrNull`, `allSprites`) and font/atlas registration |
 | `DialogFonts` | `dev.kowa.dialogapi.pack` | Text measurement and formatting (`measure`, `measureMicro`, `truncate`, `wrap`, `space`) |
 
@@ -102,7 +105,7 @@ DialogAPI also fires four Bukkit events in package `dev.kowa.dialogapi.api`:
 
 | Event | When it fires | Key accessors |
 | --- | --- | --- |
-| `DialogClickEvent` | When a player clicks an action in any DialogAPI menu, before built-in actions or a registered `ClickHandler` runs | `getPlayer`, `getMenuId`, `getAction`, `getState`, `getEngine`; implements `Cancellable` |
+| `DialogClickEvent` | When a player clicks an action in any DialogAPI menu, before built-in actions or a registered `ClickHandler` runs | `getPlayer`, `getMenuId`, `getAction`, `getState`, `getEngine`, `getInputs`, `inputs`, `inputText`, `inputBoolean`, `inputFloat`, `inputInt`; implements `Cancellable` |
 | `DialogOpenEvent` | Before a menu is rendered and shown to a player | `getPlayer`, `getMenuId`, `getState`, `getEngine`; implementing `Cancellable` prevents the open |
 | `DialogCloseEvent` | When a player session is closed or cleaned up | `getPlayer`, `getMenuId`, `getState`, `getEngine` |
 | `DialogPackStatusEvent` | After DialogAPI records a resource pack response for a player | `getPlayer`, `getStatus`, `isLoaded`, `getEngine` |
@@ -127,6 +130,222 @@ The `registerMenu` and `registerLiveMenu` overloads that accept `Map<String, Obj
 `DialogAPI` exposes static facade methods for this state API (`activeMenuId`, `sessionState`, `setSessionState`, `updateState`, `removeSessionState`, `refreshActive`, `broadcastRefresh`, `openLive`, `reloadAll`, and `canOpenViaCommand`).
 
 For script-authored menus, see the [Skript addon guide](SKRIPT.md).
+
+## Native dialog inputs, item bodies, and submit buttons
+
+Phase 2 adds native Paper dialog form controls in package `dev.kowa.dialogapi.api.dialog`. Attach them to a `PixelCanvas` with `addInput`, `addItemBody`, and `addSubmitButton`; the default `PaperDialogPlatform` emits them as Paper `DialogInput`, `DialogBody.item`, and footer `ActionButton` entries alongside the compiled pixel `plain_message` body.
+
+### `DialogInputSpec`
+
+`DialogInputSpec` is a sealed interface permitting four records: `TextInput`, `NumberRangeInput`, `BooleanInput`, and `SingleOptionInput`. Every input key is validated by `DialogInputSpec.validateKey(String key)`: it must be non-null and non-blank, match `^[A-Za-z0-9_]+$` (`DialogInputSpec.KEY_PATTERN`), and must not be the reserved key `"action"`. `PixelCanvas.addInput` also rejects duplicate keys across the canvas.
+
+| Variant | Record components | Defaults, constraints, and factories |
+| --- | --- | --- |
+| `DialogInputSpec.TextInput` | `(String key, Component label, int width, String initial, int maxLength, boolean labelVisible, Integer multilineMaxLines, Integer multilineHeight)` | `width` in `[1, 1024]`, `maxLength >= 1`, `multilineMaxLines >= 1`, `multilineHeight` in `[1, 512]` or `null`; `label` null becomes `Component.empty()`, `initial` null becomes `""`. `TextInput.of(key, label)` uses width `200`, initial `""`, maxLength `32`, labelVisible `true`, no multiline options. `TextInput.builder(key, label)` exposes `width`, `initial`, `maxLength`, `labelVisible`, `multilineMaxLines`, and `multilineHeight` |
+| `DialogInputSpec.NumberRangeInput` | `(String key, Component label, int width, float start, float end, Float step, Float initial, String labelFormat)` | `width` in `[1, 1024]`; `start` and `end` finite with `start <= end`; `step` `null` or finite `> 0`; `initial` `null` or within `[start, end]`; blank `labelFormat` defaults to `"options.generic_value"`. `NumberRangeInput.of(key, label, start, end)` uses width `200`, no step, no initial, and `options.generic_value`. `NumberRangeInput.builder(key, label, start, end)` exposes `width`, `start`, `end`, `step`, `initial`, and `labelFormat` |
+| `DialogInputSpec.BooleanInput` | `(String key, Component label, boolean initial, String onTrue, String onFalse)` | `onTrue` and `onFalse` null default to `"true"` and `"false"`. `BooleanInput.of(key, label, initial)` uses those defaults; `BooleanInput.builder(key, label)` exposes `initial`, `onTrue`, and `onFalse` |
+| `DialogInputSpec.SingleOptionInput` | `(String key, Component label, int width, boolean labelVisible, List<OptionEntry> entries)` | `width` in `[1, 1024]`; `entries` non-null, non-empty, no null entries, defensively copied, and at most one entry may have `initial = true`. `SingleOptionInput.OptionEntry(String id, Component display, boolean initial)` requires a non-blank `id` and defaults a null `display` to `Component.text(id)`. `SingleOptionInput.of(key, label, entries)` uses width `200` and labelVisible `true`; `builder(key, label, entries)` exposes `width`, `labelVisible`, and `entries` |
+
+```java
+import dev.kowa.dialogapi.api.dialog.DialogInputSpec;
+import net.kyori.adventure.text.Component;
+import java.util.List;
+
+PixelCanvas c = new PixelCanvas(atlas, 360, 220);
+
+c.addInput(DialogInputSpec.TextInput.builder("hero", Component.text("Hero name"))
+    .width(220)
+    .initial("Steve")
+    .maxLength(24)
+    .labelVisible(true)
+    .build());
+c.addInput(DialogInputSpec.TextInput.builder("notes", Component.text("Notes"))
+    .width(260)
+    .maxLength(200)
+    .multilineMaxLines(4)
+    .multilineHeight(72)
+    .build());
+c.addInput(DialogInputSpec.NumberRangeInput.builder("rating", Component.text("Rating"), 1f, 5f)
+    .width(240)
+    .step(1f)
+    .initial(5f)
+    .labelFormat("options.generic_value")
+    .build());
+c.addInput(DialogInputSpec.BooleanInput.builder("public", Component.text("Public"))
+    .initial(true)
+    .onTrue("YES")
+    .onFalse("NO")
+    .build());
+c.addInput(DialogInputSpec.SingleOptionInput.builder("role", Component.text("Role"), List.of(
+        new DialogInputSpec.SingleOptionInput.OptionEntry("builder", Component.text("Builder"), true),
+        new DialogInputSpec.SingleOptionInput.OptionEntry("miner", Component.text("Miner"), false)))
+    .width(220)
+    .labelVisible(true)
+    .build());
+```
+
+### `ItemBodySpec`
+
+`ItemBodySpec` is a record `(ItemStack item, Component description, int descriptionWidth, boolean showDecorations, boolean showTooltip, int width, int height)` in `dev.kowa.dialogapi.api.dialog`. `item` must be non-null, `descriptionWidth` must be in `[1, 1024]`, and `width` and `height` must be in `[1, 256]`. `ItemBodySpec.of(item)` uses `description = null`, `descriptionWidth = 200`, `showDecorations = true`, `showTooltip = true`, and `16` by `16` dimensions; `builder(item)` exposes `description`, `descriptionWidth`, `showDecorations`, `showTooltip`, `width`, and `height`.
+
+```java
+import dev.kowa.dialogapi.api.dialog.ItemBodySpec;
+import org.bukkit.Material;
+import org.bukkit.inventory.ItemStack;
+
+c.addItemBody(ItemBodySpec.builder(new ItemStack(Material.DIAMOND_SWORD))
+    .description(Component.text("A trusty blade."))
+    .descriptionWidth(200)
+    .showDecorations(true)
+    .showTooltip(true)
+    .width(16)
+    .height(16)
+    .build());
+```
+
+### `DialogButtonSpec` and footer behavior
+
+`DialogButtonSpec` is a record `(Component label, Component tooltip, int width, String actionId)` in `dev.kowa.dialogapi.api.dialog`. `label` must be non-null, `width` must be in `[1, 1024]`, and `actionId` must be non-blank. `DialogButtonSpec.of(Component label, String actionId)` and `DialogButtonSpec.of(String label, String actionId)` use `tooltip = null` and `width = 150`; `builder(label, actionId)` exposes `label`, `tooltip`, `width`, and `actionId`.
+
+```java
+import dev.kowa.dialogapi.api.dialog.DialogButtonSpec;
+
+c.addSubmitButton(DialogButtonSpec.builder(Component.text("Submit feedback"), "callback:feedback_submit")
+    .tooltip(Component.text("Save and close"))
+    .width(160)
+    .build());
+```
+
+Footer selection in `PaperDialogPlatform.compileCanvas`:
+
+- With no submit buttons, the dialog uses `DialogType.notice(exit)`: a hidden `width = 2` exit button when `hideFooter` is `true` (hidden by the orthographic footer shader), or a visible 90px `"Close"` exit button when `hideFooter` is `false`.
+- With exactly one submit button and `hideFooter = true`, the dialog uses `DialogType.notice(button)`, placing that button in the notice slot without `DialogType.multiAction`.
+- With multiple submit buttons, or a single submit button when `hideFooter = false`, the dialog uses `DialogType.multiAction(buttons)` with `columns = min(buttonCount, 4)`. When `hideFooter` is `true`, `exitAction` is `null` so no 2px hidden-footer action button or hidden-footer shader path is involved; when `hideFooter` is `false`, `exitAction` is the visible 90px `"Close"` button.
+- Submit button `actionId` values are registered in `PixelCanvas.allowedActions()` and dispatched through the custom `dialogapi:ui_click` click payload like any other canvas action.
+
+### `PixelCanvas` wiring and accessors
+
+| Method | Behavior |
+| --- | --- |
+| `PixelCanvas addInput(DialogInputSpec input)` | Rejects `null`, rejects duplicate input keys, appends the input spec, and returns `this` |
+| `PixelCanvas addItemBody(ItemBodySpec itemBody)` | Rejects `null`, appends the item body spec, and returns `this` |
+| `PixelCanvas addSubmitButton(DialogButtonSpec button)` | Rejects `null`, appends the submit button spec, and returns `this` |
+| `List<DialogInputSpec> inputs()` | Returns an immutable copy of the attached input specs |
+| `List<ItemBodySpec> itemBodies()` | Returns an immutable copy of the attached item body specs |
+| `List<DialogButtonSpec> submitButtons()` | Returns an immutable copy of the attached submit button specs |
+
+`allowedActions()` includes `"close"`, every custom hitbox action ID, and every submit button `actionId`. `fastSignature()` deterministically covers inputs, item bodies, submit buttons, hitbox hovers and native clicks, player heads, and atlas sprites in addition to sprites and text.
+
+```java
+PixelCanvas form = new PixelCanvas(atlas, 360, 220);
+form.addInput(DialogInputSpec.TextInput.of("hero", Component.text("Hero name")));
+form.addItemBody(ItemBodySpec.of(new ItemStack(Material.DIAMOND)));
+form.addSubmitButton(DialogButtonSpec.of("Submit", "callback:form_submit"));
+```
+
+## Hitbox interactions and `ObjectComponent`
+
+### Hitbox tooltips, item hovers, and native client click actions
+
+`PixelCanvas` supports three layers of hitbox interactivity: `dialogapi:ui_click` custom actions, tooltip hovers, and client-side native `ClickEvent`s.
+
+| Method | Behavior |
+| --- | --- |
+| `void addHitbox(SpriteAtlas.Sprite s, int x, int y, String actionId, Component tooltip)` | Emits a hitbox glyph with `HitClick.Custom(actionId)` and, when `tooltip` is non-null, `HoverEvent.showText(tooltip)` |
+| `void addItemHitbox(SpriteAtlas.Sprite s, int x, int y, String actionId, ItemStack hoverItem)` | Emits a hitbox glyph with `HitClick.Custom(actionId)` and `HoverEvent.showItem` built by `itemHoverEvent(hoverItem)`; rejects null sprite, action, or item and unbound sprites |
+| `void addUrlHitbox(SpriteAtlas.Sprite s, int x, int y, String url, Component tooltip)` | Emits a hitbox glyph with `HitClick.OpenUrl(url)` (`ClickEvent.openUrl`) and optional text tooltip; validates `url` with `validateHttpUrl` |
+| `void addCopyHitbox(SpriteAtlas.Sprite s, int x, int y, String copyText, Component tooltip)` | Emits a hitbox glyph with `HitClick.CopyToClipboard(copyText)` (`ClickEvent.copyToClipboard`) and optional text tooltip |
+| `void addSuggestHitbox(SpriteAtlas.Sprite s, int x, int y, String command, Component tooltip)` | Emits a hitbox glyph with `HitClick.SuggestCommand(command)` (`ClickEvent.suggestCommand`) and optional text tooltip |
+| `void addHitbox(SpriteAtlas.Sprite s, int x, int y, HitClick click, HoverEvent<?> hover)` | General form accepting any sealed `HitClick` variant and any `HoverEvent<?>` |
+
+`PixelCanvas.HitClick` is a sealed interface permitting four records, each exposing `ClickEvent toClickEvent()`:
+
+- `HitClick.Custom(String actionId)` — requires a non-null `actionId` and emits `ClickEvent.custom(PixelCanvas.CLICK_ACTION_KEY, PixelCanvas.actionTag(actionId))`.
+- `HitClick.OpenUrl(String url)` — validates `url` with `PixelCanvas.validateHttpUrl(url)` and emits `ClickEvent.openUrl(url)`.
+- `HitClick.CopyToClipboard(String text)` — requires non-null `text` and emits `ClickEvent.copyToClipboard(text)`.
+- `HitClick.SuggestCommand(String command)` — requires non-null `command` and emits `ClickEvent.suggestCommand(command)`.
+
+`PixelCanvas.validateHttpUrl(String url)` returns the trimmed URL or throws `IllegalArgumentException`. It rejects null, control characters (`<= 0x1F` and `0x7F`), blank URLs, whitespace or space characters remaining after trimming, malformed URIs, schemes other than `http` or `https` (case-insensitive; this rejects `javascript:`, `file:`, and `data:`), and URLs without a non-blank host. `PixelCanvas.itemHoverEvent(ItemStack item)` requires a non-null item and returns `HoverEvent<HoverEvent.ShowItem>`, preferring `item.asHoverEvent()` and falling back to `HoverEvent.showItem(Key.key(item.getType().getKey().asString()), Math.max(1, item.getAmount()))`.
+
+```java
+import dev.kowa.dialogapi.canvas.PixelCanvas;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.HoverEvent;
+import org.bukkit.Material;
+import org.bukkit.inventory.ItemStack;
+
+SpriteAtlas.Sprite hit = atlas.get("hit_120x20");
+HoverEvent<HoverEvent.ShowItem> diamondHover = PixelCanvas.itemHoverEvent(new ItemStack(Material.DIAMOND));
+
+c.addHitbox(hit, 20, 40, new PixelCanvas.HitClick.Custom("buy:diamond"), diamondHover);
+c.addItemHitbox(hit, 20, 64, "buy:diamond", new ItemStack(Material.DIAMOND));
+c.addUrlHitbox(hit, 20, 88, "https://docs.papermc.io/", Component.text("Open Paper docs"));
+c.addCopyHitbox(hit, 20, 112, "/dialogapi open shop", Component.text("Copy command"));
+c.addSuggestHitbox(hit, 20, 136, "/dialogapi open shop", Component.text("Suggest command"));
+```
+
+### Player heads and atlas sprites
+
+`PixelCanvas` renders live player heads and native client atlas sprites as Adventure `ObjectComponent`s (`Component.object(...)`). They are placed on line `y / DialogFonts.LINE_HEIGHT` and advance the cursor by the public constant `PixelCanvas.OBJECT_ADVANCE`, which equals `8` pixels; they require no DialogAPI bitmap glyph or resource-pack entries.
+
+| Method | Behavior |
+| --- | --- |
+| `void drawPlayerHead(Player player, int x, int y, boolean hat)` | Rejects null player and out-of-range `y`; builds `ObjectContents.playerHead().hat(hat)`, applies `player.getPlayerProfile()` as the skin when available, otherwise falls back to the player UUID or trimmed player name |
+| `void drawPlayerHead(UUID uuid, int x, int y, boolean hat)` | Rejects null UUID and out-of-range `y`; emits `ObjectContents.playerHead().id(uuid).hat(hat)` |
+| `void drawPlayerHead(String playerName, int x, int y, boolean hat)` | Rejects null or blank names and out-of-range `y`; trims the name and emits `ObjectContents.playerHead().name(name).hat(hat)` |
+| `void drawAtlasSprite(Key atlas, Key sprite, int x, int y)` | Rejects null `sprite` and out-of-range `y`; emits `ObjectContents.sprite(atlas, sprite)` when `atlas` is non-null, otherwise the default-atlas `ObjectContents.sprite(sprite)` |
+| `void drawAtlasSprite(Key sprite, int x, int y)` | Overload that passes `null` for the atlas, selecting `SpriteObjectContents.DEFAULT_ATLAS` |
+
+```java
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+
+c.drawPlayerHead(player, 16, 16, true);
+c.drawPlayerHead(player.getUniqueId(), 40, 16, false);
+c.drawPlayerHead("Notch", 64, 16, true);
+c.drawAtlasSprite(Key.key("minecraft:blocks"), Key.key("block/diamond_block"), 88, 16);
+c.drawAtlasSprite(Key.key("item/diamond"), 112, 16);
+```
+
+## Reading submitted input values
+
+When Paper delivers a `PlayerCustomClickEvent` from a dialog containing inputs, `DialogApiPlugin` extracts the submitted values with `DialogEngine.extractClickInputs(Player, PlayerCustomClickEvent)` and passes them to `DialogEngine.handleClickAction(Player, String, Map<String, Object>)`. `extractClickInputs` looks up the player's active session, reads its `List<DialogInputSpec>`, and delegates to `DialogPlatform.extractInputValues(PlayerCustomClickEvent, List<DialogInputSpec>)`. The `DialogPlatform` default returns an empty map for platforms without input support; `PaperDialogPlatform.extractInputValues` delegates to the public static `PaperDialogPlatform.extractInputsFromView(DialogResponseView view, List<DialogInputSpec> specs)`, which returns an unmodifiable map built from `view.getBoolean`, `view.getFloat`, and `view.getText`. Missing or malformed fields are skipped without aborting extraction of the remaining inputs.
+
+The extracted map is exposed to both Java handlers and YAML action resolution:
+
+- `DialogEngine.ClickContext` is a record `(Player player, String menuId, String action, Map<String, Object> state, DialogEngine engine, Map<String, Object> inputs)`. The 5-argument constructor `ClickContext(player, menuId, action, state, engine)` defaults inputs to `Map.of()`; the 6-argument constructor defensively copies non-empty inputs into an unmodifiable `LinkedHashMap`. It provides `inputs()`, `inputText(String key)`, `inputBoolean(String key)`, `inputFloat(String key)`, and `inputInt(String key)`.
+- `DialogClickEvent` keeps its 5-argument constructor `(Player, String, String, Map<String, Object>, DialogEngine)` and adds the 6-argument constructor `(Player, String, String, Map<String, Object>, DialogEngine, Map<String, Object> inputs)`. It exposes both `getInputs()` and `inputs()`, plus `inputText`, `inputBoolean`, `inputFloat`, and `inputInt`. The inputs map is unmodifiable.
+- YAML click actions resolve submitted inputs as `{input.<key>}` alongside session state; see the [YAML menus reference](MENUS_YAML_REFERENCE.md). Inputs do not mutate `session.state()` unless an action such as `set_state` explicitly writes them.
+
+Typed helpers convert defensively and return `null` for missing or malformed values: text uses `String.valueOf` for non-string values; boolean accepts `Boolean`, numeric zero/non-zero, and strings `"true"`, `"1"`, `"false"`, `"0"` case-insensitively; float accepts finite numbers or parseable strings; int accepts integral types, rounds other finite numbers, and parses integer or float strings.
+
+```java
+// Java callback or ClickHandler
+engine.registerCallback("feedback_submit", ctx -> {
+    String hero = ctx.inputText("hero");
+    Boolean isPublic = ctx.inputBoolean("public");
+    Float rating = ctx.inputFloat("rating");
+    Integer ratingInt = ctx.inputInt("rating");
+    ctx.state().put("last_submission", hero + " / " + ratingInt + " / " + isPublic);
+    ctx.engine().close(ctx.player());
+});
+```
+
+```java
+// Bukkit event listener
+import dev.kowa.dialogapi.api.DialogClickEvent;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+
+@EventHandler
+public void onDialogClick(DialogClickEvent event) {
+    if ("feedback_submit".equals(event.getAction())) {
+        Map<String, Object> inputs = event.getInputs();
+        String hero = event.inputText("hero");
+        Integer rating = event.inputInt("rating");
+    }
+}
+```
 
 ## Access control, SPIs, and lifecycle
 
