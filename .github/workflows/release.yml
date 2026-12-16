@@ -2,8 +2,6 @@ name: Release
 
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -36,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write # Required to create release tags and publish GitHub Releases with artifacts
+      contents: write # Required to publish GitHub Releases with artifacts
 
     steps:
       - name: Checkout repository
@@ -49,7 +47,6 @@ jobs:
         id: target
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
@@ -64,7 +61,6 @@ jobs:
             exit 1
           fi
 
-          SHOULD_RELEASE="true"
           UPDATE_EXISTING="false"
           PRERELEASE="false"
 
@@ -74,31 +70,15 @@ jobs:
               PRERELEASE="true"
             fi
             UPDATE_EXISTING="${INPUT_FORCE_UPDATE:-false}"
-          elif [ "${REF_TYPE}" = "tag" ]; then
+          elif [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" = "tag" ]; then
             TAG="${REF_NAME}"
             if [[ "${TAG}" == *-* ]]; then
               PRERELEASE="true"
             fi
             UPDATE_EXISTING="true"
           else
-            STABLE_TAG="v${MOD_VERSION}"
-            if gh release view "${STABLE_TAG}" >/dev/null 2>&1; then
-              STABLE_SHA=$(git rev-list -n 1 "refs/tags/${STABLE_TAG}" 2>/dev/null || true)
-              if [ -n "${STABLE_SHA}" ] && [ "${STABLE_SHA}" = "${GITHUB_SHA}" ]; then
-                echo "Release ${STABLE_TAG} already points to ${GITHUB_SHA}; skipping."
-                SHOULD_RELEASE="false"
-                TAG="${STABLE_TAG}"
-              else
-                TAG="${STABLE_TAG}-dev"
-                PRERELEASE="true"
-                UPDATE_EXISTING="true"
-              fi
-            else
-              TAG="${STABLE_TAG}"
-              if [[ "${MOD_VERSION}" == *-* ]]; then
-                PRERELEASE="true"
-              fi
-            fi
+            echo "Releases are only built from pushed version tags or workflow_dispatch." >&2
+            exit 1
           fi
 
           if ! [[ "${TAG}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
@@ -107,7 +87,7 @@ jobs:
           fi
 
           if [ "${PRERELEASE}" = "true" ]; then
-            TITLE="DialogAPI ${TAG} (Development build)"
+            TITLE="DialogAPI ${TAG} (Pre-release)"
           else
             TITLE="DialogAPI ${TAG}"
           fi
@@ -118,70 +98,87 @@ jobs:
             echo "title=${TITLE}"
             echo "prerelease=${PRERELEASE}"
             echo "update_existing=${UPDATE_EXISTING}"
-            echo "should_release=${SHOULD_RELEASE}"
           } >> "${GITHUB_OUTPUT}"
 
       - name: Set up Temurin JDK 21
-        if: steps.target.outputs.should_release == 'true'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Temurin JDK 25
-        if: steps.target.outputs.should_release == 'true'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "25"
 
-      - name: Build and test all Stonecutter version nodes
-        if: steps.target.outputs.should_release == 'true'
+      - name: Build and test universal JARs and verify ABI
         shell: bash
-        run: chmod +x gradlew && ./gradlew chiseledTest chiseledBuild stageDist --no-daemon
+        run: chmod +x gradlew && ./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon
 
-      - name: Package release artifacts and verify SHA-256 checksums
-        if: steps.target.outputs.should_release == 'true'
+      - name: Package release artifacts and verify universal JAR bytecode
         shell: bash
         env:
           MOD_VERSION: ${{ steps.target.outputs.mod_version }}
         run: |
           set -euo pipefail
           expected=(
-            "DialogAPI-${MOD_VERSION}+1.21.11.jar"
-            "DialogAPI-${MOD_VERSION}+26.3.jar"
-            "DialogAPI-skript-${MOD_VERSION}+1.21.11.jar"
-            "DialogAPI-skript-${MOD_VERSION}+26.3.jar"
-            "Oathbound-${MOD_VERSION}+1.21.11.jar"
-            "Oathbound-${MOD_VERSION}+26.3.jar"
-            "Wayfinder-${MOD_VERSION}+1.21.11.jar"
-            "Wayfinder-${MOD_VERSION}+26.3.jar"
+            "DialogAPI-${MOD_VERSION}.jar"
+            "addons/DialogAPI-Skript-${MOD_VERSION}.jar"
+            "addons/Oathbound-${MOD_VERSION}.jar"
+            "addons/Wayfinder-${MOD_VERSION}.jar"
           )
 
           for jar in "${expected[@]}"; do
             if [ ! -f "dist/${jar}" ]; then
               echo "Missing expected artifact: dist/${jar}" >&2
-              ls -la dist/ >&2 || true
+              find dist -maxdepth 2 -type f -print >&2 || true
               exit 1
             fi
           done
 
-          mapfile -t jars < <(find dist -maxdepth 1 -type f -name '*.jar' -printf '%f\n' | LC_ALL=C sort)
-          if [ "${#jars[@]}" -ne 8 ]; then
-            echo "Expected 8 JARs in dist/, found ${#jars[@]}" >&2
-            ls -la dist/ >&2
+          mapfile -t jars < <(find dist -type f -name '*.jar' -printf '%P\n' | LC_ALL=C sort)
+          if [ "${#jars[@]}" -ne 4 ]; then
+            echo "Expected 4 universal JARs in dist/ and dist/addons/, found ${#jars[@]}" >&2
+            printf '%s\n' "${jars[@]}" >&2
             exit 1
           fi
 
-          rm -f dist/RELEASE_NOTES.md dist/*.sha256 dist/SHA256SUMS.txt
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "${tmp_dir}"' EXIT
+          for jar in "${expected[@]}"; do
+            main_class="$(unzip -p "dist/${jar}" plugin.yml | awk '/^main:/ {print $2; exit}' | tr -d '\r"')"
+            if [ -z "${main_class}" ]; then
+              echo "Could not read main class from plugin.yml in dist/${jar}" >&2
+              exit 1
+            fi
+            class_entry="${main_class//.//}.class"
+            unzip -p "dist/${jar}" "${class_entry}" > "${tmp_dir}/Target.class"
+            if [ ! -s "${tmp_dir}/Target.class" ]; then
+              echo "Missing ${class_entry} in dist/${jar}" >&2
+              exit 1
+            fi
+            major="$(javap -v "${tmp_dir}/Target.class" | awk '/major version/ {print $3; exit}')"
+            if [ "${major}" != "65" ]; then
+              echo "Unexpected bytecode major version for ${jar}: got ${major}, expected 65 (Java 21)" >&2
+              exit 1
+            fi
+          done
+
+          rm -f dist/RELEASE_NOTES.md dist/*.sha256 dist/addons/*.sha256 dist/SHA256SUMS.txt
           (
             cd dist
-            LC_ALL=C sha256sum *.jar > /tmp/release-SHA256SUMS.txt
+            shopt -s nullglob
+            jar_files=(*.jar addons/*.jar)
+            if [ "${#jar_files[@]}" -ne 4 ]; then
+              echo "Expected 4 universal JARs when writing checksums, found ${#jar_files[@]}" >&2
+              exit 1
+            fi
+            LC_ALL=C sha256sum "${jar_files[@]}" > /tmp/release-SHA256SUMS.txt
             sha256sum -c /tmp/release-SHA256SUMS.txt
           )
 
       - name: Generate unslopped release notes with contributors and SHA-256 table
-        if: steps.target.outputs.should_release == 'true'
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -203,7 +200,6 @@ jobs:
             "${EXTRA_ARGS[@]}"
 
       - name: Publish GitHub Release
-        if: steps.target.outputs.should_release == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -211,13 +207,27 @@ jobs:
           RELEASE_TITLE: ${{ steps.target.outputs.title }}
           IS_PRERELEASE: ${{ steps.target.outputs.prerelease }}
           UPDATE_EXISTING: ${{ steps.target.outputs.update_existing }}
+          MOD_VERSION: ${{ steps.target.outputs.mod_version }}
         run: |
           set -euo pipefail
+          expected_assets=(
+            "dist/DialogAPI-${MOD_VERSION}.jar"
+            "dist/addons/DialogAPI-Skript-${MOD_VERSION}.jar"
+            "dist/addons/Oathbound-${MOD_VERSION}.jar"
+            "dist/addons/Wayfinder-${MOD_VERSION}.jar"
+          )
+          for asset in "${expected_assets[@]}"; do
+            if [ ! -f "${asset}" ]; then
+              echo "Missing release asset: ${asset}" >&2
+              exit 1
+            fi
+          done
+
           shopt -s nullglob
-          ASSETS=(dist/*.jar)
-          if [ "${#ASSETS[@]}" -ne 8 ]; then
-            echo "Expected 8 release JARs in dist/, found ${#ASSETS[@]}" >&2
-            ls -la dist/ >&2
+          ASSETS=(dist/*.jar dist/addons/*.jar)
+          if [ "${#ASSETS[@]}" -ne 4 ]; then
+            echo "Expected 4 release JARs in dist/ and dist/addons/, found ${#ASSETS[@]}" >&2
+            find dist -maxdepth 2 -type f -print >&2
             exit 1
           fi
 
@@ -260,17 +270,16 @@ jobs:
           fi
 
       - name: Upload workflow release artifacts
-        if: steps.target.outputs.should_release == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dialogapi-release-${{ steps.target.outputs.tag }}
           path: |
             dist/*.jar
+            dist/addons/*.jar
             dist/RELEASE_NOTES.md
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish release summary
-        if: steps.target.outputs.should_release == 'true'
         shell: bash
         run: cat dist/RELEASE_NOTES.md >> "${GITHUB_STEP_SUMMARY}"

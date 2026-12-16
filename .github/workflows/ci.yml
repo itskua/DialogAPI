@@ -43,12 +43,11 @@ jobs:
           java-version: "25"
           cache: gradle
 
-      - name: Build and test all Stonecutter version nodes
+      - name: Build and test all universal JARs and verify ABI
         shell: bash
-        run: chmod +x gradlew && ./gradlew chiseledTest chiseledBuild stageDist --no-daemon
+        run: chmod +x gradlew && ./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon
 
-      - name: Verify JARs, bytecode versions, and generate SHA-256 checksums
-        id: package
+      - name: Verify universal JARs, Java 21 bytecode, and SHA-256 checksums
         shell: bash
         run: |
           set -euo pipefail
@@ -57,41 +56,32 @@ jobs:
             echo "Could not read mod.version from gradle.properties" >&2
             exit 1
           fi
-          echo "version=${MOD_VERSION}" >> "${GITHUB_OUTPUT}"
 
           expected=(
-            "DialogAPI-${MOD_VERSION}+1.21.11.jar"
-            "DialogAPI-${MOD_VERSION}+26.3.jar"
-            "DialogAPI-skript-${MOD_VERSION}+1.21.11.jar"
-            "DialogAPI-skript-${MOD_VERSION}+26.3.jar"
-            "Oathbound-${MOD_VERSION}+1.21.11.jar"
-            "Oathbound-${MOD_VERSION}+26.3.jar"
-            "Wayfinder-${MOD_VERSION}+1.21.11.jar"
-            "Wayfinder-${MOD_VERSION}+26.3.jar"
+            "DialogAPI-${MOD_VERSION}.jar"
+            "addons/DialogAPI-Skript-${MOD_VERSION}.jar"
+            "addons/Oathbound-${MOD_VERSION}.jar"
+            "addons/Wayfinder-${MOD_VERSION}.jar"
           )
 
           for jar in "${expected[@]}"; do
             if [ ! -f "dist/${jar}" ]; then
               echo "Missing expected artifact: dist/${jar}" >&2
-              ls -la dist/ >&2 || true
+              find dist -maxdepth 2 -type f -print >&2 || true
               exit 1
             fi
           done
 
-          mapfile -t jars < <(find dist -maxdepth 1 -type f -name '*.jar' -printf '%f\n' | LC_ALL=C sort)
-          if [ "${#jars[@]}" -ne 8 ]; then
-            echo "Expected 8 JARs in dist/, found ${#jars[@]}" >&2
-            ls -la dist/ >&2
+          mapfile -t jars < <(find dist -type f -name '*.jar' -printf '%P\n' | LC_ALL=C sort)
+          if [ "${#jars[@]}" -ne 4 ]; then
+            echo "Expected 4 universal JARs in dist/ and dist/addons/, found ${#jars[@]}" >&2
+            printf '%s\n' "${jars[@]}" >&2
             exit 1
           fi
 
           tmp_dir="$(mktemp -d)"
           trap 'rm -rf "${tmp_dir}"' EXIT
           for jar in "${expected[@]}"; do
-            case "${jar}" in
-              *+1.21.11.jar) expected_major="65" ;;
-              *+26.3.jar) expected_major="69" ;;
-            esac
             main_class="$(unzip -p "dist/${jar}" plugin.yml | awk '/^main:/ {print $2; exit}' | tr -d '\r"')"
             if [ -z "${main_class}" ]; then
               echo "Could not read main class from plugin.yml in dist/${jar}" >&2
@@ -104,30 +94,33 @@ jobs:
               exit 1
             fi
             major="$(javap -v "${tmp_dir}/Target.class" | awk '/major version/ {print $3; exit}')"
-            if [ "${major}" != "${expected_major}" ]; then
-              echo "Unexpected bytecode major version for ${jar}: got ${major}, expected ${expected_major}" >&2
+            if [ "${major}" != "65" ]; then
+              echo "Unexpected bytecode major version for ${jar}: got ${major}, expected 65 (Java 21)" >&2
               exit 1
             fi
           done
 
           (
             cd dist
-            LC_ALL=C sha256sum *.jar > /tmp/SHA256SUMS.txt
+            shopt -s nullglob
+            jar_files=(*.jar addons/*.jar)
+            if [ "${#jar_files[@]}" -ne 4 ]; then
+              echo "Expected 4 universal JARs when writing checksums, found ${#jar_files[@]}" >&2
+              exit 1
+            fi
+            LC_ALL=C sha256sum "${jar_files[@]}" > /tmp/SHA256SUMS.txt
             sha256sum -c /tmp/SHA256SUMS.txt
           )
 
       - name: Validate unslopped release notes generator
         shell: bash
-        env:
-          REPO_NAME: ${{ github.repository }}
-          MOD_VERSION: ${{ steps.package.outputs.version }}
         run: |
           set -euo pipefail
           python3 .github/scripts/generate_release_notes.py \
-            --repo "${REPO_NAME}" \
-            --tag "v${MOD_VERSION}" \
+            --repo "${GITHUB_REPOSITORY:-itskua/DialogAPI}" \
+            --tag v1.0.0 \
             --dist-dir dist \
-            --output /tmp/release-notes-preview.md \
+            --output /tmp/release-notes-check.md \
             --no-api \
             --lint
 
@@ -150,6 +143,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dialogapi-build-${{ github.sha }}
-          path: dist/*.jar
+          path: |
+            dist/*.jar
+            dist/addons/*.jar
           if-no-files-found: error
           retention-days: 14
