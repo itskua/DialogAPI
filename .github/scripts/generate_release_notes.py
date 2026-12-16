@@ -41,6 +41,8 @@ TYPE_TO_SECTION = {
 
 PRESERVE_CASE_TOKENS = {
     "DialogAPI",
+    "DialogAPI-skript",
+    "Skript",
     "Oathbound",
     "Wayfinder",
     "Stonecutter",

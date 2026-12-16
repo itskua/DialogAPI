@@ -18,7 +18,7 @@ depend: [DialogAPI]
 
 ### Gradle (`build.gradle.kts`)
 
-The repository uses Stonecutter with three module branches (`dialogapi`, `oathbound`, and `wayfinder`) and two version nodes (`1.21.11` and `26.3`). Companion modules inside this repository depend on the matching DialogAPI node:
+The repository uses Stonecutter with four module branches (`dialogapi`, `oathbound`, `wayfinder`, and `Skript-Addons`) and two version nodes (`1.21.11` and `26.3`). Companion modules inside this repository depend on the matching DialogAPI node:
 
 ```kotlin
 dependencies {
@@ -86,6 +86,33 @@ Check `DialogAPI.isAvailable()` first if your plugin uses `softdepend: [DialogAP
 | `PixelCanvas` | `dev.kowa.dialogapi.canvas` | 2D pixel canvas (`1..992` by `1..360`), `drawSprite`, `drawBar(x, y, val, [total,] rgb)`, `drawTileGrid`, `drawDashedLine`, `drawMarker`, `drawText`, `drawMicro`, `addHitbox`, `allowedActions()`, `actionTag(action)`, `hitTest`, `compile()` |
 | `SpriteAtlas` | `dev.kowa.dialogapi.pack` | Sprite lookup (`get`, `getOrNull`, `allSprites`) and font/atlas registration |
 | `DialogFonts` | `dev.kowa.dialogapi.pack` | Text measurement and formatting (`measure`, `measureMicro`, `truncate`, `wrap`, `space`) |
+
+## Core events and session helpers
+
+DialogAPI also fires four Bukkit events in package `dev.kowa.dialogapi.api`:
+
+| Event | When it fires | Key accessors |
+| --- | --- | --- |
+| `DialogClickEvent` | When a player clicks an action in any DialogAPI menu, before built-in actions or a registered `ClickHandler` runs | `getPlayer`, `getMenuId`, `getAction`, `getState`, `getEngine`; implements `Cancellable` |
+| `DialogOpenEvent` | Before a menu is rendered and shown to a player | `getPlayer`, `getMenuId`, `getState`, `getEngine`; implementing `Cancellable` prevents the open |
+| `DialogCloseEvent` | When a player session is closed or cleaned up | `getPlayer`, `getMenuId`, `getState`, `getEngine` |
+| `DialogPackStatusEvent` | After DialogAPI records a resource pack response for a player | `getPlayer`, `getStatus`, `isLoaded`, `getEngine` |
+
+Cancelling `DialogClickEvent` stops both built-in YAML actions and a registered Java `ClickHandler`. Cancelling `DialogOpenEvent` stops the open before the session changes.
+
+`DialogEngine` exposes session helpers for integrations such as the Skript addon and scoreboard or GUI plugins:
+
+| Method | Behavior |
+| --- | --- |
+| `activeMenuId(Player)` | Returns the lower-case active menu ID, or `null` when the player has no session |
+| `sessionState(Player)` | Returns a snapshot of the active session state map, or `null` when no session is active |
+| `setSessionState(Player, String key, Object value)` | Writes one state key and immediately re-renders the active menu |
+| `removeSessionState(Player, String key)` | Removes one state key and immediately re-renders the active menu |
+| `refreshActive(Player)` | Re-renders and pushes the active menu using its current state |
+
+The `registerMenu` and `registerLiveMenu` overloads that accept `Map<String, Object> stateDefaults` and `boolean hideFooter` let Java registrations use the same default state and footer behavior as YAML menus. Existing overloads default to empty state defaults and `hideFooter = true`.
+
+For script-authored menus, see the [Skript addon guide](SKRIPT.md).
 
 ## `DialogAnimations`
 
@@ -352,7 +379,7 @@ private Dialog buildNativeFallback(Player player) {
 
 ## Reference implementations: Oathbound and Wayfinder
 
-Two plugins in this repository use DialogAPI as reference implementations: Oathbound and Wayfinder.
+Two plugins in this repository use DialogAPI as reference implementations: Oathbound and Wayfinder. The [Skript addon guide](SKRIPT.md) documents the `DialogAPI-skript` module in `Skript-Addons/`.
 
 - Oathbound is a survival class chooser. Read [`oathbound/src/main/java/dev/kowa/oathbound/OathboundPlugin.java`](../oathbound/src/main/java/dev/kowa/oathbound/OathboundPlugin.java) and [`oathbound/src/main/java/dev/kowa/oathbound/ui/OathboundMenu.java`](../oathbound/src/main/java/dev/kowa/oathbound/ui/OathboundMenu.java). `OathboundPlugin` calls `registerAssets`, `seedMenuYaml`, `registerMenu`, and `registerPrewarmer`, routes `select:<id>`, `right:overview`, `right:compare`, `oath:arm`, `oath:cooldown`, and `oath:confirm` clicks in `handleUiClick`, and opens cached dialogs via `engine.open(p, OathboundMenu.MENU_ID, Map.of(), ...)`. `OathboundMenu` registers two icon sheets (`crests.png` at 24 by 24 and `perks.png` at 16 by 16) and five panel PNGs (`cards_row_idle.png`, `card_active.png`, `panel_left.png`, `panel_right_overview.png`, `panel_right_compare.png`). It pre-warms 36 common chooser states into `DialogEngine.IndexedCache(36)`, uses `engine.getOrCompile(CacheKey, ...)` for bound and cooldown states, and builds a `DialogType.multiAction` fallback when `hasPackLoaded(player)` is `false`.
 - Wayfinder is a separate live interactive world map and radar plugin. The `wayfinder/` module uses `DialogEngine.registerLiveMenu` and `openLive` for live redraws, `DialogAnimations` for pulse and marker frames, `PixelCanvas.drawTileGrid`, `drawDashedLine`, and `drawMarker` for map rendering, and the built-in tile and map sprites described in [Custom assets and sprite atlas](CUSTOM_ASSETS.md). Its module wiring in [`wayfinder/build.gradle.kts`](../wayfinder/build.gradle.kts) shows the same Stonecutter version-node dependency pattern as Oathbound.

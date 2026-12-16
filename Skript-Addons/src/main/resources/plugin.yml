@@ -1,0 +1,7 @@
+name: DialogAPI-skript
+version: '${pluginVersion}'
+main: dev.kowa.dialogapi.skript.DialogApiSkriptPlugin
+api-version: '${apiVersion}'
+authors: [kowa]
+description: Skript addon for authoring and opening DialogAPI menus from scripts.
+depend: [DialogAPI, Skript]

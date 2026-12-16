@@ -1,6 +1,7 @@
 package dev.kowa.dialogapi;
 
 import dev.kowa.dialogapi.api.DialogEngine;
+import dev.kowa.dialogapi.api.DialogPackStatusEvent;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import io.papermc.paper.connection.PlayerGameConnection;
 import io.papermc.paper.dialog.DialogResponseView;
@@ -55,8 +56,8 @@ public final class DialogApiPlugin extends JavaPlugin implements Listener {
     public void onPackStatus(PlayerResourcePackStatusEvent e) {
         if (engine.packHost() != null && !engine.packHost().matchesPackUuid(e.getID())) return;
         switch (e.getStatus()) {
-            case SUCCESSFULLY_LOADED -> engine.markPackLoaded(e.getPlayer().getUniqueId(), true);
-            case DECLINED, FAILED_DOWNLOAD, FAILED_RELOAD, INVALID_URL, DISCARDED -> engine.markPackLoaded(e.getPlayer().getUniqueId(), false);
+            case SUCCESSFULLY_LOADED -> { engine.markPackLoaded(e.getPlayer().getUniqueId(), true); Bukkit.getPluginManager().callEvent(new DialogPackStatusEvent(e.getPlayer(), e.getStatus(), true, engine)); }
+            case DECLINED, FAILED_DOWNLOAD, FAILED_RELOAD, INVALID_URL, DISCARDED -> { engine.markPackLoaded(e.getPlayer().getUniqueId(), false); Bukkit.getPluginManager().callEvent(new DialogPackStatusEvent(e.getPlayer(), e.getStatus(), false, engine)); }
             default -> {}
         }
     }
