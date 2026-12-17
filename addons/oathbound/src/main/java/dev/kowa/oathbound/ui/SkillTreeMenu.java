@@ -2,6 +2,7 @@ package dev.kowa.oathbound.ui;
 
 import dev.kowa.dialogapi.animation.DialogAnimations;
 import dev.kowa.dialogapi.api.DialogEngine;
+import dev.kowa.dialogapi.api.DialogTheme;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.canvas.PixelCanvas.Align;
 import dev.kowa.dialogapi.pack.DialogFonts;
@@ -28,8 +29,12 @@ public final class SkillTreeMenu {
     public static final String MENU_ID = "skilltree";
     public static final String DEFAULT_FEEDBACK = "CLICK A NODE TO INSPECT";
     private static final int PULSE_PERIOD = 16;
-    private static final int PRIMARY = 0xF4F6FA, SECONDARY = 0xB8C0D6, MUTED = 0x7A839E, DIM = 0x4E566E,
-        POS = 0x52D17B, NEG = 0xE06C75, WARN = 0xE8A855, BLOCKED_ICON = 0x7A4A52, BLOCKED_LINK = 0x8E3A44;
+    private static final int PRIMARY = DialogTheme.TEXT_PRIMARY, SECONDARY = DialogTheme.TEXT_SECONDARY,
+        MUTED = DialogTheme.TEXT_MUTED, DIM = DialogTheme.TEXT_DIM, POS = DialogTheme.ACCENT_GREEN,
+        NEG = DialogTheme.ACCENT_RED, WARN = DialogTheme.ACCENT_GOLD, CYAN = DialogTheme.ACCENT_CYAN,
+        CYAN_SOFT = DialogTheme.ACCENT_CYAN_SOFT, GREEN_SOFT = DialogTheme.ACCENT_GREEN_SOFT,
+        GOLD_SOFT = DialogTheme.ACCENT_GOLD_SOFT, BLOCKED_ICON = DialogTheme.ACCENT_RED_MUTED,
+        BLOCKED_LINK = DialogTheme.ACCENT_RED, LOCKED_LINK = 0x5A6582;
 
     public static final class Session {
         public String selectedNodeId;
@@ -121,8 +126,7 @@ public final class SkillTreeMenu {
         int earned = Math.max(0, earnedPoints);
         int spent = SkillTreeEngine.spentPoints(def, eff);
         int avail = Math.max(0, earned - spent);
-        int accent = def.accentRgb(), secondary = def.secondaryRgb();
-        int pulse = DialogAnimations.pulseColor(accent, secondary, tick, PULSE_PERIOD);
+        int accent = def.accentRgb();
         PixelCanvas c = new PixelCanvas(atlas, OathboundAssets.CANVAS_WIDTH, OathboundAssets.CANVAS_HEIGHT);
 
         // --- Header (y 4..30) ---
@@ -133,17 +137,20 @@ public final class SkillTreeMenu {
         String ptsText = "POINTS: " + avail + "/" + earned;
         int ptsW = 8 + 4 + DialogFonts.measureMicro(ptsText);
         int ptsStartX = OathboundAssets.ST_POINTS_X + (OathboundAssets.ST_POINTS_W - ptsW) / 2;
-        c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_SPARK, tick), ptsStartX, 14,
-            DialogAnimations.pulseColor(accent, 0xFFFFFF, tick, PULSE_PERIOD));
-        c.drawMicro(ptsText, ptsStartX + 12, 15, pulse, true, Align.LEFT);
+        int ptsCol = avail > 0 ? POS : MUTED;
+        int ptsSparkCol = avail > 0 ? DialogAnimations.pulseColor(POS, 0xFFFFFF, tick, PULSE_PERIOD) : MUTED;
+        c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_SPARK, tick), ptsStartX, 14, ptsSparkCol);
+        c.drawMicro(ptsText, ptsStartX + 12, 15, ptsCol, true, Align.LEFT);
         c.drawSprite(OathboundAssets.ST_BTN_SM, OathboundAssets.ST_BTN_CLASS_X, OathboundAssets.ST_BTN_SM_Y, 0xFFFFFF);
-        c.drawMicro("CLASS", OathboundAssets.ST_BTN_CLASS_X + OathboundAssets.ST_BTN_SM_W / 2, 15, PRIMARY, true, Align.CENTER);
+        c.drawMicro("◀ CLASS", OathboundAssets.ST_BTN_CLASS_X + OathboundAssets.ST_BTN_SM_W / 2, 15, CYAN, true, Align.CENTER);
         c.drawSprite(OathboundAssets.ST_BTN_SM, OathboundAssets.ST_BTN_RESPEC_X, OathboundAssets.ST_BTN_SM_Y, 0xFFFFFF);
-        int respecW = 8 + 3 + DialogFonts.measureMicro("RESPEC");
+        String respecLabel = s.respecArmed ? "CONFIRM!" : "RESPEC";
+        int respecW = 8 + 3 + DialogFonts.measureMicro(respecLabel);
         int respecStartX = OathboundAssets.ST_BTN_RESPEC_X + (OathboundAssets.ST_BTN_SM_W - respecW) / 2;
-        c.drawSprite(OathboundAssets.ST_ICO_RESPEC, respecStartX, 14, s.respecArmed ? WARN : NEG);
-        c.drawMicro("RESPEC", respecStartX + 11, 15, s.respecArmed ? WARN : PRIMARY, true, Align.LEFT);
-        c.drawSprite("ico_close", 653, 14, 0xF4F6FA);
+        int respecIconCol = s.respecArmed ? DialogAnimations.pulseColor(WARN, NEG, tick, PULSE_PERIOD) : NEG;
+        c.drawSprite(OathboundAssets.ST_ICO_RESPEC, respecStartX, 14, respecIconCol);
+        c.drawMicro(respecLabel, respecStartX + 11, 15, s.respecArmed ? WARN : NEG, true, Align.LEFT);
+        c.drawSprite("ico_close", 653, 14, PRIMARY);
 
         // --- 3-Path Branch Bar (y 36..68) ---
         c.drawSprite(OathboundAssets.ST_BRANCH_BAR, OathboundAssets.ST_BRANCH_BAR_X, OathboundAssets.ST_BRANCH_BAR_Y, 0xFFFFFF);
@@ -157,11 +164,13 @@ public final class SkillTreeMenu {
             boolean isActive = active.contains(i);
             boolean branchBlocked = SkillTreeEngine.isBranchBlocked(def, eff, i);
             if (isPrimary || isActive) {
-                int tint = isPrimary ? pulse : DialogAnimations.lerpColor(accent, 0x5A6078, 0.35);
+                int tint = isPrimary
+                    ? DialogAnimations.pulseColor(WARN, GOLD_SOFT, tick, PULSE_PERIOD)
+                    : DialogAnimations.lerpColor(POS, 0x245C42, 0.25);
                 c.drawSprite(OathboundAssets.ST_BRANCH_ACTIVE, bx, OathboundAssets.ST_BRANCH_BAY_Y, tint);
             }
-            String status = isPrimary ? "PRIMARY" : (isActive ? "ACTIVE" : (branchBlocked ? "LOCKED" : "OPEN"));
-            int statusCol = isPrimary ? pulse : (isActive ? accent : (branchBlocked ? NEG : MUTED));
+            String status = isPrimary ? "★ PRIMARY" : (isActive ? "▶ ACTIVE" : (branchBlocked ? "LOCKED" : "OPEN"));
+            int statusCol = isPrimary ? WARN : (isActive ? POS : (branchBlocked ? NEG : MUTED));
             int iconTint = branchBlocked ? MUTED : (isActive ? 0xFFFFFF : SECONDARY);
             c.drawSprite(branch.iconSpriteId(), bx + OathboundAssets.ST_BRANCH_ICON_OFFSET_X, 44, iconTint);
             c.drawMicro(branch.name().toUpperCase(Locale.ROOT), bx + 31, 43, isPrimary || isActive ? PRIMARY : SECONDARY, true, Align.LEFT);
@@ -172,10 +181,12 @@ public final class SkillTreeMenu {
                 SkillNode bn = j < bNodes.size() ? bNodes.get(j) : null;
                 boolean unl = bn != null && SkillTreeEngine.isUnlocked(def, eff, bn.id());
                 boolean pipBlocked = branchBlocked || (bn != null && SkillTreeEngine.isNodeBlocked(def, eff, bn));
+                NodeState bnState = bn == null ? null : SkillTreeEngine.state(def, eff, earned, bn.id());
                 int pipCol;
-                if (unl) pipCol = DialogAnimations.pulseColor(accent, secondary, tick + j * 2L, PULSE_PERIOD);
-                else if (pipBlocked) pipCol = 0x3A2228;
-                else pipCol = 0x2B3246;
+                if (unl) pipCol = DialogAnimations.pulseColor(POS, GREEN_SOFT, tick + j * 2L, PULSE_PERIOD);
+                else if (bnState == NodeState.AVAILABLE) pipCol = 0x285A70;
+                else if (pipBlocked) pipCol = 0x4A252D;
+                else pipCol = 0x2D354A;
                 int[] row = {pipCol, pipCol, pipCol, pipCol, pipCol, pipCol};
                 c.drawTileGrid(pipX, OathboundAssets.ST_BRANCH_PIP_Y, 6, 1, 4, row);
             }
@@ -185,7 +196,8 @@ public final class SkillTreeMenu {
         c.drawSprite(OathboundAssets.ST_GRAPH_PANEL, OathboundAssets.ST_GRAPH_X, OathboundAssets.ST_GRAPH_Y, 0xFFFFFF);
         String[] tierLabels = {"ROOT", "TIER I", "TIER II", "TIER III", "KEYSTONE"};
         for (int i = 0; i < 5; i++) {
-            c.drawMicro(tierLabels[i], OathboundAssets.tierCenterX(i), OathboundAssets.ST_TIER_HEADER_Y, MUTED, false, Align.CENTER);
+            c.drawMicro(tierLabels[i], OathboundAssets.tierCenterX(i), OathboundAssets.ST_TIER_HEADER_Y,
+                i == 4 ? WARN : MUTED, false, Align.CENTER);
         }
 
         // Animated flowing connector beads (AABB-trimmed so beads never clip any 24x24 node box)
@@ -197,7 +209,7 @@ public final class SkillTreeMenu {
             NodeState childState = SkillTreeEngine.state(def, eff, earned, child.id());
             int[][] pts = connectorBeadPoints(parent.cx(), parent.cy(), child.cx(), child.cy());
             for (int step = 0; step < pts.length; step++) {
-                drawLinkBead(c, parentUnlocked, childUnlocked, childState, pts[step][0], pts[step][1], step, accent, secondary, tick, pulse);
+                drawLinkBead(c, parentUnlocked, childUnlocked, childState, pts[step][0], pts[step][1], step, tick);
             }
         }
 
@@ -207,31 +219,11 @@ public final class SkillTreeMenu {
             int nx = node.cx() - 12, ny = node.cy() - 12;
             boolean key = node.isRoot() || node.keystone() || node.tier() == 4;
             int sway = (Math.max(0, node.branchIndex()) + 1) * 2;
-            String frameId;
-            int frameTint;
-            switch (state) {
-                case UNLOCKED -> {
-                    frameId = OathboundAssets.frame(key ? OathboundAssets.ST_KEYSTONE_UNLOCKED_ANIM : OathboundAssets.ST_NODE_UNLOCKED_ANIM, tick + sway);
-                    frameTint = DialogAnimations.pulseColor(accent, secondary, tick + sway, PULSE_PERIOD);
-                }
-                case AVAILABLE -> {
-                    frameId = OathboundAssets.frame(key ? OathboundAssets.ST_KEYSTONE_AVAIL_ANIM : OathboundAssets.ST_NODE_AVAIL_ANIM, tick + sway);
-                    frameTint = DialogAnimations.pulseColor(accent, secondary, tick + sway, PULSE_PERIOD);
-                }
-                case BLOCKED -> { frameId = key ? OathboundAssets.ST_KEYSTONE_BLOCKED : OathboundAssets.ST_NODE_BLOCKED; frameTint = 0xFFFFFF; }
-                default -> { frameId = key ? OathboundAssets.ST_KEYSTONE_LOCKED : OathboundAssets.ST_NODE_LOCKED; frameTint = 0xFFFFFF; }
-            }
-            c.drawSprite(frameId, nx, ny, frameTint);
-            int iconTint = switch (state) {
-                case UNLOCKED -> 0xFFFFFF;
-                case AVAILABLE -> pulse;
-                case BLOCKED -> BLOCKED_ICON;
-                default -> MUTED;
-            };
-            c.drawSprite(node.iconSpriteId(), node.cx() - 8, node.cy() - 8, iconTint);
+            c.drawSprite(nodeFrameId(key, state, tick + sway), nx, ny, nodeFrameTint(state, tick + sway));
+            c.drawSprite(node.iconSpriteId(), node.cx() - 8, node.cy() - 8, nodeIconTint(state));
             if (node.id().equals(s.selectedNodeId)) {
                 c.drawSprite(OathboundAssets.frame(OathboundAssets.ST_NODE_SELECTED_ANIM, tick), nx, ny,
-                    DialogAnimations.pulseColor(accent, 0xFFFFFF, tick, PULSE_PERIOD));
+                    DialogAnimations.pulseColor(GOLD_SOFT, 0xFFFFFF, tick, PULSE_PERIOD));
             }
         }
 
@@ -241,44 +233,31 @@ public final class SkillTreeMenu {
         if (selNode == null) selNode = def.root() != null ? def.root() : def.nodes().getFirst();
         NodeState selState = SkillTreeEngine.state(def, eff, earned, selNode.id());
         boolean selKey = selNode.isRoot() || selNode.keystone() || selNode.tier() == 4;
-        String selFrameId;
-        int selFrameTint;
-        switch (selState) {
-            case UNLOCKED -> { selFrameId = OathboundAssets.frame(selKey ? OathboundAssets.ST_KEYSTONE_UNLOCKED_ANIM : OathboundAssets.ST_NODE_UNLOCKED_ANIM, tick); selFrameTint = pulse; }
-            case AVAILABLE -> { selFrameId = OathboundAssets.frame(selKey ? OathboundAssets.ST_KEYSTONE_AVAIL_ANIM : OathboundAssets.ST_NODE_AVAIL_ANIM, tick); selFrameTint = pulse; }
-            case BLOCKED -> { selFrameId = selKey ? OathboundAssets.ST_KEYSTONE_BLOCKED : OathboundAssets.ST_NODE_BLOCKED; selFrameTint = 0xFFFFFF; }
-            default -> { selFrameId = selKey ? OathboundAssets.ST_KEYSTONE_LOCKED : OathboundAssets.ST_NODE_LOCKED; selFrameTint = 0xFFFFFF; }
-        }
-        c.drawSprite(selFrameId, OathboundAssets.ST_INSP_NODE_FRAME_X, OathboundAssets.ST_INSP_NODE_FRAME_Y, selFrameTint);
-        int selIconTint = switch (selState) {
-            case UNLOCKED -> 0xFFFFFF;
-            case AVAILABLE -> pulse;
-            case BLOCKED -> BLOCKED_ICON;
-            default -> MUTED;
-        };
-        c.drawSprite(selNode.iconSpriteId(), OathboundAssets.ST_INSP_NODE_ICON_X, OathboundAssets.ST_INSP_NODE_ICON_Y, selIconTint);
+        c.drawSprite(nodeFrameId(selKey, selState, tick), OathboundAssets.ST_INSP_NODE_FRAME_X, OathboundAssets.ST_INSP_NODE_FRAME_Y, nodeFrameTint(selState, tick));
+        c.drawSprite(selNode.iconSpriteId(), OathboundAssets.ST_INSP_NODE_ICON_X, OathboundAssets.ST_INSP_NODE_ICON_Y, nodeIconTint(selState));
         c.drawText(DialogFonts.truncate(selNode.name(), 144, true), OathboundAssets.ST_INSP_TITLE_X, OathboundAssets.ST_INSP_TITLE_Y, PRIMARY, true, true, Align.LEFT);
         String branchName = selNode.branchIndex() >= 0 && def.branch(selNode.branchIndex()) != null
             ? def.branch(selNode.branchIndex()).name().toUpperCase(Locale.ROOT)
             : (selNode.isSynergyBridge() ? "SYNERGY" : "ORIGIN");
         c.drawMicro(tierLabel(selNode) + " · " + branchName, OathboundAssets.ST_INSP_TITLE_X, OathboundAssets.ST_INSP_SUBTITLE_Y, MUTED, true, Align.LEFT);
 
-        String badgeText;
+        String badgeText, badgeIcon;
         int badgeCol;
         switch (selState) {
-            case UNLOCKED -> { badgeText = "UNLOCKED"; badgeCol = POS; }
-            case AVAILABLE -> { badgeText = "AVAILABLE (" + selNode.cost() + " PT)"; badgeCol = pulse; }
-            case INSUFFICIENT_POINTS -> { badgeText = "NEED POINTS"; badgeCol = WARN; }
-            case BLOCKED -> { badgeText = "PATH LOCKED"; badgeCol = NEG; }
-            default -> { badgeText = "REQUIRES PREREQ"; badgeCol = SECONDARY; }
+            case UNLOCKED -> { badgeText = "UNLOCKED"; badgeCol = POS; badgeIcon = OathboundAssets.ST_ICO_CHECK; }
+            case AVAILABLE -> { badgeText = "AVAILABLE (" + selNode.cost() + " PT)"; badgeCol = CYAN; badgeIcon = OathboundAssets.ST_ICO_STAR; }
+            case INSUFFICIENT_POINTS -> { badgeText = "NEED POINTS"; badgeCol = WARN; badgeIcon = OathboundAssets.ST_ICO_LOCK; }
+            case BLOCKED -> { badgeText = "PATH LOCKED"; badgeCol = NEG; badgeIcon = OathboundAssets.ST_ICO_BLOCKED; }
+            default -> { badgeText = "REQUIRES PREREQ"; badgeCol = MUTED; badgeIcon = OathboundAssets.ST_ICO_LOCK; }
         }
         // Neon's st_inspector_panel already includes the sculpted status badge tray at (476, 128, 184x18).
         int[] badgePip = {badgeCol & 0xFFFFFF, badgeCol & 0xFFFFFF, badgeCol & 0xFFFFFF};
         c.drawTileGrid(480, 131, 1, 3, 4, badgePip);
-        c.drawMicro(badgeText, 488, 134, badgeCol, false, Align.LEFT);
+        c.drawSprite(badgeIcon, 487, 133, badgeCol);
+        c.drawMicro(badgeText, 498, 134, badgeCol, false, Align.LEFT);
 
         // Padded Effect/Lore card inside st_inspector_panel (476..660, 156..232, divider at y=172)
-        c.drawMicro("EFFECT & BONUSES", 484, 162, MUTED, false, Align.LEFT);
+        c.drawMicro("EFFECT & BONUSES", 484, 162, CYAN, false, Align.LEFT);
         List<String> effectLines = DialogFonts.wrap(selNode.description(), 168, false);
         for (int i = 0; i < effectLines.size(); i++) {
             int y = 177 + i * 9;
@@ -305,22 +284,27 @@ public final class SkillTreeMenu {
 
         // Bottom CTA button (184x24 at 476, 286)
         if (selState == NodeState.AVAILABLE) {
-            c.drawSprite(OathboundAssets.frame(OathboundAssets.ST_BTN_CTA_ANIM, tick), OathboundAssets.ST_INSP_CTA_X, OathboundAssets.ST_INSP_CTA_Y, pulse);
+            c.drawSprite(OathboundAssets.frame(OathboundAssets.ST_BTN_CTA_ANIM, tick), OathboundAssets.ST_INSP_CTA_X, OathboundAssets.ST_INSP_CTA_Y,
+                DialogAnimations.pulseColor(CYAN, CYAN_SOFT, tick, PULSE_PERIOD));
             c.drawText("UNLOCK (" + selNode.cost() + " PT)", 568, 294, 0x0B0D12, true, false, Align.CENTER);
         } else {
             c.drawSprite(OathboundAssets.ST_BTN_CTA_IDLE, OathboundAssets.ST_INSP_CTA_X, OathboundAssets.ST_INSP_CTA_Y, 0xFFFFFF);
-            String label;
+            String label, icon;
             int col;
             switch (selState) {
-                case UNLOCKED -> { label = "UNLOCKED"; col = POS; }
-                case BLOCKED -> { label = "PATH LOCKED"; col = NEG; }
-                case INSUFFICIENT_POINTS -> { label = "NEED POINTS"; col = WARN; }
-                default -> { label = "LOCKED"; col = MUTED; }
+                case UNLOCKED -> { label = "UNLOCKED"; col = POS; icon = OathboundAssets.ST_ICO_CHECK; }
+                case BLOCKED -> { label = "PATH LOCKED"; col = NEG; icon = OathboundAssets.ST_ICO_BLOCKED; }
+                case INSUFFICIENT_POINTS -> { label = "NEED POINTS"; col = WARN; icon = OathboundAssets.ST_ICO_LOCK; }
+                default -> { label = "LOCKED"; col = MUTED; icon = OathboundAssets.ST_ICO_LOCK; }
             }
-            c.drawText(label, 568, 294, col, true, true, Align.CENTER);
+            int totalW = 8 + 4 + DialogFonts.measure(label, true);
+            int startX = OathboundAssets.ST_INSP_CTA_X + (OathboundAssets.ST_INSP_CTA_W - totalW) / 2;
+            c.drawSprite(icon, startX, 294, col);
+            c.drawText(label, startX + 12, 294, col, true, true, Align.LEFT);
         }
         if (s.feedback != null && !s.feedback.isBlank()) {
-            c.drawMicro(s.feedback, OathboundAssets.ST_INSP_FEEDBACK_X, OathboundAssets.ST_INSP_FEEDBACK_Y, s.feedbackRgb, false, Align.CENTER);
+            c.drawMicro(DialogFonts.truncateMicro(s.feedback, OathboundAssets.ST_INSP_FEEDBACK_W),
+                OathboundAssets.ST_INSP_FEEDBACK_X, OathboundAssets.ST_INSP_FEEDBACK_Y, s.feedbackRgb, false, Align.CENTER);
         }
 
         // --- Hitboxes (every skilltree hitbox prefixed st_hit_) ---
@@ -338,19 +322,47 @@ public final class SkillTreeMenu {
     }
 
     private static void drawLinkBead(PixelCanvas c, boolean parentUnlocked, boolean childUnlocked,
-                                     NodeState childState, int px, int py, int step,
-                                     int accent, int secondary, long tick, int pulse) {
+                                     NodeState childState, int px, int py, int step, long tick) {
         if (parentUnlocked && childUnlocked) {
             String sprite = OathboundAssets.frame(OathboundAssets.ST_LINK_ACTIVE_ANIM, tick + step);
-            int tint = DialogAnimations.pulseColor(accent, secondary, tick + step, PULSE_PERIOD);
+            int tint = DialogAnimations.pulseColor(POS, GREEN_SOFT, tick + step, PULSE_PERIOD);
             c.drawMarker(sprite, px, py, tint);
         } else if (parentUnlocked && childState == NodeState.AVAILABLE) {
-            c.drawMarker(OathboundAssets.ST_LINK_AVAIL, px, py, pulse);
+            int tint = DialogAnimations.pulseColor(CYAN, CYAN_SOFT, tick + step, PULSE_PERIOD);
+            c.drawMarker(OathboundAssets.ST_LINK_AVAIL, px, py, tint);
+        } else if (parentUnlocked && childState == NodeState.INSUFFICIENT_POINTS) {
+            c.drawMarker(OathboundAssets.ST_LINK_AVAIL, px, py, WARN);
         } else if (childState == NodeState.BLOCKED) {
             c.drawMarker(OathboundAssets.ST_LINK_BLOCKED, px, py, BLOCKED_LINK);
         } else {
-            c.drawMarker(OathboundAssets.ST_LINK_LOCKED, px, py, DIM);
+            c.drawMarker(OathboundAssets.ST_LINK_LOCKED, px, py, LOCKED_LINK);
         }
+    }
+
+    private static String nodeFrameId(boolean key, NodeState state, long tick) {
+        return switch (state) {
+            case UNLOCKED -> OathboundAssets.frame(key ? OathboundAssets.ST_KEYSTONE_UNLOCKED_ANIM : OathboundAssets.ST_NODE_UNLOCKED_ANIM, tick);
+            case AVAILABLE -> OathboundAssets.frame(key ? OathboundAssets.ST_KEYSTONE_AVAIL_ANIM : OathboundAssets.ST_NODE_AVAIL_ANIM, tick);
+            case BLOCKED -> key ? OathboundAssets.ST_KEYSTONE_BLOCKED : OathboundAssets.ST_NODE_BLOCKED;
+            case INSUFFICIENT_POINTS, LOCKED -> key ? OathboundAssets.ST_KEYSTONE_LOCKED : OathboundAssets.ST_NODE_LOCKED;
+        };
+    }
+
+    private static int nodeFrameTint(NodeState state, long tick) {
+        return switch (state) {
+            case UNLOCKED -> DialogAnimations.pulseColor(POS, GREEN_SOFT, tick, PULSE_PERIOD);
+            case AVAILABLE -> DialogAnimations.pulseColor(CYAN, CYAN_SOFT, tick, PULSE_PERIOD);
+            default -> 0xFFFFFF;
+        };
+    }
+
+    private static int nodeIconTint(NodeState state) {
+        return switch (state) {
+            case UNLOCKED, AVAILABLE -> 0xFFFFFF;
+            case INSUFFICIENT_POINTS -> WARN;
+            case BLOCKED -> BLOCKED_ICON;
+            case LOCKED -> MUTED;
+        };
     }
 
     private static List<String> wrapMicro(String text, int maxWidth) {

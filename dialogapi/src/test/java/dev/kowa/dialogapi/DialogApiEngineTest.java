@@ -4,12 +4,14 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.kowa.dialogapi.api.DialogTheme;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.DialogFonts;
 import dev.kowa.dialogapi.pack.PackIO;
 import dev.kowa.dialogapi.pack.ResourcePackBuilder;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
@@ -159,18 +161,141 @@ class DialogApiEngineTest {
         Map<String, Object> stHome = new HashMap<>(welcome.stateDefaults());
         stHome.put("player", "Kowa");
         PixelCanvas cHome = welcome.render(a.atlas(), stHome);
-        assertEquals("set_state:tab=guide", cHome.hitTest(150, 48));
-        assertEquals("close", cHome.hitTest(150, 130));
+        assertEquals("set_state:tab=home", cHome.hitTest(100, 50), "Overview tab hitbox must request tab=home");
+        assertEquals("set_state:tab=guide", cHome.hitTest(200, 50), "Quick Guide tab hitbox must request tab=guide");
+        assertEquals("set_state:tab=guide", cHome.hitTest(102, 160), "Home primary action must advance to guide");
+        assertEquals("close", cHome.hitTest(350, 20), "Top-right close button hitbox");
+        assertEquals("close", cHome.hitTest(278, 160), "Bottom CLOSE MENU hitbox");
         Component compiled = cHome.compile();
         String plain = PlainTextComponentSerializer.plainText().serialize(compiled);
         assertFalse(plain.contains(" "), "Compiled plain_message must contain zero breakable ASCII spaces");
         String json = GsonComponentSerializer.gson().serialize(compiled);
-        assertFalse(json.contains("hover_event"));
+        assertFalse(json.contains("hover_event"), "welcome.yml must emit zero hover_event");
+
+        Map<String, Object> stGuide = new HashMap<>(welcome.stateDefaults());
+        stGuide.put("tab", "guide");
+        stGuide.put("player", "Kowa");
+        PixelCanvas cGuide = welcome.render(a.atlas(), stGuide);
+        assertNotEquals(cHome.fastSignature(), cGuide.fastSignature(), "tab=guide must render a distinct canvas");
+        assertEquals("set_state:tab=home", cGuide.hitTest(100, 50));
+        assertEquals("set_state:tab=guide", cGuide.hitTest(200, 50));
+        assertEquals("set_state:tab=home", cGuide.hitTest(102, 160), "Guide primary action must return to overview");
+        assertEquals("close", cGuide.hitTest(350, 20));
+        Component compiledGuide = cGuide.compile();
+        String plainGuide = PlainTextComponentSerializer.plainText().serialize(compiledGuide);
+        assertFalse(plainGuide.contains(" "), "Guide plain_message must contain zero breakable ASCII spaces");
+        String jsonGuide = GsonComponentSerializer.gson().serialize(compiledGuide);
+        assertFalse(jsonGuide.contains("hover_event"), "welcome.yml guide tab must emit zero hover_event");
 
         // Verify custom_shop hitbox & bar rendering
         PixelCanvas cShop = customMenu.render(a.atlas(), Map.of("lvl", 7));
         assertEquals("callback:buy_vip", cShop.hitTest(30, 20));
         assertFalse(PlainTextComponentSerializer.plainText().serialize(cShop.compile()).contains(" "));
+    }
+
+    @Test
+    void dialogThemeTokensAndExampleMenusRenderWithCursorConservation() throws Exception {
+        // DialogTheme token integrity
+        assertEquals(0x0B0D12, DialogTheme.BG);
+        assertEquals(0x11141C, DialogTheme.SURFACE);
+        assertEquals(0x141822, DialogTheme.SURFACE_ALT);
+        assertEquals(0x181D29, DialogTheme.SURFACE_ELEVATED);
+        assertEquals(0x0D1017, DialogTheme.SURFACE_RECESS);
+        assertEquals(0x1E2433, DialogTheme.SHEEN);
+        assertEquals(0x252C3E, DialogTheme.BORDER);
+        assertEquals(0x2F3952, DialogTheme.BORDER_STRONG);
+        assertEquals(0x4CC9F0, DialogTheme.BORDER_ACTIVE);
+        assertEquals(0x22293B, DialogTheme.DIVIDER);
+        assertEquals(0xF4F6FA, DialogTheme.TEXT_PRIMARY);
+        assertEquals(0xC4CCE0, DialogTheme.TEXT_SECONDARY);
+        assertEquals(0x8C96B2, DialogTheme.TEXT_MUTED);
+        assertEquals(0x677290, DialogTheme.TEXT_DIM);
+        assertEquals(0x0B0D12, DialogTheme.TEXT_ON_ACCENT);
+        assertEquals(0x4CC9F0, DialogTheme.ACCENT_CYAN);
+        assertEquals(0x8EE2FB, DialogTheme.ACCENT_CYAN_SOFT);
+        assertEquals(0x52D17B, DialogTheme.ACCENT_GREEN);
+        assertEquals(0x8CE8A8, DialogTheme.ACCENT_GREEN_SOFT);
+        assertEquals(0xE8A855, DialogTheme.ACCENT_GOLD);
+        assertEquals(0xF5C97B, DialogTheme.ACCENT_GOLD_SOFT);
+        assertEquals(0xE06C75, DialogTheme.ACCENT_RED);
+        assertEquals(0x8E3A44, DialogTheme.ACCENT_RED_DARK);
+        assertEquals(0xA85560, DialogTheme.ACCENT_RED_MUTED);
+        assertEquals(4, DialogTheme.SPACE_XS);
+        assertEquals(8, DialogTheme.SPACE_SM);
+        assertEquals(12, DialogTheme.SPACE_MD);
+        assertEquals(16, DialogTheme.SPACE_LG);
+        assertEquals(18, DialogTheme.BTN_H_SM);
+        assertEquals(20, DialogTheme.BTN_H_MD);
+        assertEquals(24, DialogTheme.BTN_H_LG);
+        assertEquals(18, DialogTheme.CLOSE_BTN_SIZE);
+        assertEquals("#0B0D12", DialogTheme.hex(DialogTheme.BG));
+        assertEquals("#4CC9F0", DialogTheme.hex(DialogTheme.ACCENT_CYAN));
+        assertEquals("#123456", DialogTheme.hex(0xFF123456));
+        assertEquals("#FFFFFF", DialogTheme.hex(0xFFFFFF));
+        assertEquals(0xFF4CC9F0, DialogTheme.argb(DialogTheme.ACCENT_CYAN));
+        assertEquals(0xFF0B0D12, DialogTheme.argb(DialogTheme.BG));
+        assertEquals(0xFFFFFFFF, DialogTheme.argb(0x00FFFFFF));
+
+        // Examples: loading + rendering + cursor conservation + zero spaces
+        YamlMenu showcase = YamlMenu.load(exampleMenuPath("rework_showcase.yml"));
+        YamlMenu sub = YamlMenu.load(exampleMenuPath("rework_sub.yml"));
+        ResourcePackBuilder.BuiltPack built = ResourcePackBuilder.build(
+            ResourcePackBuilder.Options.defaults(), null,
+            List.of(showcase::contributeToAtlas, sub::contributeToAtlas), Map.of());
+        CanvasAndFontPropertiesTest.FontSimulator sim = CanvasAndFontPropertiesTest.FontSimulator.fromPackZip(built.zipBytes());
+
+        Map<String, Object> stShowcase = new HashMap<>(showcase.stateDefaults());
+        stShowcase.put("player", "Kowa");
+        PixelCanvas showcaseCanvas = showcase.render(built.atlas(), stShowcase);
+        Component showcaseCompiled = showcaseCanvas.compile();
+        String showcasePlain = plainTextWithoutObjects(showcaseCompiled);
+        assertFalse(showcasePlain.contains(" "), "rework_showcase must contain zero breakable ASCII spaces");
+        sim.verifyCanvas(showcaseCanvas, showcaseCompiled);
+        assertEquals("push_menu:rework_sub", showcaseCanvas.hitTest(594, 22));
+        assertEquals("close", showcaseCanvas.hitTest(650, 20));
+        assertEquals("set_state:load=4", showcaseCanvas.hitTest(390, 80));
+        assertEquals("set_state:load=9;message:<green>Slider state updated</green>", showcaseCanvas.hitTest(420, 80));
+        assertEquals("set_state:tab=ALPHA", showcaseCanvas.hitTest(30, 190));
+        assertEquals("set_state:tab=ZETA", showcaseCanvas.hitTest(460, 240));
+
+        Map<String, Object> stShowcaseSubmitted = new HashMap<>(stShowcase);
+        stShowcaseSubmitted.put("submitted", true);
+        stShowcaseSubmitted.put("hero_val", "Aria");
+        stShowcaseSubmitted.put("load", 4);
+        PixelCanvas submittedCanvas = showcase.render(built.atlas(), stShowcaseSubmitted);
+        Component submittedCompiled = submittedCanvas.compile();
+        assertFalse(plainTextWithoutObjects(submittedCompiled).contains(" "));
+        sim.verifyCanvas(submittedCanvas, submittedCompiled);
+
+        Map<String, Object> stSub = new HashMap<>(sub.stateDefaults());
+        PixelCanvas subCanvas = sub.render(built.atlas(), stSub);
+        Component subCompiled = subCanvas.compile();
+        String subPlain = plainTextWithoutObjects(subCompiled);
+        assertFalse(subPlain.contains(" "), "rework_sub must contain zero breakable ASCII spaces");
+        sim.verifyCanvas(subCanvas, subCompiled);
+        assertEquals("back", subCanvas.hitTest(47, 22));
+        assertEquals("close", subCanvas.hitTest(433, 22));
+        assertEquals("set_state:sfx=off;set_state:feedback=UI CLICK SFX MUTED", subCanvas.hitTest(187, 77));
+        assertEquals("back", subCanvas.hitTest(122, 215));
+        assertEquals("push_menu:rework_sub", showcaseCanvas.hitTest(330, 115));
+    }
+
+    private static String plainTextWithoutObjects(Component component) {
+        StringBuilder sb = new StringBuilder();
+        appendPlainWithoutObjects(component, sb);
+        return sb.toString();
+    }
+
+    private static void appendPlainWithoutObjects(Component component, StringBuilder sb) {
+        if (component instanceof TextComponent text) sb.append(text.content());
+        for (Component child : component.children()) appendPlainWithoutObjects(child, sb);
+    }
+
+    private static Path exampleMenuPath(String name) {
+        for (Path candidate : List.of(Path.of("examples", name), Path.of("dialogapi", "examples", name))) {
+            if (Files.isRegularFile(candidate)) return candidate;
+        }
+        throw new AssertionError("Missing example menu " + name + " (cwd=" + Path.of("").toAbsolutePath() + ")");
     }
 
     @Test

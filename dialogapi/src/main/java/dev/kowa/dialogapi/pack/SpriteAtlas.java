@@ -2,6 +2,9 @@ package dev.kowa.dialogapi.pack;
 
 import net.kyori.adventure.key.Key;
 
+import java.awt.AlphaComposite;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.*;
@@ -32,8 +35,14 @@ public final class SpriteAtlas {
 
     public record Sprite(String id, char codepoint, String glyph, int width, int height, int cellHeight,
                          int advance, boolean standalone, String textureId, BufferedImage image, byte[] png) {
-        public int sliceCols() { return standalone ? Math.max(1, (width + MAX_GLYPH_CELL - 1) / MAX_GLYPH_CELL) : 1; }
+        public int sliceCols() {
+            if (!standalone) return 1;
+            int maxW = image != null ? Math.max(width, image.getWidth()) : width;
+            return Math.max(1, (maxW + MAX_GLYPH_CELL - 1) / MAX_GLYPH_CELL);
+        }
     }
+    public record NineSlice(String id, int borderL, int borderT, int borderR, int borderB,
+                            Sprite tl, Sprite t, Sprite tr, Sprite l, Sprite c, Sprite r, Sprite bl, Sprite b, Sprite br) {}
     private record Bucket(int cellSize, String sheetName, List<Sprite> sprites) {}
 
     private final Map<Integer, Bucket> buckets = Map.of(
@@ -42,6 +51,7 @@ public final class SpriteAtlas {
         24, new Bucket(24, "sprites_24", new ArrayList<>()));
     private final List<Sprite> standalones = new ArrayList<>();
     private final Map<String, Sprite> byId = new LinkedHashMap<>();
+    private final Map<String, NineSlice> nineSlices = new LinkedHashMap<>();
     private final Map<Integer, Set<Sprite>> standaloneByY = new TreeMap<>();
     private final Set<Integer> iconYs = new LinkedHashSet<>();
     private int nextCodepoint = 0xE100;
@@ -149,6 +159,136 @@ public final class SpriteAtlas {
         standalones.add(s); byId.put(id, s);
         for (int y : ys) bindStandaloneToY(s, y);
         return s;
+    }
+
+    public Sprite registerStandaloneScaled(String id, PackIO.CachedPng c, int displayHeight, int... ys) {
+        if (c == null) throw new IllegalArgumentException("Cached sprite must not be null: " + id);
+        return registerStandaloneScaled(id, c.image(), c.rawPng(), displayHeight, ys);
+    }
+
+    public Sprite registerStandaloneScaled(String id, BufferedImage img, byte[] rawPng, double scale, int... ys) {
+        if (!Double.isFinite(scale) || scale <= 0.0d) throw new IllegalArgumentException("Invalid sprite scale: " + scale);
+        if (img == null) throw new IllegalArgumentException("Invalid standalone image: " + id);
+        int displayHeight = Math.max(1, (int) Math.round(img.getHeight() * scale));
+        return registerStandaloneScaled(id, img, rawPng, displayHeight, ys);
+    }
+
+    public Sprite registerStandaloneScaled(String id, BufferedImage img, byte[] rawPng, int displayHeight, int... ys) {
+        if (img == null || img.getWidth() < 1 || img.getHeight() < 1) throw new IllegalArgumentException("Invalid standalone image: " + id);
+        if (displayHeight < 1 || displayHeight > MAX_CANVAS_HEIGHT) throw new IllegalArgumentException("Invalid display height: " + displayHeight);
+        for (int y : ys) requireValidY(y);
+        BufferedImage src = img;
+        byte[] sourcePng = rawPng;
+        if (img.getHeight() > MAX_GLYPH_CELL) {
+            int newH = MAX_GLYPH_CELL;
+            int newW = Math.max(1, (int) Math.round(img.getWidth() * ((double) MAX_GLYPH_CELL / (double) img.getHeight())));
+            src = downsample(img, newW, newH);
+            sourcePng = null;
+        }
+        int cellH = Math.max(8, displayHeight);
+        double scale = (double) cellH / (double) src.getHeight();
+        int displayW = Math.max(1, (int) Math.round(src.getWidth() * scale));
+        if (displayW > 992) throw new IllegalArgumentException("Scaled sprite display width exceeds 992: " + displayW);
+        int cols = 1;
+        BufferedImage out = src;
+        byte[] png;
+        int cellW;
+        if (src.getWidth() > MAX_GLYPH_CELL || displayW > MAX_GLYPH_CELL) {
+            cols = Math.max(1, Math.max((src.getWidth() + MAX_GLYPH_CELL - 1) / MAX_GLYPH_CELL,
+                (displayW + MAX_GLYPH_CELL - 1) / MAX_GLYPH_CELL));
+            cellW = (src.getWidth() + cols - 1) / cols;
+            int outW = cols * cellW;
+            out = (outW == src.getWidth()) ? src : pad(src, outW, src.getHeight());
+            png = (out == src && sourcePng != null) ? sourcePng : PackIO.encodePng(out);
+        } else {
+            png = (out == img && sourcePng != null) ? sourcePng : PackIO.encodePng(out);
+            cellW = out.getWidth();
+        }
+        int adv = computeScaledAdvance(out, cellH);
+        char cp = allocCodepoints(id, cols);
+        String glyph;
+        if (cols == 1) {
+            glyph = String.valueOf(cp);
+        } else {
+            StringBuilder g = new StringBuilder(cols * 3);
+            int pos = 0;
+            for (int c = 0; c < cols; c++) {
+                int sliceAdv = computeScaledAdvance(out.getSubimage(c * cellW, 0, cellW, out.getHeight()), cellH);
+                g.append((char) (cp + c));
+                pos += sliceAdv;
+                if (c < cols - 1) {
+                    int target = (int) Math.round((c + 1) * (double) cellW * scale);
+                    if (target != pos) g.append(DialogFonts.space(target - pos));
+                    pos = target;
+                }
+            }
+            if (pos != adv) g.append(DialogFonts.space(adv - pos));
+            glyph = g.toString();
+        }
+        Sprite s = new Sprite(id, cp, glyph, displayW, displayHeight, cellH, adv, true,
+            DialogFonts.NAMESPACE + ":gui/" + id + ".png", out, png);
+        standalones.add(s);
+        byId.put(id, s);
+        for (int y : ys) bindStandaloneToY(s, y);
+        return s;
+    }
+
+    public NineSlice registerNineSlice(String id, BufferedImage src, int borderL, int borderT, int borderR, int borderB) {
+        validateSpriteId(id);
+        if (nineSlices.containsKey(id)) throw new IllegalArgumentException("Duplicate nine-slice id: " + id);
+        if (src == null || src.getWidth() < 1 || src.getHeight() < 1) throw new IllegalArgumentException("Invalid nine-slice image: " + id);
+        if (borderL < 0 || borderT < 0 || borderR < 0 || borderB < 0) throw new IllegalArgumentException("nine-slice borders must be >= 0: " + id);
+        int sw = src.getWidth(), sh = src.getHeight();
+        if ((long) borderL + borderR > sw || (long) borderT + borderB > sh) throw new IllegalArgumentException("nine-slice borders exceed image: " + id);
+        int midW = sw - borderL - borderR, midH = sh - borderT - borderB;
+        Sprite tl = registerNineSlicePiece(id, "tl", piece(src, 0, 0, borderL, borderT));
+        Sprite t = registerNineSlicePiece(id, "t", piece(src, borderL, 0, midW, borderT));
+        Sprite tr = registerNineSlicePiece(id, "tr", piece(src, borderL + midW, 0, borderR, borderT));
+        Sprite l = registerNineSlicePiece(id, "l", piece(src, 0, borderT, borderL, midH));
+        Sprite c = registerNineSlicePiece(id, "c", piece(src, borderL, borderT, midW, midH));
+        Sprite r = registerNineSlicePiece(id, "r", piece(src, borderL + midW, borderT, borderR, midH));
+        Sprite bl = registerNineSlicePiece(id, "bl", piece(src, 0, borderT + midH, borderL, borderB));
+        Sprite b = registerNineSlicePiece(id, "b", piece(src, borderL, borderT + midH, midW, borderB));
+        Sprite br = registerNineSlicePiece(id, "br", piece(src, borderL + midW, borderT + midH, borderR, borderB));
+        NineSlice ns = new NineSlice(id, borderL, borderT, borderR, borderB, tl, t, tr, l, c, r, bl, b, br);
+        nineSlices.put(id, ns);
+        return ns;
+    }
+
+    private static BufferedImage piece(BufferedImage src, int x, int y, int w, int h) {
+        return (w <= 0 || h <= 0) ? null : src.getSubimage(x, y, w, h);
+    }
+
+    private Sprite registerNineSlicePiece(String id, String suffix, BufferedImage sub) {
+        if (sub == null) return null;
+        String pieceId = id + "__" + suffix;
+        if (byId.containsKey(pieceId)) throw new IllegalArgumentException("Duplicate sprite id: " + pieceId);
+        if (sub.getWidth() <= 24 && sub.getHeight() <= 24) return registerIcon(pieceId, sub);
+        return registerStandalone(pieceId, sub, null);
+    }
+
+    public NineSlice getNineSlice(String id) {
+        NineSlice ns = nineSlices.get(id);
+        if (ns == null) throw new IllegalArgumentException("Unknown nine-slice: " + id);
+        return ns;
+    }
+
+    public NineSlice getNineSliceOrNull(String id) { return nineSlices.get(id); }
+
+    public void registerSmoothBarIcons() {
+        for (int s : new int[]{1, 2, 4, 6, 8}) {
+            String id = "px_" + s;
+            if (!byId.containsKey(id)) registerIcon(id, PackIO.solidRect(s, s, 0xFFFFFFFF));
+        }
+        int[] widths = {1, 2, 4, 8, 16};
+        int[] heights = {1, 2, 4, 6, 8};
+        for (int h : heights) {
+            for (int w : widths) {
+                if (w == h) continue;
+                String id = "px_" + w + "x" + h;
+                if (!byId.containsKey(id)) registerIcon(id, PackIO.solidRect(w, h, 0xFFFFFFFF));
+            }
+        }
     }
 
     public Sprite registerHitbox(String id, int w, int h, int... ys) {
@@ -261,8 +401,34 @@ public final class SpriteAtlas {
     }
 
     private static BufferedImage pad(BufferedImage src, int w, int h) { BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB); PackIO.blit(out, src, 0, 0); return out; }
+    private static BufferedImage downsample(BufferedImage img, int w, int h) {
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        try {
+            g.setComposite(AlphaComposite.Src);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g.drawImage(img, 0, 0, w, h, null);
+        } finally {
+            g.dispose();
+        }
+        return out;
+    }
     public static int computeAdvance(BufferedImage img) {
         for (int x = img.getWidth() - 1; x >= 0; x--) for (int y = 0; y < img.getHeight(); y++) if ((img.getRGB(x, y) >>> 24) != 0) return x + 2;
         return 1;
+    }
+    public static int computeScaledAdvance(BufferedImage img, int cellHeight) {
+        if (img == null || img.getWidth() < 1 || img.getHeight() < 1 || cellHeight < 1) return 1;
+        int rightmost = -1;
+        for (int x = img.getWidth() - 1; x >= 0 && rightmost < 0; x--) {
+            for (int y = 0; y < img.getHeight(); y++) {
+                if ((img.getRGB(x, y) >>> 24) != 0) { rightmost = x; break; }
+            }
+        }
+        int actualWidth = rightmost + 1;
+        if (actualWidth == 0) return 1;
+        double scale = (double) cellHeight / (double) img.getHeight();
+        return Math.max(1, (int) (0.5d + actualWidth * scale) + 1);
     }
 }

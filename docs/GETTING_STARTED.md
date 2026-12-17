@@ -10,7 +10,8 @@ This guide covers requirements, building DialogAPI, DialogAPI-Skript, Oathbound,
 | Java | Java 21 or newer at runtime | All universal JARs compile with the JDK 21 toolchain and class file major version `65`. `HttpPackHost` uses `Executors.newVirtualThreadPerTaskExecutor()` |
 | Gradle wrapper | Gradle 9.9.4, build only | Use `./gradlew` |
 | JDK toolchains | JDK 21 and JDK 25, build only | The Foojay resolver downloads missing toolchains. All modules compile with the JDK 21 toolchain; `testPaper26All` and `verifyAbi` run on JDK 25 |
-| Nexo | Nexo 1.30 or newer, optional | Declared with `softdepend: [Nexo]` and detected in `pack.hosting: auto` mode |
+| Nexo | Nexo 1.30 or newer, optional | Declared with `softdepend: [Nexo, PlaceholderAPI]` and detected in `pack.hosting: auto` mode |
+| PlaceholderAPI | Optional | Declared in `softdepend`; when enabled, `%placeholder%` tokens in menu text/actions and `%papi%` operands in `when:` resolve through reflection with zero compile-time dependency |
 | Skript | Skript 2.17+, optional | Required by DialogAPI-Skript only; tested with 2.17.2 |
 
 ## Building from source
@@ -153,6 +154,103 @@ showcase:
 
 - `gameplay.first-join-delay-ticks` clamps to a minimum of `20` ticks, or one second.
 - Setting `showcase.enabled: true` spawns a client-private 3D `BlockDisplay`, `ItemDisplay`, and `TextDisplay` pedestal when a player opens `/class`, animated on a lazy 2-tick task that stops when no pedestal is open.
+
+## YAML authoring quick tour
+
+Phase 3 adds authoring ergonomics to `plugins/DialogAPI/menus/*.yml` without any Java code. See [YAML menus reference](MENUS_YAML_REFERENCE.md) for the full schema and defaults.
+
+### Repeat grids and pagination
+
+`type: repeat` renders nested `elements:` once per item or count, placing children on a grid and exposing item/index state keys (optional `offset:` and `limit:` paginate a list):
+
+```yaml
+state-defaults:
+  items: "Spawn,Market,Mining,Nether"
+  page: 0
+
+elements:
+  - type: repeat
+    items: "{items}"
+    as: row
+    index-as: slot
+    columns: 2
+    dx: 140
+    dy: 24
+    limit: 4
+    offset: "{page}"
+    when: "page >= 0"
+    elements:
+      - { type: text, text: "{slot}. {row}", x: 0, y: 0, color: "#F4F6FA" }
+      - type: hitbox
+        x: 0
+        y: 0
+        width: 130
+        height: 16
+        action: "push_menu:detail;set_state:selected={row}"
+```
+
+### Smooth bars, 9-slice panels, and wrapped text
+
+```yaml
+sprites:
+  - id: panel_slice
+    shape: nine_slice
+    source: panel_base      # optional existing sprite ID; falls back to a generated 16x16 rounded box
+    border: 4
+    fill: "#11141C"
+    border-color: "#2B3246"
+    sheen: "#1A2030"
+    register-slices: true
+
+elements:
+  - { type: nine_slice, sprite: panel_slice, x: 16, y: 16, width: 320, height: 120, tint: "#FFFFFF" }
+  - { type: smooth_bar, x: 32, y: 48, width: 180, height: 6, value: "{health}", total: 100, fill: "#52D17B", bg: "#1F2534" }
+  - type: text
+    text: "Long description that wraps cleanly inside the panel."
+    x: 32
+    y: 64
+    max-width: 180
+    wrap: true
+    line-height: 10
+    max-lines: 4
+    color: "#F4F6FA"
+```
+
+`type: bar` without `width:` keeps the classic 10-segment `bar_1..bar_10` behavior; adding `width:` upgrades it to a smooth arbitrary-width bar.
+
+### Compound conditions, navigation, and UX actions
+
+`when:` is a compiled expression AST supporting `&&`, `||`, `!`, parentheses, numeric comparisons, quoted strings, truthy keys, `{state}` operands, and `%papi%` operands:
+
+```yaml
+elements:
+  - { type: text, text: "VIP REWARD", x: 20, y: 20, when: "rank == vip && level >= 10 && !banned" }
+  - type: hitbox
+    x: 20
+    y: 44
+    width: 120
+    height: 20
+    action: "push_menu:shop_detail;sound:ui.button.click:1:1.2"
+  - type: hitbox
+    x: 20
+    y: 70
+    width: 120
+    height: 20
+    action: "back"
+  - type: hitbox
+    x: 20
+    y: 96
+    width: 160
+    height: 20
+    action: "message:<green>Claimed!</green>;actionbar:<yellow>Reward saved</yellow>;sound:entity.experience_orb.pickup:0.8:1.2"
+```
+
+- `push_menu:<id>` (alias `push:<id>`) pushes the current menu onto a bounded per-player stack (max `16` entries) and opens the target; `back` pops and restores the previous menu and its state.
+- `sound:<key>[:<volume>[:<pitch>]]` clamps volume to `[0..2]` and pitch to `[0.5..2]`; `message:`/`msg:` and `actionbar:` accept MiniMessage.
+
+### Optional PlaceholderAPI
+
+DialogAPI declares `PlaceholderAPI` in `plugin.yml` `softdepend` but does not require or compile against it. If PlaceholderAPI is installed and enabled, `%placeholder%` tokens resolve in display text, labels, tooltips, item name/lore/description, input values, and click action arguments, and `%papi%` works as an operand in `when:` expressions. Without PlaceholderAPI, tokens are left unchanged.
 
 ## Commands and permissions
 

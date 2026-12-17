@@ -97,14 +97,9 @@ final class NativeFallback implements DialogEngine.FallbackRenderer {
         return condition == null || condition.test(state);
     }
 
-    /** Mirrors {@code YamlMenu.Condition.parse} so script fallbacks honor the same {@code when:} syntax. */
+    /** Delegates to {@code YamlMenu.Condition.parse} so script fallbacks honor the same {@code when:} AST. */
     private static YamlMenu.Condition parseCondition(String expr) {
-        if (expr == null || expr.isBlank()) return null;
-        int idx = expr.indexOf("!=");
-        if (idx > 0) return new YamlMenu.Condition(expr.substring(0, idx).trim(), false, expr.substring(idx + 2).trim());
-        idx = expr.indexOf("==");
-        return new YamlMenu.Condition(idx > 0 ? expr.substring(0, idx).trim() : expr.trim(), true,
-            idx > 0 ? expr.substring(idx + 2).trim() : "true");
+        return YamlMenu.Condition.parse(expr);
     }
 
     private static ActionButton button(Component label, int width, String action) {

@@ -1,6 +1,7 @@
 package dev.kowa.oathbound.ui;
 
 import dev.kowa.dialogapi.api.DialogEngine;
+import dev.kowa.dialogapi.api.DialogTheme;
 import dev.kowa.dialogapi.pack.SpriteAtlas;
 import dev.kowa.oathbound.skilltree.SkillNode;
 import dev.kowa.oathbound.skilltree.SkillTreeDefinition;
@@ -34,18 +35,19 @@ public final class OathboundAssets {
     /** Standard frame count for all Oathbound 4-frame animated sprite strips ({@code <prefix>_0..3}). */
     public static final int ANIM_FRAMES = 4;
 
-    /** Shared Oathbound obsidian UI palette (RGB). */
-    public static final int RGB_BG = 0x0B0D12;
-    public static final int RGB_PANEL = 0x11141C;
-    public static final int RGB_RECESS = 0x0D1017;
-    public static final int RGB_BORDER = 0x1F2534;
-    public static final int RGB_TEXT_PRIMARY = 0xF4F6FA;
-    public static final int RGB_TEXT_SECONDARY = 0xB8C0D6;
-    public static final int RGB_TEXT_MUTED = 0x7A839E;
-    public static final int RGB_TEXT_DIM = 0x4E566E;
-    public static final int RGB_POSITIVE = 0x52D17B;
-    public static final int RGB_NEGATIVE = 0xE06C75;
-    public static final int RGB_WARNING = 0xE8A855;
+    /** Shared Oathbound obsidian UI palette (RGB), aligned with {@link DialogTheme}. */
+    public static final int RGB_BG = DialogTheme.BG;
+    public static final int RGB_PANEL = DialogTheme.SURFACE;
+    public static final int RGB_RECESS = DialogTheme.SURFACE_RECESS;
+    public static final int RGB_BORDER = DialogTheme.BORDER;
+    public static final int RGB_TEXT_PRIMARY = DialogTheme.TEXT_PRIMARY;
+    public static final int RGB_TEXT_SECONDARY = DialogTheme.TEXT_SECONDARY;
+    public static final int RGB_TEXT_MUTED = DialogTheme.TEXT_MUTED;
+    public static final int RGB_TEXT_DIM = DialogTheme.TEXT_DIM;
+    public static final int RGB_POSITIVE = DialogTheme.ACCENT_GREEN;
+    public static final int RGB_NEGATIVE = DialogTheme.ACCENT_RED;
+    public static final int RGB_WARNING = DialogTheme.ACCENT_GOLD;
+    public static final int RGB_ACCENT_CYAN = DialogTheme.ACCENT_CYAN;
 
     /** Canonical 6-class accent RGBs for tinting grayscale sprites &amp; animated strips. */
     public static final int ACCENT_BUILDER = 0xE8A855;
@@ -222,6 +224,7 @@ public final class OathboundAssets {
     public static final int ST_INSP_CTA_H = 24;
     public static final int ST_INSP_FEEDBACK_X = 568;
     public static final int ST_INSP_FEEDBACK_Y = 315;
+    public static final int ST_INSP_FEEDBACK_W = 184;
 
     // -------------------------------------------------------------------------
     // Part B: 24x24 Skill Node & Keystone Frames (usable at any Y in 74..326)

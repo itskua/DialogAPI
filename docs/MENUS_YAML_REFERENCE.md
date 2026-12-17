@@ -61,11 +61,11 @@ elements:                # Ordered list of elements drawn back to front
 | `permission` | `string` | None | Permission node required to open the menu through `/dialogapi open`. Senders with `dialogapi.admin` bypass this check. Does not restrict programmatic opens from plugins or scripts |
 | `command-openable` | `boolean` | `true` | Alias `public:`. When `false`, the menu is rejected by `/dialogapi open` and excluded from its tab completion unless the sender has `dialogapi.admin`. Java-registered menus default to `false` via `MenuOptions` |
 | `state-defaults` | `map` | `{}` | Scalar key-value pairs copied into the player's session state before live placeholders, `{player}`, and any caller-supplied `initialState` |
-| `sprites` | `list` | `[]` | Inline standalone sprites registered into `SpriteAtlas` |
+| `sprites` | `list` | `[]` | Inline sprites registered into `SpriteAtlas`, including HiDPI scaled sprites (`display-height:`/`scale:`) and `shape: nine_slice` panels |
 | `inputs` | `list` | `[]` | Native dialog input controls: `text`, `range`/`slider`/`number_range`, `boolean`/`toggle`, or `select`/`option`/`single_option` |
 | `items` | `list` | `[]` | Native `ItemDialogBody` entries built from `material`, `amount`, item name/lore, description, and sizing options |
 | `submit` | `list` | `[]` | Native footer submit/action buttons; alias `buttons:` is parsed after `submit:` |
-| `elements` | `list` | `[]` | Drawable and clickable entries: `sprite`, `text`, `bar`, `hitbox`, `player_head`, or `atlas_sprite` |
+| `elements` | `list` | `[]` | Drawable and clickable entries: `sprite`, `text`, `bar`, `smooth_bar`, `nine_slice`, `repeat`, `hitbox`, `player_head`, or `atlas_sprite` |
 
 ## Live refresh
 
@@ -79,21 +79,52 @@ The `sprites:` list generates solid rectangles or chamfered panels directly in Y
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `id` | `string` | `""` | Unique sprite ID referenced by `type: sprite` elements; entries with an empty `id` are skipped |
-| `shape` | `string` | `rounded_box` | Either `rounded_box` with 1px clipped corners, a 1px border, and a 1px top highlight row, or `solid_rect` for a flat filled rectangle |
-| `width` | `int` | `16` | Width in pixels |
-| `height` | `int` | `16` | Visible height in pixels; bottom-padded to `Math.max(8, height)` so `ascent <= height` holds |
+| `id` | `string` | `""` | Unique sprite ID referenced by `type: sprite`, `type: nine_slice`, or `source:`; entries with an empty `id` are skipped |
+| `shape` | `string` | `rounded_box` | `rounded_box` (1px clipped corners, 1px border, 1px top highlight), `solid_rect` (flat filled rectangle), or `nine_slice` (alias `nineslice`) for a scalable panel |
+| `width` | `int` | `16` | Width in pixels (`1..992`). For `shape: nine_slice` this is the pre-baked base/first-bake width |
+| `height` | `int` | `16` | Visible height in pixels (`1..360`); bottom-padded to `Math.max(8, height)` so `ascent <= height` holds. For `shape: nine_slice` this is the pre-baked base/first-bake height |
+| `display-height` | `int` | None | Optional HiDPI display height in pixels (`1..360`). Registers the inline sprite as a scaled standalone with `cellHeight = Math.max(8, displayHeight)` and a scaled advance; overrides `scale:` when both are present |
+| `scale` | `number` | None | Optional positive finite scale factor; `displayHeight = max(1, round(baseHeight * scale))` (must be `<= 360`). Mutually exclusive with `display-height` in precedence (`display-height` wins) |
 | `fill` | `color` | `#11141C` | Interior fill color in `#RRGGBB`, `#AARRGGBB`, or `0xRRGGBB` format; 6-digit hex defaults to `0xFF` opaque alpha |
-| `border` | `color` | `#1F2534` | Outer border and inner corner pixel color for `rounded_box` |
-| `sheen` | `color` | `#161A26` | Top inner highlight strip at row `y == 1` for `rounded_box` |
+| `border` | `color` or `int` | `#1F2534` for boxes / `4` for nine-slice | For `rounded_box`: outer border color. For `nine_slice`: a numeric value sets the uniform slice border width (default `4`); a `#RRGGBB`/`0xRRGGBB` value is treated as a legacy border color and applied like `border-color` |
+| `sheen` | `color` | `#161A26` | Top inner highlight strip at row `y == 1` for `rounded_box` and generated nine-slice bases |
+| `slice-border` | `int` | `border` or `4` | `nine_slice` alias that sets the uniform border width |
+| `border-left`, `border-top`, `border-right`, `border-bottom` | `int` | Uniform border | Per-side `nine_slice` border widths (`>= 0`), overriding the uniform border for that side |
+| `border-color` | `color` | `#1F2534` | `nine_slice` border color for the generated 16x16 rounded-box base |
+| `source` | `string` | None | Optional `nine_slice` source sprite ID already in `SpriteAtlas`; when absent or unresolved, DialogAPI uses the generated 16x16 `rounded_box` base. Without `source`, `border-left + border-right <= 16` and `border-top + border-bottom <= 16` are required |
+| `register-slices` | `boolean` | `true` unless both `width` and `height` are explicitly set | For `shape: nine_slice`, registers the 9-slice slices under `id` in `SpriteAtlas` in addition to baking the `width x height` base sprite. Explicit `true` forces slice registration even when both dimensions are specified; explicit `false` suppresses it only when both `width` and `height` are present |
 
 Define a neutral grayscale `rounded_box` such as `fill: "#B8B8B8"`, `border: "#F5F5F5"`, `sheen: "#DADADA"`, as in `welcome.yml` and `oathbound.yml`. You can then reuse that single sprite across buttons with different `tint:` values.
 
+For `shape: nine_slice`, the generated base is `width x height` (default `16x16`) and is baked through `PackIO.nineSlice` as a standalone sprite under `id` (scaled when `display-height:`/`scale:` is set). With `register-slices: true`, DialogAPI also calls `SpriteAtlas.registerNineSlice` so `type: nine_slice` elements can stretch the same source to arbitrary sizes; pieced sprites are registered as icons when each slice is at most `24x24` and as standalones otherwise. Nine-slice bases default to `fill: "#11141C"`, `border-color: "#1F2534"`, `sheen: "#161A26"` when constructed from the template.
+
+```yaml
+sprites:
+  - id: panel_slice
+    shape: nine_slice
+    source: panel_base      # optional existing sprite ID; falls back to generated base
+    border: 4
+    border-left: 4
+    border-right: 4
+    border-top: 4
+    border-bottom: 4
+    border-color: "#2B3246"
+    fill: "#11141C"
+    sheen: "#1A2030"
+    register-slices: true
+  - id: hi_res_logo
+    shape: solid_rect
+    width: 32
+    height: 16
+    display-height: 64   # equivalent to scale: 4
+    fill: "#4CC9F0"
+```
+
 ## Elements
 
-DialogAPI evaluates elements in list order. Inside a compiled `PixelCanvas`, all `sprite` and `bar` draws emit first on line 0, followed by all `hitbox` regions on line 0, then `player_head` and `atlas_sprite` `ObjectComponent` draws on their `y / DialogFonts.LINE_HEIGHT` row with an 8 px advance, followed by `text` draws on their `y / 9` row with vertical font shift `y % 9`.
+DialogAPI evaluates elements in list order. `type: repeat` expands its nested `elements:` per item/slot into translated sub-canvases. Inside a compiled `PixelCanvas`, all `sprite`, `bar`, `smooth_bar`, `nine_slice`, and repeated sprite/bar draws emit first on line 0, followed by all `hitbox` regions on line 0, then `player_head` and `atlas_sprite` `ObjectComponent` draws on their `y / DialogFonts.LINE_HEIGHT` row with an 8 px advance, followed by `text` and wrapped text draws on their `y / 9` row with vertical font shift `y % 9`.
 
-Every element accepts an optional `when:` condition.
+Every element accepts an optional `when:` condition (see [Conditional visibility](#conditional-visibility)).
 
 ### Sprite elements
 
@@ -128,7 +159,10 @@ Draws pixel-positioned text using Minecraft's ASCII font (`t0..t8`) or DialogAPI
 | `micro` | `boolean` | `false` | No | When `true`, uses the small-caps font (`m0..m8`), uppercased, covering `A-Z 0-9 +-/%:.,!?()[]\|'"&·★☆◀▶<>`; em dash and en dash normalize to `-`, and `•` and `∙` normalize to `·` |
 | `bold` | `boolean` | `false` | Yes | Bold decoration for standard text, ignored when `micro: true` |
 | `shadow` | `boolean` | `true` | Yes | Drop shadow (`0xA805060A`) when `true`, flat text (`ShadowColor.none()`) when `false` |
-| `max-width` | `int` | `0` | No | When greater than `0` and `micro` is `false`, truncates overflowing text via `DialogFonts.truncate` |
+| `max-width` | `int` | `0` | No | When greater than `0`, truncates single-line overflowing text via `DialogFonts.truncate` (or `DialogFonts.truncateMicro` when `micro: true`). When `wrap: true` and `max-width > 0`, acts as the wrap width instead |
+| `wrap` | `boolean` | `false` | No | When `true` and `max-width > 0`, wraps text into multiple lines using `DialogFonts.wrap` (or `DialogFonts.wrapMicro` when `micro: true`). Wrapped text honors `align` per line |
+| `line-height` | `int` | `10` (`7` when `micro: true`) | No | Vertical spacing in pixels between wrapped lines; must be `>= 1` |
+| `max-lines` | `int` | `0` | No | Maximum number of wrapped lines drawn; must be `>= 0`, and `0` means no limit. Lines whose Y reaches the canvas `height` are skipped |
 | `tint-frames` | `color` list or comma-separated string | None | No | Ordered text colors cycled by frame tick; overrides `color` |
 | `color-frames` | `color` list or comma-separated string | None | No | Alias for `tint-frames` |
 | `frame-ticks` | `int` | `10` | No | Ticks each color frame stays visible; values below `1` clamp to `1` |
@@ -147,7 +181,97 @@ Draws a 10-segment progress bar using pre-baked sprites `bar_1` through `bar_10`
 | `value` | `int` | `0` | Yes | Filled units from `0` through `total`, scaled onto `0..10` visual segments; `0` draws nothing |
 | `total` | `int` | `10` | Yes | Optional maximum scale used to normalize `value` onto the 10-segment bar. Supports placeholders and expressions and clamps to at least `1` at render time; static values below `1` are rejected at load |
 | `tint` | `color` | `#FFFFFF` | Yes | Multiplicative RGB color tint for filled segments |
+| `width` | `int` | None | Yes | Optional. When present on `type: bar`, switches the element to the smooth bar implementation (`parseSmoothBar(..., barAlias=true)`): defaults are width `80`, height `6`, total `10`, and tint/fill `#FFFFFF`; `value / total` drives the fill width. Omit `width:` to keep the classic 10-segment `bar_1..bar_10` bar |
 | `when` | `string` | None | No | Conditional visibility expression |
+
+The classic `type: bar` rendering is fully backwards-compatible: with no `width:` key it scales `value` onto 10 visual segments, draws `bar_1..bar_10`, binds those sprites at the static `y`, and treats a static `total` below `1` as a load error.
+
+### Smooth bar elements
+
+Draws a tintable, arbitrary-width and arbitrary-height progress bar using the built-in smooth strip icons (`px_1`, `px_2`, `px_4`, `px_6`, `px_8`, and `px_<w>x<h>`, which are 1 to 16 px wide and 1 to 8 px tall). `PixelCanvas.drawSmoothBar` greedily tiles fill and background rectangles with strip sprites and clamps the progress to `[0..1]`.
+
+| Key | Type | Default | Dynamic `{...}` | Description |
+| --- | --- | --- | --- | --- |
+| `type` | `string` | Required | No | `"smooth_bar"` (or `type: bar` with `width:` set) |
+| `x` | `int` | `0` | Yes | Left pixel coordinate |
+| `y` | `int` | `0` | Yes | Top pixel coordinate; static `y` and `height` pre-bind the smooth strip icon rows |
+| `width` | `int` | `80` | Yes | Bar width in pixels; static values must be `>= 1` |
+| `height` | `int` | `6` | Yes | Bar height in pixels; static values must be `>= 1` |
+| `value` | `int` | `0` | Yes | Progress numerator; progress is `value / total`, rounded to `round(width * clamp(progress, 0, 1))` fill pixels |
+| `total` | `int` | `100` (`10` for the `type: bar` + `width:` alias) | Yes | Progress denominator; clamps to at least `1` at render time, and static values below `1` are rejected at load |
+| `fill` | `color` | `#52D17B` | Yes | Filled bar color. For the `type: bar` + `width:` alias, `tint` is preferred first and then `fill`, defaulting to `#FFFFFF` |
+| `tint` | `color` | `#52D17B` | Yes | Alias fallback for `fill` on `smooth_bar`; primary color key on the `type: bar` + `width:` alias |
+| `bg` / `background` | `color` | None | Yes | Optional unfilled background color (`bg` is preferred over `background`). Omit it, or set `none`/`transparent`, to leave the unfilled remainder transparent |
+| `when` | `string` | None | No | Conditional visibility expression |
+
+```yaml
+- { type: smooth_bar, x: 24, y: 40, width: 164, height: 6, value: "{health}", total: 100, fill: "#52D17B", bg: "#1F2534" }
+- { type: bar, x: 24, y: 52, width: 164, height: 4, value: "{progress}", total: 100, tint: "#4CC9F0", bg: "none" }
+```
+
+### Nine-slice elements
+
+Draws a registered 9-slice panel stretched to an arbitrary `width x height` through `PixelCanvas.drawNineSlice`. Register the source with inline `shape: nine_slice` (with `register-slices: true`) or Java `AssetRegistrar.nineSlice(...)`.
+
+| Key | Type | Default | Dynamic `{...}` | Description |
+| --- | --- | --- | --- | --- |
+| `type` | `string` | Required | No | `"nine_slice"` (alias `"nineslice"`) |
+| `sprite` | `string` | `""` | Yes | Nine-slice ID registered in `SpriteAtlas`; aliases `nine-slice:`, `nine_slice:`, and fallback `id:` are also accepted |
+| `x` | `int` | `0` | Yes | Left pixel coordinate |
+| `y` | `int` | `0` | Yes | Top pixel coordinate |
+| `width` | `int` | `16` | Yes | Target panel width in pixels; static values must be `>= 1` |
+| `height` | `int` | `16` | Yes | Target panel height in pixels; static values must be `>= 1` |
+| `tint` | `color` | `#FFFFFF` | Yes | Multiplicative RGB color tint across all nine pieces |
+| `when` | `string` | None | No | Conditional visibility expression |
+
+When a static `y:` and `height:` are known, `YamlMenu.contributeToAtlas` binds the icon rows and each nine-slice piece row (`__tl`, `__t`, `__tr`, `__l`, `__c`, `__r`, `__bl`, `__b`, `__br`) for that range. Dynamic `y:` or `height:` registers `iconYs`/`iconYRange` for the span and binds statically named nine-slice pieces across it.
+
+```yaml
+- { type: nine_slice, sprite: panel_slice, x: 8, y: 8, width: 324, height: 164, tint: "#FFFFFF" }
+```
+
+### Repeat elements
+
+`type: repeat` is a layout template: it evaluates its nested `elements:` once per item or count and translates each copy onto a grid using `PixelCanvas.SubCanvas`. Nested elements resolve `{as}`, `{index-as}`, and `<as>.<field>` (for map items) against a child state map copied from the parent render state.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `type` | `string` | Required | Must be `"repeat"` |
+| `items` | `list` or `string` | None | Optional data source. A YAML list is joined with commas; a scalar supports `{state}` resolution. At render, a state value that is a `Collection` or `Object[]` is iterated directly; other non-null values are split on commas with trimmed non-empty entries. When omitted or empty, `count:` drives the repetition |
+| `count` | `int` | `0` | Fixed iteration count used when `items` is absent or empty; supports placeholders. At most `128` slots render (`MAX_REPEAT_ITEMS`) |
+| `as` | `string` | `item` | Child state key bound to the current item (also exposes `as.field` keys for map items). Blank values fall back to `item` |
+| `index-as` | `string` | `index` | Child state key bound to the zero-based absolute item index (`offset + slot`). Blank values fall back to `index` |
+| `columns` | `int` | `1` | Number of grid columns; must be `>= 1` |
+| `dx` | `int` | `0` | Horizontal offset added per column: `shiftX = offset-x + col * dx` |
+| `dy` | `int` | `0` | Vertical offset added per row: `shiftY = offset-y + row * dy` |
+| `offset-x` | `int` | `0` | Fixed horizontal translation applied to every rendered copy |
+| `offset-y` | `int` | `0` | Fixed vertical translation applied to every rendered copy |
+| `offset` | `int` | `0` | Dynamic starting item index for pagination (`max(0, offset)`); supports placeholders |
+| `limit` | `int` | `128` | Maximum slots rendered per page; dynamic value clamped to `[0..128]`; `0` renders nothing |
+| `when` | `string` | None | Conditional visibility expression evaluated before repeating |
+| `elements` | `list` | `[]` | Nested element definitions rendered per slot; repeat nesting is limited to depth `4` (`MAX_REPEAT_DEPTH`) |
+
+Each copy receives a child state map containing all parent keys plus `{as}` and `{index-as}`; map items also add `{as}.<key>` entries. The slot index uses `slot = 0..visible-1`, the bound state index is `index = offset + slot`, and grid coordinates are `col = slot % columns`, `row = slot / columns`.
+
+```yaml
+- type: repeat
+  items: "{warp_list}"
+  as: warp
+  index-as: idx
+  columns: 2
+  dx: 164
+  dy: 48
+  offset: "{page_offset}"
+  limit: 8
+  offset-y: 64
+  when: "warp_list != \"\" && page >= 0"
+  elements:
+    - { type: nine_slice, sprite: card_slice, x: 0, y: 0, width: 156, height: 42 }
+    - { type: text, text: "{idx}. {warp.name}", x: 8, y: 6, color: "#F4F6FA", bold: true }
+    - { type: hitbox, x: 0, y: 0, width: 156, height: 42, action: "push_menu:warp_detail;set_state:selected={warp.name}" }
+```
+
+**Atlas auto-binding and dynamic `y` notes.** During pack compilation, `contributeRepeat` predicts the rendered rows from static `limit`/`count` values (default `limit: 128`), `columns`, `offset-y`, and `dy`, and contributes nested elements at each predicted row shift. When `limit` or `count` is dynamic, it walks rows from `offset-y` while `dy > 0` up to the canvas height (or contributes once when `dy <= 0`). Child elements with dynamic `y` still register icon rows for their shifted positions, but standalone sprites larger than 24 px drawn at runtime-computed Y rows cannot be pre-bound from YAML alone: keep those rows static, branch with `when:`, or bind rows from Java with `AssetRegistrar.standalone(...)`, `iconYs(...)`, or `iconYRange(minY, maxY)`.
 
 ### Hitbox elements
 
@@ -425,6 +549,8 @@ Any column marked **Dynamic `{...}`: Yes** interpolates values from the active s
 - An interpolated string such as `"Welcome, {player}!"`, `"{b0}/10"`, or `"select:{c0_id}"` replaces every `{key}` token through `YamlMenu.resolve(...)`. Missing keys resolve to `""`.
 - `YamlMenu.parseColor` accepts `#RRGGBB`, `#AARRGGBB` for inline sprite colors, `0xRRGGBB`, bare 6-digit hex strings like `"4CC9F0"`, and Java `Integer` RGB values passed in a state map.
 - During YAML click action dispatch, submitted dialog input values are exposed to action placeholder resolution as `{input.<key>}` alongside session state. They are not copied into `session.state()` unless an action explicitly writes them, such as `set_state`.
+- Java plugins can register custom `PlaceholderProvider` keys (`{key}`) with `DialogEngine.registerPlaceholder` / `DialogAPI.registerPlaceholder`; providers resolve on open, on every live refresh tick, and on state-triggered active refreshes, and write non-null results into session state (caller-supplied `initialState` keys stay pinned).
+- **Optional PlaceholderAPI.** DialogAPI declares `softdepend: [Nexo, PlaceholderAPI]` in `plugin.yml` and bridges to PlaceholderAPI through reflection with no compile-time dependency. When PlaceholderAPI is installed and enabled, `%placeholder%` tokens resolve in rendered text, sprite IDs, tooltips, input labels/initials/options, item name/lore/description, submit labels/tooltips, and built-in click action arguments (`sound`, `msg`/`message`, `actionbar`, `push_menu`/`push`). In `when:` expressions, `%papi%` acts as a resolved operand and string literals resolve PlaceholderAPI tokens too. Without PlaceholderAPI, `%placeholder%` text is left unchanged.
 
 ### Built-in live placeholders
 
@@ -443,15 +569,51 @@ Any column marked **Dynamic `{...}`: Yes** interpolates values from the active s
 
 ## Conditional visibility
 
-Every element supports a `when:` clause parsed once by `YamlMenu.Condition.parse`:
+Every element, input, item body, submit button, and repeat supports a `when:` clause. `YamlMenu.Condition.parse` compiles the expression once into an immutable AST at menu load/reload time; evaluation is regex-free and allocation-light. The legacy constructor `new YamlMenu.Condition(key, eq, expected)` remains supported and maps to a single equality/inequality comparison.
+
+### `when:` AST syntax
 
 | Syntax | Meaning | Example |
 | --- | --- | --- |
-| `key == value` | True when state `key` equals `value`, case-insensitive for strings and exact for booleans | `when: "tab == overview"` |
-| `key != value` | True when state `key` does not equal `value` | `when: "tab != home"` |
-| `key` | Shorthand for `key == true` | `when: "has_bound"` |
+| `key` | Truthy test on state `key` | `when: "has_bound"` |
+| `!expr` | Logical negation (highest operator precedence; chainable) | `when: "!banned"` |
+| `a && b` | Logical AND (higher precedence than `||`) | `when: "has_bound && !cooldown"` |
+| `a \|\| b` | Logical OR (lowest precedence) | `when: "vip || staff"` |
+| `(expr)` | Grouping; empty `()` and unbalanced parentheses are rejected | `when: "(rank == vip || rank == staff) && level >= 10"` |
+| `lhs == rhs` | Equality: boolean-aware if `lhs` is a `Boolean` (only `true`/`false` strings match), else numeric equality when both sides parse as finite doubles, else case-insensitive string equality | `when: "tab == overview"` |
+| `lhs != rhs` | Negated equality | `when: "tab != home"` |
+| `lhs < rhs`, `<=`, `>`, `>=` | Numeric comparison; both operands must resolve to finite numbers or the result is `false` | `when: "level >= 10"` |
+| `{key}` | Explicit state operand; missing/null state resolves to `""` in comparisons | `when: "{rank} == vip"` |
+| `'text'` / `"text"` | Quoted string literal with `\\`, `\'`, `\"` escapes | `when: "tab == 'home page'"` |
+| `123` / `-4.5` | Numeric literal (finite decimal, optional sign) | `when: "balance >= 100.5"` |
+| `%papi%` | PlaceholderAPI operand resolved at evaluation time via `PlaceholderApiBridge` (left unchanged if PlaceholderAPI is unavailable) | `when: "%player_health% > 10"` |
+| `true` / `false` | Boolean literals | `when: "public == true"` |
 
-An absent or null `key` compares equal to `""`, so `foo != bar` evaluates to `true` and `foo == bar` evaluates to `false`. Each `when:` clause holds one comparison. For multi-branch controls like Oathbound's four-state button (`bound`, `cooldown`, `armed`, `ready`), store the active state in a single key such as `cta_state`.
+Operand rules:
+
+- On the left of a comparison, a bare identifier is a state key lookup (`rank`), except `true`/`false` which are literals. On the right, a bare identifier is a literal string (`vip`); use `{key}` or `%papi%` on the right to dereference state or PlaceholderAPI.
+- Bare identifiers accept letters, digits, `_`, `.`, `-`, and `:` and must start with a letter or `_`. Use `{key}` for keys containing other characters.
+- `{key}` is a state lookup and resolves missing/null values to `""`. A bare state identifier compared with a string treats an absent key as equal to `""`, so `foo != bar` is `true` and `foo == bar` is `false`.
+- String literals also pass through `PlaceholderApiBridge.resolve(player, text)` when evaluated.
+- Truthy evaluation: `null` is false; `Boolean` uses its value; `Number` is true when finite and non-zero; non-empty collections/maps are true; strings are trimmed and false when empty, `"false"` (case-insensitive), or `"0"`.
+- Equality with a `Boolean` left operand only accepts `true`/`false` on the right (a right `Boolean`, string, or null); any other value makes `==` false. Numeric equality compares finite doubles; otherwise string equality is case-insensitive.
+
+### Parsing bounds (DoS protection)
+
+To keep menu load and evaluation bounded, `Condition.parse` enforces:
+
+| Bound | Constant | Limit |
+| --- | --- | --- |
+| Expression length | `Condition.MAX_EXPR_LENGTH` | `512` characters (rejects longer input before tokenizing) |
+| Token count | `Condition.MAX_TOKENS` | `128` tokens (rejects the 129th token) |
+| AST nesting depth | `Condition.MAX_AST_DEPTH` | `16` levels (checked in recursive-descent parse for parentheses, `!`, and boolean operators) |
+
+Malformed syntax (unexpected characters, `=` without `==`, single `&`/`|`, unterminated strings/`{`/`%`, trailing tokens, missing right operand, non-finite numbers) throws `IllegalArgumentException`, causing the menu file to fail loading with a warning rather than rendering with a bad condition. Blank/null `when:` parses to `null` and is always visible.
+
+```yaml
+- { type: text, text: "ELITE REWARD", x: 20, y: 20, when: "(rank == vip || staff) && level >= 10 && !banned" }
+- { type: hitbox, x: 20, y: 40, width: 120, height: 20, action: "claim", when: "balance >= 100 && %player_health% > 5" }
+```
 
 ## Click actions
 
@@ -464,21 +626,37 @@ For declarative YAML menus without a custom `ClickHandler`, `DialogEngine.handle
 | Action syntax | Behavior |
 | --- | --- |
 | `close` | Closes the dialog, removes the session, and stops further chained actions; always allowed even inside the click rate-limit window |
+| `back` | Pops the player's bounded navigation history stack (`DialogEngine.popMenu`), restoring the previous menu and its saved state/live settings; closes the dialog if history is empty; stops further chained actions |
 | `noop` | Does nothing |
-| `open_menu:<menuId>` | Resolves `{placeholders}` in `<menuId>`, opens another DialogAPI menu by ID, and stops further chained actions; alias `open:<menuId>` |
+| `open_menu:<menuId>` | Resolves `{placeholders}` in `<menuId>`, opens another DialogAPI menu by ID (does not push history), and stops further chained actions; alias `open:<menuId>` |
+| `push_menu:<menuId>` | Resolves `{state}`, `{input.<key>}`, and `%papi%` placeholders in `<menuId>`, pushes the current menu/state onto the bounded history stack (max `16` entries), opens the target menu, and stops further chained actions; alias `push:<menuId>` |
 | `set_state:<key>=<value>` | Resolves `{placeholders}` in `<value>`, puts the value into session state, and re-renders the menu after the chain finishes |
 | `toggle_state:<key>` | Toggles the boolean value of `<key>` in session state and re-renders the menu after the chain finishes |
 | `command:<cmd>` | Resolves `{placeholders}` and runs `player.performCommand(<cmd>)`; omit the leading `/`. Aliases `cmd:` and `player_cmd:` |
 | `console:<cmd>` | Resolves `{placeholders}` and runs `<cmd>` from the server console; alias `console_cmd:` |
-| `sound:<soundId> [volume] [pitch]` | Resolves `{placeholders}` and plays the sound at the player's location; volume and pitch default to `1` |
-| `msg:<message>` | Resolves `{placeholders}` and sends a chat message to the player; alias `message:<message>` |
+| `sound:<key>[:<volume>[:<pitch>]]` | Resolves `{placeholders}` and `%papi%`, then plays sound `<key>` at the player's location. Volume defaults to `1` and clamps to `[0..2]`; pitch defaults to `1` and clamps to `[0.5..2]`. A space-separated form `sound:<key> <volume> <pitch>` is also accepted. Trailing numeric colon segments are parsed from the right, so namespaced keys such as `minecraft:block.note_block.pling` work |
+| `message:<text>` / `msg:<text>` | Resolves `{state}`, `{input.<key>}`, and `%papi%`, then sends chat text deserialized with Adventure MiniMessage (falls back to plain text if parsing fails) |
+| `actionbar:<text>` | Resolves `{state}`, `{input.<key>}`, and `%papi%`, then sends an action-bar message deserialized with Adventure MiniMessage |
 | `callback:<id>` | Calls the Java `ClickHandler` registered via `DialogAPI.registerCallback("<id>", handler)`, case-insensitive |
 
 Java plugins can register custom action prefixes with `DialogEngine.registerActionType(prefix, handler)`; the built-in actions above use the same `ActionHandler` registry.
 
+### Navigation and UX action examples
+
+```yaml
+# Push a detail screen and play a click
+action: "push_menu:shop_detail;sound:ui.button.click:1:1.2"
+
+# Return to the previous menu (restores its saved state and live refresh)
+action: "back"
+
+# Feedback with sound and MiniMessage chat/actionbar output
+action: "set_state:claimed=true;sound:entity.experience_orb.pickup:0.8:1.2;message:<green>Reward claimed!</green>;actionbar:<yellow>Daily reward saved</yellow>"
+```
+
 ### `{input.<key>}` placeholders in click actions
 
-When a dialog contains inputs, DialogAPI extracts their submitted values from `DialogResponseView` and exposes them to action placeholder resolution as `input.<key>` entries alongside session state (`DialogEngine.resolveScope`). The built-in actions `set_state`, `msg`/`message`, `command`/`cmd`/`player_cmd`, `console`/`console_cmd`, `sound`, and `open_menu`/`open` resolve placeholders against this combined scope.
+When a dialog contains inputs, DialogAPI extracts their submitted values from `DialogResponseView` and exposes them to action placeholder resolution as `input.<key>` entries alongside session state (`DialogEngine.resolveScope`). The built-in actions `set_state`, `msg`/`message`, `actionbar`, `command`/`cmd`/`player_cmd`, `console`/`console_cmd`, `sound`, `push_menu`/`push`, and `open_menu`/`open` resolve placeholders against this combined scope. `message`/`msg`, `actionbar`, `sound`, and `push_menu`/`push` additionally resolve PlaceholderAPI `%placeholder%` tokens via `PlaceholderApiBridge`.
 
 - Resolution happens at click dispatch time; input values are not automatically copied into `session.state()`.
 - `session.state()` changes only when an action such as `set_state` explicitly writes a key (or through the Java session state API).
@@ -530,7 +708,8 @@ DialogAPI bundles micro icons, tile sprites, map and radar icons, and ten bar sp
 | `ico_check` | 8 by 8 px | Checkmark icon, tintable |
 | `ico_dot` | 8 by 8 px | White bullet dot icon, tintable |
 | `ico_diamond` | 8 by 8 px | White diamond emblem icon, tintable |
-| `px_4`, `px_6`, `px_8` | 4, 6, or 8 px square | Solid tintable tile sprites used by tile grids and dashed lines |
+| `px_1`, `px_2`, `px_4`, `px_6`, `px_8` | 1, 2, 4, 6, or 8 px square | Solid tintable pixel/bar strips; `px_4`, `px_6`, `px_8` are also used by tile grids and dashed lines |
+| `px_<w>x<h>` | Width in `{1,2,4,8,16}` by height in `{1,2,4,6,8}`, excluding equal squares | Non-square solid tintable strips used by `smooth_bar` and `PixelCanvas.drawSmoothBar` to compose arbitrary-width/height bars |
 | `ico_arrow_n`, `ico_arrow_ne`, `ico_arrow_e`, `ico_arrow_se`, `ico_arrow_s`, `ico_arrow_sw`, `ico_arrow_w`, `ico_arrow_nw` | 8 by 8 px | Compass direction arrows |
 | `ico_pin`, `ico_player`, `ico_pulse_0`, `ico_pulse_1`, `ico_pulse_2` | 8 by 8 px | Map pin, player marker, and three-frame pulse sprites |
 | `ico_compass_tick`, `ico_zoom_in`, `ico_zoom_out`, `ico_target` | 8 by 8 px | Compass tick, zoom controls, and target reticle |
@@ -543,6 +722,8 @@ During pack compilation, `YamlMenu.contributeToAtlas(SpriteAtlas)` inspects ever
 - A static `y` with a static `sprite`, such as `sprite: my_panel, y: 12`, binds `my_panel` to `y12.json`.
 - A static `y` with a dynamic `sprite`, such as `sprite: "{sel_crest}", y: 45`, registers `y = 45` in `iconYs` so every icon-bucket sprite (`<= 24x24`) can render at `y = 45`.
 - A dynamic `y` like `y: "{row_y}"`, or a dynamic standalone sprite larger than 24 pixels, cannot be predicted from YAML alone. Place the sprite at fixed Y rows using `when:` branches, or bind the required Y rows from Java with `AssetRegistrar.standalone(...)`, `iconYs(...)`, or `iconYRange(minY, maxY)`.
+- A static `y` and `height` on `type: nine_slice` registers icon rows for the vertical span and binds each statically named nine-slice piece (`<id>__tl` through `<id>__br`) across the range. `type: smooth_bar` registers the smooth strip icons and pre-binds the strip rows covered by its static `y` and `height`.
+- `type: repeat` contributes each nested element at its predicted row shifts based on static `limit`/`count`, `columns`, `offset-y`, and `dy`. When `limit`/`count` is dynamic, it walks rows up to the canvas height while `dy > 0` (or contributes once when `dy <= 0`). Runtime-computed standalone sprite rows still need explicit binding from Java via `AssetRegistrar.standalone(...)`, `iconYs(...)`, or `iconYRange(minY, maxY)`, or static `when:` branches.
 - `player_head` and `atlas_sprite` elements emit Adventure `ObjectComponent`s and need no `y<N>.json` bitmap font binding or DialogAPI sprite glyph.
 
 ## Complete example: server warps menu

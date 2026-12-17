@@ -3,6 +3,7 @@ package dev.kowa.dialogapi;
 import dev.kowa.dialogapi.api.ActionHandler;
 import dev.kowa.dialogapi.api.DialogEngine;
 import dev.kowa.dialogapi.api.MenuOptions;
+import dev.kowa.dialogapi.api.PlaceholderProvider;
 import dev.kowa.dialogapi.pack.host.PackHostFactory;
 import io.papermc.paper.dialog.Dialog;
 import org.bukkit.command.CommandSender;
@@ -66,6 +67,11 @@ public final class DialogAPI {
     public static void openLive(Player p, String menuId) { engine().openLive(p, menuId); }
     public static void openLive(Player p, String menuId, Map<String, Object> state) { engine().openLive(p, menuId, state); }
     public static void openLive(Player p, String menuId, Map<String, Object> state, int refreshTicks) { engine().openLive(p, menuId, state, refreshTicks); }
+    public static void pushMenu(Player p, String menuId) { engine().pushMenu(p, menuId); }
+    public static void pushMenu(Player p, String menuId, Map<String, Object> state) { engine().pushMenu(p, menuId, state); }
+    public static boolean popMenu(Player p) { return engine().popMenu(p); }
+    public static void clearHistory(Player p) { engine().clearHistory(p); }
+    public static int historyDepth(Player p) { return engine().historyDepth(p); }
     public static void close(Player p) { engine().close(p); }
 
     public static String activeMenuId(Player p) { return engine().activeMenuId(p); }
@@ -90,6 +96,10 @@ public final class DialogAPI {
     public static void registerActionType(String prefix, ActionHandler handler) { engine().registerActionType(prefix, handler); }
     public static void registerActionType(Plugin owner, String prefix, ActionHandler handler) { engine().registerActionType(owner, prefix, handler); }
     public static boolean unregisterActionType(String prefix) { return engine().unregisterActionType(prefix); }
+
+    public static void registerPlaceholder(String key, PlaceholderProvider provider) { engine().registerPlaceholder(key, provider); }
+    public static void registerPlaceholder(Plugin owner, String key, PlaceholderProvider provider) { engine().registerPlaceholder(owner, key, provider); }
+    public static boolean unregisterPlaceholder(String key) { return engine().unregisterPlaceholder(key); }
 
     public static boolean unregisterMenu(String id) { return engine().unregisterMenu(id); }
     public static int unregisterAll(Plugin owner) { return engine().unregisterAll(owner); }
