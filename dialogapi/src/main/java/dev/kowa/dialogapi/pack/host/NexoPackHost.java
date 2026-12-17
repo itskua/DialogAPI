@@ -6,6 +6,8 @@ import com.nexomc.nexo.api.events.resourcepack.*;
 import com.nexomc.nexo.pack.PackGenerator;
 import com.nexomc.nexo.pack.server.NexoPackServer;
 import dev.kowa.dialogapi.pack.ResourcePackBuilder;
+import dev.kowa.dialogapi.pack.ShaderOverlayRegistry;
+import dev.kowa.dialogapi.pack.ShaderOverlaySpec;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.resource.ResourcePackInfo;
 import org.bukkit.Bukkit;
@@ -111,8 +113,9 @@ public final class NexoPackHost implements PackHost, Listener {
             }
         }
         if (incomingOv != null) incomingOv.entries().forEach(e -> overlays.putIfAbsent(e.directory(), e));
-        addOverlayIfPresent(target, overlays, ResourcePackBuilder.OVERLAY_V75, ResourcePackBuilder.MIN_PACK_FORMAT, ResourcePackBuilder.MAX_V75_FORMAT);
-        addOverlayIfPresent(target, overlays, ResourcePackBuilder.OVERLAY_V97, ResourcePackBuilder.MIN_V97_FORMAT, ResourcePackBuilder.MAX_PACK_FORMAT);
+        for (ShaderOverlaySpec spec : ShaderOverlayRegistry.builtIns()) {
+            addOverlayIfPresent(target, overlays, spec.directory(), spec.minFormat(), spec.maxFormat());
+        }
         if (!overlays.isEmpty()) parts.put(OverlaysMeta.class, OverlaysMeta.of(new ArrayList<>(overlays.values())));
         if (!parts.isEmpty()) target.metadata(Metadata.metadata().parts(parts.values()).build());
         prevLangs.forEach((k, base) -> { Language cur = target.language(k); if (cur != null) cur.translations().forEach(base::putIfAbsent); target.language(Language.language(k, base)); });

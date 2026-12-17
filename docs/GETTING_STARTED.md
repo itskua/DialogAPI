@@ -1,55 +1,58 @@
 # Getting started
 
-This guide covers requirements, building DialogAPI, DialogAPI-skript, Oathbound, and Wayfinder from source with Gradle and Stonecutter, server installation, configuration files, and every `/dialogapi`, `/class`, and `/map` command.
+This guide covers requirements, building DialogAPI, DialogAPI-Skript, Oathbound, and Wayfinder from source with Gradle, server installation, configuration files, and every `/dialogapi`, `/class`, `/skilltree`, and `/map` command.
 
 ## Requirements
 
 | Requirement | Supported versions | Notes |
 | --- | --- | --- |
-| Server | Paper 1.21.11 through 26.4 | The `+1.21.11` JARs target Paper 1.21.11 through 26.2. The `+26.3` JARs target Paper 26.3 through 26.4. Uses `api-version: '1.21.11'`, `io.papermc.paper.dialog.Dialog`, and `PlayerCustomClickEvent` |
-| Java | Java 21 for `+1.21.11`, Java 25 for `+26.3` | The `+1.21.11` JARs compile with the JDK 21 toolchain and class file major version `65`. The `+26.3` JARs compile with the JDK 25 toolchain and class file major version `69`. `HttpPackHost` uses `Executors.newVirtualThreadPerTaskExecutor()` |
-| Gradle wrapper | Gradle 9.9.4, build only | Use `./gradlew`. Stonecutter 0.10.1 requires JDK 25+ for the Gradle daemon |
-| JDK toolchains | JDK 21 and JDK 25, build only | The Foojay resolver downloads missing toolchains. The `1.21.11` node compiles with JDK 21 and the `26.3` node compiles with JDK 25 |
+| Server | Paper 1.21.11 through 26.4 | Every plugin ships one universal JAR. Uses `api-version: '1.21.11'`, `io.papermc.paper.dialog.Dialog`, and `PlayerCustomClickEvent` |
+| Java | Java 21 or newer at runtime | All universal JARs compile with the JDK 21 toolchain and class file major version `65`. `HttpPackHost` uses `Executors.newVirtualThreadPerTaskExecutor()` |
+| Gradle wrapper | Gradle 9.9.4, build only | Use `./gradlew` |
+| JDK toolchains | JDK 21 and JDK 25, build only | The Foojay resolver downloads missing toolchains. All modules compile with the JDK 21 toolchain; `testPaper26All` and `verifyAbi` run on JDK 25 |
 | Nexo | Nexo 1.30 or newer, optional | Declared with `softdepend: [Nexo]` and detected in `pack.hosting: auto` mode |
-| Skript | Skript 2.17.2, optional | Required by DialogAPI-skript only. Supports Paper 1.21.5 through 26.3 |
+| Skript | Skript 2.17+, optional | Required by DialogAPI-Skript only; tested with 2.17.2 |
 
 ## Building from source
 
-The repository is a Gradle 9.9.4 project configured with Stonecutter 0.10.1. Stonecutter defines four branches (`dialogapi`, `oathbound`, `wayfinder`, and `DialogAPI-Skript`) with the `1.21.11` and `26.3` version nodes for each branch. The root `gradle.properties` sets `mod.version=1.0.0` and `skript.version=2.17.2`.
+The repository is a Gradle 9.9.4 multi-project build using shared convention plugins in `build-logic/` and the dependency versions in `gradle/libs.versions.toml`. The core plugin lives in `dialogapi/`, and the official addons live under `addons/DialogAPI-Skript/`, `addons/oathbound/`, and `addons/wayfinder/`. The root `gradle.properties` sets `mod.version=1.0.0`.
 
 ```bash
 git clone https://github.com/itskua/DialogAPI.git
 cd DialogAPI
-./gradlew chiseledTest chiseledBuild stageDist
+./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon
 ```
 
-Run Gradle with JDK 25 or newer because Stonecutter 0.10.1 requires JDK 25+ for the Gradle daemon. Stonecutter compiles the `1.21.11` nodes with the JDK 21 toolchain and the `26.3` nodes with the JDK 25 toolchain. The resulting classes use class file major version `65` in the `+1.21.11` JARs and major version `69` in the `+26.3` JARs.
+- `testAll` runs every module's test suite on the JDK 21 toolchain against Paper `1.21.11-R0.1-SNAPSHOT`.
+- `testPaper26All` runs every module's test suite on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled universal Java 21 JAR.
+- `verifyAbi` parses every JAR with `java.lang.classfile`, requires class file major version `65` (Java 21) for every class, and resolves external class, field, and method references against the Paper 26.3 / Adventure 5.2.0 target classpath (plus Nexo and Skript for modules that reference them).
+- `stageDist` copies the four universal JARs into `dist/`.
 
-`./gradlew chiseledTest` runs the test suite for every version node. `./gradlew chiseledBuild stageDist` builds every plugin and copies the eight JARs into `dist/`.
+Gradle compiles every module with the Java 21 toolchain and runs `testPaper26All` and `verifyAbi` with the Java 25 toolchain; the Foojay resolver downloads missing toolchains. Dependencies resolve from `https://repo.papermc.io/repository/maven-public/`, `https://repo.nexomc.com/releases` (Nexo `1.30.0`), and `https://repo.skriptlang.org/releases` (Skript `2.17.2`). The version catalog declares `paper-api` `1.21.11-R0.1-SNAPSHOT` and `26.3.build.277-stable`.
 
-Gradle resolves `paper-api` from `https://repo.papermc.io/repository/maven-public/`, `nexo` `1.30.0` from `https://repo.nexomc.com/releases`, and Skript `2.17.2` from `https://repo.skriptlang.org/releases`. The `1.21.11` node uses `paper-api` `1.21.11-R0.1-SNAPSHOT`, and the `26.3` node uses `26.3.build.277-stable`.
+The core module configures `maven-publish` with sources and javadoc JARs and POM metadata for `dev.kowa.dialogapi:dialogapi:1.0.0`. Install it into the local Maven repository with:
 
-### Choosing a JAR
+```bash
+./gradlew :dialogapi:publishToMavenLocal
+```
 
-Copy the `+1.21.11` JARs to run on Paper 1.21.11 through 26.2 with Java 21. Copy the `+26.3` JARs to run on Paper 26.3 through 26.4 with Java 25.
+### Release artifacts
 
-| JAR | Plugin | Target |
+Each plugin ships one universal JAR that runs on Paper 1.21.11 through 26.4 on Java 21 or newer. `stageDist` stages them into `dist/`:
+
+| Artifact | Class | Requirements |
 | --- | --- | --- |
-| `DialogAPI-1.0.0+1.21.11.jar` | DialogAPI core engine | Paper 1.21.11 through 26.2 on Java 21 |
-| `DialogAPI-1.0.0+26.3.jar` | DialogAPI core engine | Paper 26.3 through 26.4 on Java 25 |
-| `DialogAPI-skript-1.0.0+1.21.11.jar` | DialogAPI Skript addon | Paper 1.21.11 through 26.2 on Java 21 |
-| `DialogAPI-skript-1.0.0+26.3.jar` | DialogAPI Skript addon | Paper 26.3 through 26.4 on Java 25 |
-| `Oathbound-1.0.0+1.21.11.jar` | Oathbound class chooser | Paper 1.21.11 through 26.2 on Java 21 |
-| `Oathbound-1.0.0+26.3.jar` | Oathbound class chooser | Paper 26.3 through 26.4 on Java 25 |
-| `Wayfinder-1.0.0+1.21.11.jar` | Wayfinder map and radar | Paper 1.21.11 through 26.2 on Java 21 |
-| `Wayfinder-1.0.0+26.3.jar` | Wayfinder map and radar | Paper 26.3 through 26.4 on Java 25 |
+| `dist/DialogAPI-1.0.0.jar` | Core Plugin (Required) | Paper 1.21.11 through 26.4, Java 21+ |
+| `dist/addons/DialogAPI-Skript-1.0.0.jar` | Official Addon (Optional) | DialogAPI + Skript 2.17+ |
+| `dist/addons/Oathbound-1.0.0.jar` | Official Addon (Optional) | DialogAPI |
+| `dist/addons/Wayfinder-1.0.0.jar` | Official Addon (Optional) | DialogAPI |
 
 ## Server installation
 
-1. Copy `DialogAPI-1.0.0+1.21.11.jar` or `DialogAPI-1.0.0+26.3.jar` into your server's `plugins/` folder.
-2. Copy the matching `DialogAPI-skript-1.0.0+1.21.11.jar` or `DialogAPI-skript-1.0.0+26.3.jar` and `Skript-2.17.2.jar` into `plugins/` if you want script-authored menus. DialogAPI-skript declares `depend: [DialogAPI, Skript]`.
-3. Copy the matching `Oathbound-1.0.0+1.21.11.jar` or `Oathbound-1.0.0+26.3.jar` into `plugins/` if you want the survival class chooser. Oathbound declares `depend: [DialogAPI]`, so Paper enables DialogAPI first.
-4. Copy the matching `Wayfinder-1.0.0+1.21.11.jar` or `Wayfinder-1.0.0+26.3.jar` into `plugins/` if you want the separate live interactive world map and radar companion plugin.
+1. Copy `DialogAPI-1.0.0.jar` into your server's `plugins/` folder.
+2. Copy `DialogAPI-Skript-1.0.0.jar` and a Skript 2.17+ JAR (tested with `Skript-2.17.2.jar`) into `plugins/` if you want script-authored menus. DialogAPI-Skript declares `depend: [DialogAPI, Skript]`.
+3. Copy `Oathbound-1.0.0.jar` into `plugins/` if you want the survival class chooser. Oathbound declares `depend: [DialogAPI]`, so Paper enables DialogAPI first.
+4. Copy `Wayfinder-1.0.0.jar` into `plugins/` if you want the separate live interactive world map and radar companion plugin.
 5. Start the server once to generate the default configs, starter menus, and resource pack.
 
 ### Startup lifecycle and generated files
@@ -59,19 +62,20 @@ During `DialogApiPlugin.onEnable()`, DialogAPI runs these steps in order:
 1. Extracts `plugins/DialogAPI/config.yml` if it does not exist.
 2. Creates `plugins/DialogAPI/menus/`, `plugins/DialogAPI/assets/`, and `plugins/DialogAPI/pack/`.
 3. Copies `welcome.yml` into `plugins/DialogAPI/menus/` if `menus/` has no `.yml` files.
-4. Resolves the configured pack host ID (`auto`, `nexo`, `embedded`, `external`, or `none`) via `PackHost.resolveId(...)`.
+4. Resolves the configured pack host ID (`auto`, `nexo`, `embedded`, `external`, or `none`) through `DialogEngine`'s built-in `PackHost` registry. Plugins can add custom host IDs with `registerPackHost(id, factory)`; `auto` selects `nexo` when Nexo is enabled, otherwise `embedded`.
 5. Registers `DialogEngine` through `DialogAPI.engine()` and Bukkit's `ServicesManager`.
 6. Schedules `engine.finalizeStartup()` on tick 1. Dependent plugins like Oathbound register assets, seed YAML menus, and register prewarmers during their own `onEnable()`. Tick 1 then builds the unified resource pack once and calls `start(...)` on the active `PackHost`, which registers Nexo listeners when Nexo mode is active.
+7. On disable, `DialogApiPlugin.onDisable()` calls `engine.shutdown()`, which stops live refresh tasks and the active pack host, clears sessions and pack-load state, and unbinds the static facade.
 
-After first boot with Oathbound installed, the `plugins/` tree looks like this on the `1.21.11` version line. Use the `+26.3` JAR names on Paper 26.3 through 26.4.
+After first boot with Oathbound installed, the `plugins/` tree looks like this:
 
 ```text
 plugins/
-├── DialogAPI-1.0.0+1.21.11.jar
-├── DialogAPI-skript-1.0.0+1.21.11.jar
+├── DialogAPI-1.0.0.jar
+├── DialogAPI-Skript-1.0.0.jar
 ├── Skript-2.17.2.jar
-├── Oathbound-1.0.0+1.21.11.jar
-├── Wayfinder-1.0.0+1.21.11.jar
+├── Oathbound-1.0.0.jar
+├── Wayfinder-1.0.0.jar
 ├── DialogAPI/
 │   ├── config.yml
 │   ├── menus/
@@ -87,6 +91,8 @@ plugins/
     └── scripts/
         └── *.sk
 ```
+
+`plugins/DialogAPI/pack/` keeps the current content-addressed `<40-hex>.zip` and `dialogapi-pack.zip`; stale `<40-hex>.zip` archives are pruned on each pack write.
 
 ### Configuration files
 
@@ -107,10 +113,14 @@ pack:
 cache:
   prewarm: true
   max-entries: 1024
+
+clicks:
+  min-interval-ms: 50
 ```
 
 - When Nexo 1.30+ is installed, keep `pack.hosting: auto`. DialogAPI merges its pack into Nexo and leaves the embedded HTTP server off.
 - On a public server without Nexo, replace `127.0.0.1` in `pack.url` with your server's public IP or domain, such as `"http://play.example.com:8765/{sha1}.zip"`, and open TCP port `8765` or reverse-proxy it over HTTPS. See [Nexo and pack hosting](NEXO_AND_PACK_HOSTING.md).
+- `clicks.min-interval-ms` is the minimum time between non-close clicks per player; rapid clicks inside the window are dropped, exact `close` is always allowed so ESC and close buttons work, and values `<= 0` disable the limit.
 
 #### `plugins/Oathbound/config.yml`
 
@@ -152,21 +162,23 @@ The base command is `/dialogapi`, with alias `/dapi`.
 
 | Command | Permission | Description |
 | --- | --- | --- |
-| `/dialogapi open <menu>` | `dialogapi.use` | Open a YAML or Java-registered menu for yourself |
+| `/dialogapi open <menu>` | `dialogapi.use` | Open a YAML or Java-registered menu for yourself when it is command-openable and you meet its `permission` (admins bypass) |
 | `/dialogapi open <menu> <player>` | `dialogapi.admin` | Open a menu for another online player |
 | `/dialogapi list` | `dialogapi.use` | List all loaded YAML and Java-registered menu IDs |
 | `/dialogapi pack` | `dialogapi.use` | Re-send the active resource pack to yourself; from console, prints host status, SHA-1, and file count |
-| `/dialogapi reload` | `dialogapi.admin` | Reload `config.yml`, re-scan `menus/*.yml` and `assets/**/*.png`, rebuild the pack, notify the active pack host, and re-run prewarmers |
+| `/dialogapi reload` | `dialogapi.admin` | Reload `config.yml`, re-scan `menus/*.yml` and `assets/**/*.png`, rebuild the pack, prune stale 40-hex pack archives, notify the active pack host, and re-run prewarmers |
 | `/dialogapi perf` | `dialogapi.admin` | Print host status, pack file count and size, cache count and hit rate, menu count, sprite count, and active session count |
 
 | Permission | Default | Grants |
 | --- | --- | --- |
 | `dialogapi.use` | `true` | `/dialogapi open <menu>`, `/dialogapi list`, `/dialogapi pack` |
-| `dialogapi.admin` | `op` | `/dialogapi open <menu> <player>`, `/dialogapi reload`, `/dialogapi perf` |
+| `dialogapi.admin` | `op` | `/dialogapi open <menu> <player>`, `/dialogapi reload`, `/dialogapi perf`, and bypassing per-menu `permission` and `command-openable` checks |
+
+YAML menus support top-level `permission:` and `command-openable:` (alias `public:`), and default to `command-openable: true`. Java menus registered with `MenuOptions` default to `command-openable: false` unless explicitly opted in. `/dialogapi open` and tab completion use `DialogEngine.canOpenViaCommand` to enforce these rules.
 
 ### Oathbound commands
 
-The base command is `/class`, with aliases `/classes`, `/oath`, and `/oathbound`.
+The base command is `/class`, with aliases `/classes`, `/oath`, and `/oathbound`. The skill tree command is `/skilltree`, with aliases `/st` and `/skills`.
 
 | Command | Permission | Description |
 | --- | --- | --- |
@@ -178,25 +190,30 @@ The base command is `/class`, with aliases `/classes`, `/oath`, and `/oathbound`
 | `/class reload` | `oathbound.admin` | Reload Oathbound's `config.yml`, despawn active 3D pedestals, and run `DialogAPI.engine().reloadAll()` |
 | `/class altar [set\|clear]` | `oathbound.admin` | Save your current position as `showcase.fixed-altar`, or disable the fixed altar with `/class altar clear` |
 | `/class perf` | `oathbound.admin` | Print DialogAPI host status, pack size, cache hit rate, and active UI session count |
+| `/skilltree` | `oathbound.use` | Open the class skill tree UI for your bound class |
+| `/skilltree respec` | `oathbound.use` | Refund all unlocked skill points for your current class |
+| `/skilltree points <player> <amount>` | `oathbound.admin` | Grant skill points to an online player |
+| `/skilltree reset [player]` | `oathbound.admin` | Reset skill tree progress for yourself or `[player]` |
 
 | Permission | Default | Grants |
 | --- | --- | --- |
-| `oathbound.use` | `true` | `/class`, `/class cast`, `/class info`, `/class pack` |
-| `oathbound.admin` | `op` | `/class reset`, `/class reload`, `/class altar`, `/class perf` |
+| `oathbound.use` | `true` | `/class`, `/class cast`, `/class info`, `/class pack`, `/skilltree`, `/skilltree respec` |
+| `oathbound.admin` | `op` | `/class reset`, `/class reload`, `/class altar`, `/class perf`, `/skilltree points`, `/skilltree reset` |
 
 ### Wayfinder commands
 
-The base command is `/map`.
+The base command is `/map`, with aliases `/wayfinder` and `/radar`.
 
 | Command | Permission | Description |
 | --- | --- | --- |
 | `/map` | `wayfinder.use` | Open the live interactive world map and radar UI |
-| `/map waypoint` | `wayfinder.use` | Open the waypoint controls or add a waypoint from the map |
+| `/map waypoint set [name]` | `wayfinder.use` | Save a personal waypoint at your current position with an optional name |
+| `/map waypoint clear` | `wayfinder.use` | Clear your saved personal waypoint |
 | `/map reload` | `wayfinder.admin` | Reload Wayfinder settings and rebuild the live map view |
 
 | Permission | Default | Grants |
 | --- | --- | --- |
-| `wayfinder.use` | `true` | `/map`, `/map waypoint` |
+| `wayfinder.use` | `true` | `/map`, `/map waypoint set`, `/map waypoint clear` |
 | `wayfinder.admin` | `op` | `/map reload` |
 
 ## Verifying your setup
@@ -212,5 +229,5 @@ Join the server, accept the resource pack prompt, and run these commands:
 - `/dialogapi list` outputs `welcome`, plus any menus seeded by installed companion plugins.
 - `/dialogapi open welcome` displays the 340 by 180 starter panel with `OVERVIEW` and `QUICK GUIDE` tabs, icons, and a hidden footer button when `pack.include-chrome-shaders` is `true`.
 - `/dialogapi perf` prints the active pack host (`Nexo (merged, ...)` or `Embedded HTTP (0.0.0.0:8765)`), pack size, sprite count, and cache statistics.
-- If Oathbound is installed, `/class` opens the class chooser.
-- If Wayfinder is installed, `/map` opens the live interactive world map and radar, and `/map waypoint` opens waypoint controls.
+- If Oathbound is installed, `/class` opens the class chooser and `/skilltree` opens the class skill tree.
+- If Wayfinder is installed, `/map` opens the live interactive world map and radar, and `/map waypoint set [name]` saves a personal waypoint.

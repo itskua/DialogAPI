@@ -1,8 +1,14 @@
 # Multi-version shaders
 
-Gradle 9.9.4 and Stonecutter 0.10.1 build DialogAPI for two Paper version lines. The `+1.21.11` JARs target Paper 1.21.11 through 26.2 on Java 21 and compile with the JDK 21 toolchain at class file major version `65`. The `+26.3` JARs target Paper 26.3 through 26.4 on Java 25 and compile with the JDK 25 toolchain at class file major version `69`. `./gradlew chiseledBuild stageDist` stages both versioned JARs for each plugin into `dist/`.
+DialogAPI ships one universal Java 21 JAR per plugin that targets Paper 1.21.11 through 26.4 on Java 21 or newer. The repository builds with Gradle 9.9.4, shared conventions in `build-logic/`, and `gradle/libs.versions.toml`; every class compiles with the JDK 21 toolchain at class file major version `65`.
 
-Both builds emit the same resource pack layout across formats `75` through `104`, including ViaVersion servers where 1.21.11 and 26.4 clients connect at the same time.
+`./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon` runs the Paper 1.21.11 suite on JDK 21, runs the Paper `26.3.build.277-stable` suite on JDK 25 using the exact compiled universal Java 21 JAR, verifies bytecode major version `65` and external ABI resolution against Paper 26.3 / Adventure 5.2.0, and stages the four universal JARs into `dist/`.
+
+The universal pack emits one resource pack layout across formats `75` through `104`, including ViaVersion servers where 1.21.11 and 26.4 clients connect at the same time.
+
+## Overlay registry seam
+
+`ShaderOverlayRegistry` (`dev.kowa.dialogapi.pack`) holds ordered `ShaderOverlaySpec` entries (directory, minimum format, maximum format, and classpath resource prefix). Fresh registries start with the built-in `oath_v75` (`75..96`, `shaders/v75/`) and `oath_v97` (`97..104`, `shaders/v97/`) specs. `ResourcePackBuilder.build(..., ShaderOverlayRegistry)` and `NexoPackHost` read the registry to write overlay metadata, shader files, and merged Nexo overlays; the 4-argument `build(...)` overload uses `ShaderOverlayRegistry.defaults()`. `ShaderOverlaySpec` validates overlay directories (rejecting separators, `..`, leading dots, and null bytes) and resource prefixes (rejecting separators, `..`, null bytes, and a leading `/`).
 
 ## `pack.mcmeta` format and dual overlays
 

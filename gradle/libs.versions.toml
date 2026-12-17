@@ -1,0 +1,15 @@
+[versions]
+paper-1-21-11 = "1.21.11-R0.1-SNAPSHOT"
+paper-26-3 = "26.3.build.277-stable"
+nexo = "1.30.0"
+skript = "2.17.2"
+junit = "5.11.4"
+junit-platform = "1.11.4"
+
+[libraries]
+paper-api-1-21-11 = { group = "io.papermc.paper", name = "paper-api", version.ref = "paper-1-21-11" }
+paper-api-26-3 = { group = "io.papermc.paper", name = "paper-api", version.ref = "paper-26-3" }
+nexo = { group = "com.nexomc", name = "nexo", version.ref = "nexo" }
+skript = { group = "com.github.SkriptLang", name = "Skript", version.ref = "skript" }
+junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit" }
+junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junit-platform" }

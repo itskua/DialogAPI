@@ -66,9 +66,62 @@ jobs:
           java-version: "25"
           cache: gradle
 
-      - name: Build JARs for artifact scanning
+      - name: Build universal JARs for artifact scanning
         shell: bash
-        run: chmod +x gradlew && ./gradlew chiseledBuild stageDist -x test --no-daemon
+        run: chmod +x gradlew && ./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon
+
+      - name: Verify universal JARs and Java 21 bytecode
+        shell: bash
+        run: |
+          set -euo pipefail
+          MOD_VERSION=$(sed -n 's/^mod\.version=//p' gradle.properties | tr -d '\r' | head -n 1)
+          if [ -z "${MOD_VERSION}" ]; then
+            echo "Could not read mod.version from gradle.properties" >&2
+            exit 1
+          fi
+
+          expected=(
+            "DialogAPI-${MOD_VERSION}.jar"
+            "addons/DialogAPI-Skript-${MOD_VERSION}.jar"
+            "addons/Oathbound-${MOD_VERSION}.jar"
+            "addons/Wayfinder-${MOD_VERSION}.jar"
+          )
+
+          for jar in "${expected[@]}"; do
+            if [ ! -f "dist/${jar}" ]; then
+              echo "Missing expected artifact: dist/${jar}" >&2
+              find dist -maxdepth 2 -type f -print >&2 || true
+              exit 1
+            fi
+          done
+
+          mapfile -t jars < <(find dist -type f -name '*.jar' -printf '%P\n' | LC_ALL=C sort)
+          if [ "${#jars[@]}" -ne 4 ]; then
+            echo "Expected 4 universal JARs in dist/ and dist/addons/, found ${#jars[@]}" >&2
+            printf '%s\n' "${jars[@]}" >&2
+            exit 1
+          fi
+
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "${tmp_dir}"' EXIT
+          for jar in "${expected[@]}"; do
+            main_class="$(unzip -p "dist/${jar}" plugin.yml | awk '/^main:/ {print $2; exit}' | tr -d '\r"')"
+            if [ -z "${main_class}" ]; then
+              echo "Could not read main class from plugin.yml in dist/${jar}" >&2
+              exit 1
+            fi
+            class_entry="${main_class//.//}.class"
+            unzip -p "dist/${jar}" "${class_entry}" > "${tmp_dir}/Target.class"
+            if [ ! -s "${tmp_dir}/Target.class" ]; then
+              echo "Missing ${class_entry} in dist/${jar}" >&2
+              exit 1
+            fi
+            major="$(javap -v "${tmp_dir}/Target.class" | awk '/major version/ {print $3; exit}')"
+            if [ "${major}" != "65" ]; then
+              echo "Unexpected bytecode major version for ${jar}: got ${major}, expected 65 (Java 21)" >&2
+              exit 1
+            fi
+          done
 
       - name: Run Trivy filesystem vulnerability, secret, and misconfiguration scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -101,20 +154,43 @@ jobs:
           python3 - <<'PY'
           import pathlib, re
 
-          # 1. Verify every maven("...") repository URL uses HTTPS
-          maven_re = re.compile(r'\bmaven\(\s*["\']([^"\']+)["\']\s*\)')
-          gradle_files = [pathlib.Path("settings.gradle.kts"), *sorted(pathlib.Path(".").glob("*/build.gradle.kts"))]
+          # 1. Verify every maven repository URL in Gradle build files uses HTTPS
+          maven_call_re = re.compile(
+              r'\bmaven\s*\(\s*(?:url\s*=\s*)?(?:uri\s*\(\s*)?["\']([^"\']+)["\']'
+          )
+          maven_block_re = re.compile(
+              r'\bmaven\s*\{[^{}]*?\burl\s*=\s*(?:uri\s*\(\s*)?["\']([^"\']+)["\']',
+              re.DOTALL,
+          )
+          excluded_parts = {".git", ".gradle", "build", "dist", "run-server"}
+          gradle_files = sorted(
+              path
+              for path in pathlib.Path(".").rglob("*.gradle.kts")
+              if path.is_file() and not any(part in excluded_parts for part in path.parts)
+          )
+          settings_file = pathlib.Path("settings.gradle.kts")
+          if not settings_file.is_file():
+              raise SystemExit(f"Missing Gradle settings file: {settings_file}")
+          if settings_file not in gradle_files:
+              gradle_files.insert(0, settings_file)
           maven_urls = 0
           for gradle_file in gradle_files:
-              if not gradle_file.is_file():
-                  raise SystemExit(f"Missing Gradle build file: {gradle_file}")
-              for url in maven_re.findall(gradle_file.read_text(encoding="utf-8")):
+              text = gradle_file.read_text(encoding="utf-8")
+              urls = maven_call_re.findall(text) + maven_block_re.findall(text)
+              for url in urls:
                   if not url.startswith("https://"):
-                      raise SystemExit(f"Insecure Gradle maven() repository URL in {gradle_file}: {url}")
+                      raise SystemExit(f"Insecure Gradle maven repository URL in {gradle_file}: {url}")
                   maven_urls += 1
-              print(f"Gradle maven() repository URLs verified HTTPS: {gradle_file}")
+              print(f"Gradle maven repository URLs verified HTTPS: {gradle_file}")
           if maven_urls == 0:
-              raise SystemExit("No Gradle maven() repository URLs found")
+              raise SystemExit("No Gradle maven repository URLs found")
+
+          catalog_file = pathlib.Path("gradle/libs.versions.toml")
+          if catalog_file.is_file():
+              for url in re.findall(r'["\'](https?://[^"\']+)["\']', catalog_file.read_text(encoding="utf-8")):
+                  if not url.startswith("https://"):
+                      raise SystemExit(f"Insecure URL in Gradle version catalog {catalog_file}: {url}")
+              print(f"Gradle version catalog URLs verified HTTPS: {catalog_file}")
 
           # 2. Verify gradle-wrapper.properties pins an HTTPS distribution and SHA-256 checksum
           wrapper = pathlib.Path("gradle/wrapper/gradle-wrapper.properties")

@@ -1,30 +1,32 @@
+import org.gradle.api.initialization.resolve.RepositoriesMode
+
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         gradlePluginPortal()
-        maven("https://maven.kikugie.dev/releases")
+        mavenCentral()
     }
 }
 
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-    id("dev.kikugie.stonecutter") version "0.10.1"
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        mavenCentral()
+        maven("https://repo.papermc.io/repository/maven-public/")
+        maven("https://repo.nexomc.com/releases")
+        maven("https://repo.skriptlang.org/releases")
+    }
 }
 
 rootProject.name = "DialogAPI"
 
-stonecutter {
-    create(rootProject) {
-        branch("dialogapi") {
-            versions("1.21.11", "26.3")
-        }
-        branch("oathbound") {
-            versions("1.21.11", "26.3")
-        }
-        branch("wayfinder") {
-            versions("1.21.11", "26.3")
-        }
-        branch("DialogAPI-Skript") {
-            versions("1.21.11", "26.3")
-        }
-    }
-}
+include(":dialogapi")
+include(":addons:DialogAPI-Skript")
+include(":addons:oathbound")
+include(":addons:wayfinder")

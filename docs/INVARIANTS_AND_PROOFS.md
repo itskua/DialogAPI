@@ -1,8 +1,8 @@
 # Formal invariants, proofs, and counterexample audit
 
-This document formalizes the layout, font, shader, caching, concurrency, HTTP, and Nexo merge invariants of DialogAPI (`dialogapi/`), Oathbound (`oathbound/`), and Wayfinder (`wayfinder/`) for Paper 1.21.11 through 26.4 (pack formats `75` to `104`) and Nexo 1.30+. Each theorem pairs with a seeded property-based test (`PT-01` through `PT-14`) in the test suite invoked by `./gradlew chiseledTest`.
+This document formalizes the layout, font, shader, caching, concurrency, HTTP, Nexo merge, access-control, and lifecycle invariants of DialogAPI (`dialogapi/`), Oathbound (`addons/oathbound/`), Wayfinder (`addons/wayfinder/`), and DialogAPI-Skript (`addons/DialogAPI-Skript/`) for Paper 1.21.11 through 26.4 (pack formats `75` to `104`) and Nexo 1.30+. Each theorem pairs with a seeded property-based test (`PT-01` through `PT-14`) in the test suite invoked by `./gradlew testAll testPaper26All verifyAbi`.
 
-Run the full multi-version suite with `./gradlew chiseledTest`. The suite includes `LiveAndAnimationPropertiesTest` for `DialogAnimations`, animated YAML menus, built-in tile and map sprites, tile-grid drawing, and live session lifecycle, and `WayfinderMapPropertiesTest` for Wayfinder map rendering and waypoint behavior, alongside the property tests cited below.
+Run the universal verification command `./gradlew testAll testPaper26All verifyAbi --no-daemon`: `testAll` runs every module on the JDK 21 toolchain against Paper 1.21.11, `testPaper26All` runs every module on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled universal Java 21 JAR, and `verifyAbi` requires class file major version `65` and resolves external references against the Paper 26.3 / Adventure 5.2.0 classpath. The suite includes `LiveAndAnimationPropertiesTest` for `DialogAnimations`, animated YAML menus, built-in tile and map sprites, tile-grid drawing, and live session lifecycle, and `WayfinderMapPropertiesTest` for Wayfinder map rendering and waypoint behavior, alongside the property tests cited below.
 
 ## Contents
 
@@ -20,7 +20,8 @@ Run the full multi-version suite with `./gradlew chiseledTest`. The suite includ
 12. [OathboundMenu cache key injectivity and pre-warm eviction immunity](#12-oathboundmenu-cache-key-injectivity-and-pre-warm-eviction-immunity)
 13. [HTTP `PackSnapshot` atomicity and RFC 9110 semantics](#13-http-packsnapshot-atomicity-and-rfc-9110-semantics)
 14. [Nexo merge preservation, overlay deduplication, and listener lifecycle](#14-nexo-merge-preservation-overlay-deduplication-and-listener-lifecycle)
-15. [Counterexample and regression matrix](#15-counterexample-and-regression-matrix)
+15. [Access control, click rate limiting, fallback allowlists, and pack-output hygiene](#15-access-control-click-rate-limiting-fallback-allowlists-and-pack-output-hygiene)
+16. [Counterexample and regression matrix](#16-counterexample-and-regression-matrix)
 
 ## 1. Canvas geometry and non-wrap bound
 
@@ -232,12 +233,30 @@ Verified with live ephemeral-port HTTP requests and an 8-reader, 1-writer concur
    - Whenever $I_N \ne \text{null}$, `target.icon()` equals $I_N$.
    - For every language file in $N$, every existing translation key in $L_N$ stays intact while missing keys from $D$ (such as `menu.custom_screen_info.tooltip`) merge via `putIfAbsent`.
 2. **Idempotent overlay deduplication.** Let $M(N, D)$ be the merge operation. For every $k \ge 1$, the `OverlaysMeta` directories of $M^k(N, D)$ equal the duplicate-free, order-preserving set union $O_N \cup O_D$.
-3. **Zero listener leaks (`PR1-01`).** `new NexoPackHost(...)` performs zero Bukkit listener registrations (`isRegistered() == false`). `start(...)` registers at most once via `registered.compareAndSet(false, true)`, `stop()` unregisters via `registered.compareAndSet(true, false)` and `HandlerList.unregisterAll(this)`, and `DialogEngine.rebuildInternal()` compares `packHost.id()` against `PackHost.resolveId(mode)` without constructing throwaway hosts when the mode has not changed.
+3. **Zero listener leaks (`PR1-01`).** `new NexoPackHost(...)` performs zero Bukkit listener registrations (`isRegistered() == false`). `start(...)` registers at most once via `registered.compareAndSet(false, true)`, `stop()` unregisters via `registered.compareAndSet(true, false)` and `HandlerList.unregisterAll(this)`, and `DialogEngine.rebuildInternal()` resolves the configured host ID through the `PackHost` registry and compares it with the active host ID without constructing throwaway hosts when the resolved ID has not changed.
 4. **Main-thread safety.** `onNexoPostPackGenerate` never calls `ensurePackBuilt.get()` off the Bukkit primary thread. If the staged ZIP file is missing on an async thread while `builtPack` is cached in memory, it rewrites the cached bytes directly through file I/O.
 
 Verified across both `MergeStrategy` modes, repeated `k = 1..5` merges, language preservation, and listener lifecycle checks in `PackAndShaderPropertiesTest.pt06_*` and `CanvasAndFontPropertiesTest.pt14_*`.
 
-## 15. Counterexample and regression matrix
+## 15. Access control, click rate limiting, fallback allowlists, and pack-output hygiene
+
+**Invariant (INV-15).**
+1. **Command access predicate.** For a loaded menu $m$ and sender $s$, `DialogEngine.canOpenViaCommand(s, m)` is true if and only if $m$ exists and either $s$ has `dialogapi.admin`, or (`commandOpenable(m)` and ($permission(m) = \text{null}$ or $s$ has $permission(m)$)). YAML menus default to `commandOpenable = true` with no permission; Java menus registered through `MenuOptions` default to `commandOpenable = false`.
+2. **Click rate limiting.** Let $I = \texttt{clicks.min-interval-ms}$. A non-close click at time $t$ is accepted iff $I \le 0$, no previous accepted click timestamp exists, or $t - t_k \ge I$ with non-negative elapsed time. An exact `close` action bypasses the limiter unconditionally, and quitting removes the player's stored timestamp.
+3. **Fallback action allowlist.** A fallback session stores an immutable defensive copy of `FallbackView.allowedActions()`. An action string is dispatched from that session only if it is an exact member of the stored set. The legacy `renderFallback` path yields the empty allowlist, so undeclared fallback actions are denied.
+4. **Owner cleanup.** `unregisterAll(owner)` removes every menu, asset source, callback, prewarmer, pack host, and action type whose recorded owner equals `owner`, and returns the exact number removed. Registering the same ID again replaces the previous entry and its owner.
+5. **Stale pack archive pruning.** `ResourcePackBuilder.writeToDirectory` writes the current `<sha1>.zip` and `dialogapi-pack.zip`, then deletes only regular files whose names match `[0-9a-fA-F]{40}\.zip` other than the current digest; unrelated files are preserved.
+
+**Proof.**
+1. `DialogApiPlugin` command handling and tab completion both call `DialogEngine.canOpenViaCommand`, which evaluates the single predicate above. YAML loading defaults `commandOpenable` to true unless `command-openable` or its alias `public` is false, while Java `registerMenu`/`registerLiveMenu` overloads default to `MenuOptions.defaults()` (`commandOpenable = false`, no permission).
+2. `allowClick` reads `clicks.min-interval-ms` (default `50`), converts the interval to nanoseconds with overflow protection, compares against the stored click timestamp, and rejects only when the stored timestamp exists and $0 \le \text{elapsed} < \text{interval}$. The exact `close` branch in `handleClickAction` executes before `allowClick`, and `handlePlayerQuit` removes the player's timestamp from `lastClickNanos`.
+3. `FallbackView`'s compact constructor calls `Set.copyOf(allowedActions)` (or an empty set when null). `ActiveSession.allowedActions` is populated from `FallbackView.allowedActions()` on open and refresh, and `handleClickAction` checks `session.allowedActions().contains(action)` before dispatching declarative action chains.
+4. `unregisterAll(owner)` collects IDs from each owner map (menus, assets, callbacks, prewarmers, pack hosts, action types), calls the corresponding public unregister method, and increments the result only when removal succeeds. Re-registering an ID overwrites its owner map entry.
+5. `writeToDirectory` checks `Files.isRegularFile`, skips `currentName` and `dialogapi-pack.zip`, and matches `STALE_SHA1_ZIP = Pattern.compile("[0-9a-fA-F]{40}\\.zip")`; non-matching names cannot be deleted by the prune pass. $\blacksquare$
+
+Verified in `CoreReworkTest` for menu permission and command-openable defaults, click rate limiting with exact `close` bypass and quit cleanup, fallback allowlisting, owner cleanup, and stale pack pruning.
+
+## 16. Counterexample and regression matrix
 
 ### Historical rendering and protocol regressions
 
@@ -260,7 +279,7 @@ Verified across both `MergeStrategy` modes, repeated `k = 1..5` merges, language
 
 | ID | Counterexample | Root cause | Fix and location | Property test |
 | :--- | :--- | :--- | :--- | :--- |
-| `PR1-01` | Running `/dialogapi reload` `N` times under Nexo leaks `N` orphaned `NexoPackHost` listeners | `NexoPackHost` constructor called `registerEvents` and `rebuildInternal` created a throwaway host | Register only in `start()`, unregister in `stop()`, guard `rebuildInternal` with `PackHost.resolveId(mode)` (`NexoPackHost.java`, `PackHost.java`, `DialogEngine.java`) | `PT-06`, `PT-14` |
+| `PR1-01` | Running `/dialogapi reload` `N` times under Nexo leaks `N` orphaned `NexoPackHost` listeners | `NexoPackHost` constructor called `registerEvents` and `rebuildInternal` created a throwaway host | Register only in `start()`, unregister in `stop()`, and resolve the configured host ID through the `PackHost` registry before comparing it with the active host (`NexoPackHost.java`, `PackHost.java`, `DialogEngine.java`) | `PT-06`, `PT-14` |
 | `PR1-02` | Editing a drop-in `<= 24x24` PNG in `assets/` and running `/dialogapi reload` serves old pixels | `SpriteAtlas.SHEET_PNG_CACHE` keyed only on sprite IDs | Key `SHEET_PNG_CACHE` on sprite IDs, dimensions, CRC32, and 64-bit FNV-1a pixel digest (`SpriteAtlas.java`) | `PT-14` |
 | `BUG-01` | Merging DialogAPI into a Nexo pack with `FilterMeta`, `LanguageMeta`, `SodiumMeta`, `nexo_legacy` overlay, and `en_us` translations clobbers metadata or duplicates `oath_v75` and `oath_v97` | Only `PackMeta` and `icon` were snapshotted; `OverlaysMeta` was overwritten or duplicated | Snapshot all `MetadataPart`s, `icon`, and `Language` maps; restore base parts and deduplicate unioned `OverlaysMeta` by `directory` (`NexoPackHost.java`) | `PT-06` |
 | `BUG-02` | Cooldown `0s` collides with `45s` (`0/60 == 45/60`), `60s` (`1M`) collides with `61s` (`2M`), distinct `feedbackRgb` or titles collide, or cache churn evicts pre-warmed menus | `CacheKey` used `cooldownSec / 60`, omitted `feedbackRgb`, `realmTitle`, `realmSubtitle`, and `hideFooter`, and dynamic cache lacked pinning | Exact `cooldownBucket` bijection, full `CacheKey` record, `fastGen` coherence, isolated `IndexedCache` and `DialogEngine.pinDialog` (`OathboundMenu.java`, `DialogEngine.java`) | `PT-12` |

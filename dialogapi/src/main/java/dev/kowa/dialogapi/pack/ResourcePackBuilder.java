@@ -4,7 +4,10 @@ import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /** Compiles the universal Minecraft 1.21.11-26.4 (formats 75-104) unified resource pack ZIP. */
 public final class ResourcePackBuilder {
@@ -19,7 +22,8 @@ public final class ResourcePackBuilder {
     private static final byte[] BACKDROP_MATTE = PackIO.solidPng1x1(0xEA0B0D12), BACKDROP_CLEAR = PackIO.solidPng1x1(0x00000000);
     private static final String[] LOCALES = {"en_us", "en_gb", "en_au", "en_ca"};
     private static final String[] CHROME = {"gui.fsh", "position_tex_color.vsh", "position_tex_color.fsh"};
-    private static final Map<String, byte[]> SHADERS = loadShaders();
+    private static final Map<String, byte[]> SHADER_CACHE = new ConcurrentHashMap<>();
+    private static final Pattern STALE_SHA1_ZIP = Pattern.compile("[0-9a-fA-F]{40}\\.zip");
 
     public record Options(boolean disableMenuBlur, boolean transparentMenuBackdrop, boolean includeChromeShaders) {
         public static Options defaults() { return new Options(true, true, true); }
@@ -28,11 +32,17 @@ public final class ResourcePackBuilder {
 
     private ResourcePackBuilder() {}
 
-    private static Map<String, byte[]> loadShaders() {
+    private static byte[] shaderBytes(ShaderOverlaySpec spec, String relativePath) {
+        String resource = spec.resourcePath(relativePath);
+        return SHADER_CACHE.computeIfAbsent(resource,
+            key -> PackIO.readResourceBytes(ResourcePackBuilder.class, "/" + key));
+    }
+
+    private static Map<String, byte[]> loadShaders(List<ShaderOverlaySpec> specs) {
         Map<String, byte[]> map = new LinkedHashMap<>();
-        for (String v : new String[]{"v75", "v97"}) {
-            map.put(v + "/box_blur.fsh", PackIO.readResourceBytes(ResourcePackBuilder.class, "/shaders/" + v + "/box_blur.fsh"));
-            for (String s : CHROME) map.put(v + "/" + s, PackIO.readResourceBytes(ResourcePackBuilder.class, "/shaders/" + v + "/" + s));
+        for (ShaderOverlaySpec spec : specs) {
+            map.put(spec.directory() + "/box_blur.fsh", shaderBytes(spec, "box_blur.fsh"));
+            for (String s : CHROME) map.put(spec.directory() + "/" + s, shaderBytes(spec, s));
         }
         return map;
     }
@@ -130,6 +140,15 @@ public final class ResourcePackBuilder {
     }
 
     public static BuiltPack build(Options opts, Path assetsDir, List<Consumer<SpriteAtlas>> contributors, Map<String, byte[]> extraFiles) {
+        return build(opts, assetsDir, contributors, extraFiles, ShaderOverlayRegistry.defaults());
+    }
+
+    public static BuiltPack build(Options opts, Path assetsDir, List<Consumer<SpriteAtlas>> contributors, Map<String, byte[]> extraFiles,
+                                  ShaderOverlayRegistry overlayRegistry) {
+        ShaderOverlayRegistry registry = overlayRegistry == null ? ShaderOverlayRegistry.defaults() : overlayRegistry;
+        List<ShaderOverlaySpec> overlaySpecs = registry.specs();
+        boolean anyShaders = opts.disableMenuBlur() || opts.includeChromeShaders();
+        Map<String, byte[]> shaders = anyShaders ? loadShaders(overlaySpecs) : Map.of();
         SpriteAtlas atlas = new SpriteAtlas();
         atlas.registerIconSheet(MICRO_ICONS, 8, 8, "ico_close", "ico_check", "ico_dot", "ico_diamond");
         registerBuiltInSprites(atlas);
@@ -137,7 +156,7 @@ public final class ResourcePackBuilder {
         for (Consumer<SpriteAtlas> c : contributors) c.accept(atlas);
 
         PackIO pack = new PackIO();
-        pack.put("pack.mcmeta", buildPackMcmeta(opts.disableMenuBlur() || opts.includeChromeShaders()));
+        pack.put("pack.mcmeta", buildPackMcmeta(opts.disableMenuBlur() || opts.includeChromeShaders(), overlaySpecs));
         pack.put("pack.png", SEAL_HOVER);
         pack.put("assets/" + DialogFonts.NAMESPACE + "/font/space.json", DialogFonts.spaceFontJson());
         for (int s = 0; s < DialogFonts.LINE_HEIGHT; s++) {
@@ -158,13 +177,17 @@ public final class ResourcePackBuilder {
             pack.put("assets/minecraft/textures/gui/inworld_footer_separator.png", BACKDROP_CLEAR);
         }
         if (opts.disableMenuBlur()) {
-            pack.put(OVERLAY_V75 + "/assets/minecraft/shaders/post/box_blur.fsh", SHADERS.get("v75/box_blur.fsh"));
-            pack.put(OVERLAY_V97 + "/assets/minecraft/shaders/post/box_blur.fsh", SHADERS.get("v97/box_blur.fsh"));
+            for (ShaderOverlaySpec spec : overlaySpecs) {
+                pack.put(spec.directory() + "/assets/minecraft/shaders/post/box_blur.fsh",
+                    shaders.get(spec.directory() + "/box_blur.fsh"));
+            }
         }
         if (opts.includeChromeShaders()) {
-            for (String s : CHROME) {
-                pack.put(OVERLAY_V75 + "/assets/minecraft/shaders/core/" + s, SHADERS.get("v75/" + s));
-                pack.put(OVERLAY_V97 + "/assets/minecraft/shaders/core/" + s, SHADERS.get("v97/" + s));
+            for (ShaderOverlaySpec spec : overlaySpecs) {
+                for (String s : CHROME) {
+                    pack.put(spec.directory() + "/assets/minecraft/shaders/core/" + s,
+                        shaders.get(spec.directory() + "/" + s));
+                }
             }
         }
         if (extraFiles != null) extraFiles.forEach(pack::put);
@@ -175,16 +198,34 @@ public final class ResourcePackBuilder {
     }
 
     public static Path writeToDirectory(BuiltPack built, Path packDir) throws IOException {
-        Files.createDirectories(packDir); Path target = packDir.resolve(built.sha1Hex() + ".zip");
-        Files.write(target, built.zipBytes()); Files.write(packDir.resolve("dialogapi-pack.zip"), built.zipBytes());
+        Files.createDirectories(packDir);
+        String currentName = built.sha1Hex() + ".zip";
+        Path target = packDir.resolve(currentName);
+        Files.write(target, built.zipBytes());
+        Files.write(packDir.resolve("dialogapi-pack.zip"), built.zipBytes());
+        try (Stream<Path> list = Files.list(packDir)) {
+            for (Path file : list.filter(Files::isRegularFile).toList()) {
+                String name = file.getFileName().toString();
+                if (name.equals(currentName) || name.equals("dialogapi-pack.zip")) continue;
+                if (STALE_SHA1_ZIP.matcher(name).matches()) {
+                    try { Files.deleteIfExists(file); } catch (IOException ignored) {}
+                }
+            }
+        }
         return target;
     }
 
-    private static String buildPackMcmeta(boolean overlays) {
+    private static String buildPackMcmeta(boolean overlays, List<ShaderOverlaySpec> specs) {
         String p = "\"pack\":{\"min_format\":%d,\"max_format\":%d,\"description\":\"DialogAPI Universal UI Pack (1.21.11-26.4)\"}"
             .formatted(MIN_PACK_FORMAT, MAX_PACK_FORMAT);
-        if (!overlays) return "{" + p + "}";
-        return "{%s,\"overlays\":{\"entries\":[{\"min_format\":%d,\"max_format\":%d,\"directory\":\"%s\"},{\"min_format\":%d,\"max_format\":%d,\"directory\":\"%s\"}]}}"
-            .formatted(p, MIN_PACK_FORMAT, MAX_V75_FORMAT, OVERLAY_V75, MIN_V97_FORMAT, MAX_PACK_FORMAT, OVERLAY_V97);
+        if (!overlays || specs.isEmpty()) return "{" + p + "}";
+        StringBuilder entries = new StringBuilder();
+        for (int i = 0; i < specs.size(); i++) {
+            ShaderOverlaySpec spec = specs.get(i);
+            if (i > 0) entries.append(',');
+            entries.append("{\"min_format\":%d,\"max_format\":%d,\"directory\":\"%s\"}"
+                .formatted(spec.minFormat(), spec.maxFormat(), spec.directory()));
+        }
+        return "{%s,\"overlays\":{\"entries\":[%s]}}".formatted(p, entries);
     }
 }

@@ -42,6 +42,7 @@ TYPE_TO_SECTION = {
 PRESERVE_CASE_TOKENS = {
     "DialogAPI",
     "DialogAPI-skript",
+    "DialogAPI-Skript",
     "Skript",
     "Oathbound",
     "Wayfinder",
@@ -131,6 +132,25 @@ SAFE_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 SAFE_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 SAFE_SHA_RE = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
 
+RELEASE_REQUIREMENTS = {
+    "DialogAPI": "Paper 1.21.11 to 26.4 (Java 21+)",
+    "DialogAPI-Skript": "DialogAPI + Skript 2.17+",
+    "Oathbound": "DialogAPI",
+    "Wayfinder": "DialogAPI",
+}
+OFFICIAL_ADDON_PLUGINS = ("DialogAPI-Skript", "Oathbound", "Wayfinder")
+EXPECTED_PLUGIN_ORDER = ("DialogAPI", *OFFICIAL_ADDON_PLUGINS)
+UNIVERSAL_JAR_RE = re.compile(
+    r"^(?P<plugin>DialogAPI-Skript|DialogAPI|Oathbound|Wayfinder)-(?P<version>[A-Za-z0-9][A-Za-z0-9._+-]*)\.jar$"
+)
+STALE_VERSION_RE = re.compile(r"\+(?:1\.21\.11|26\.3)(?:\.jar)?\b")
+REQUIRED_DOWNLOAD_HEADINGS = (
+    "## Downloads and SHA-256 checksums",
+    "### Core Plugin (Required)",
+    "### Official Addons (Optional)",
+)
+DOWNLOAD_TABLE_HEADER = "| Artifact | Requirements | Size | SHA-256 |"
+
 
 @dataclass(frozen=True)
 class Contributor:
@@ -155,6 +175,9 @@ class ArtifactInfo:
     name: str
     size_bytes: int
     sha256: str
+    relative_path: str = ""
+    requirement: str = ""
+    is_core: bool = False
 
 
 def run_git(args: list[str], cwd: pathlib.Path | None = None) -> str:
@@ -409,6 +432,37 @@ def format_size(num_bytes: int) -> str:
     return f"{num_bytes / (1024 * 1024):.2f} MiB"
 
 
+def parse_universal_jar(name: str) -> tuple[str, str] | None:
+    match = UNIVERSAL_JAR_RE.match(name)
+    if not match:
+        return None
+    return match.group("plugin"), match.group("version")
+
+
+def artifact_is_core(art: ArtifactInfo) -> bool:
+    parsed = parse_universal_jar(art.name)
+    plugin = parsed[0] if parsed else ""
+    if art.relative_path:
+        return plugin == "DialogAPI" and art.relative_path == art.name
+    return art.is_core or plugin == "DialogAPI"
+
+
+def artifact_requirement(art: ArtifactInfo) -> str:
+    if art.requirement:
+        return art.requirement
+    parsed = parse_universal_jar(art.name)
+    if parsed:
+        return RELEASE_REQUIREMENTS.get(parsed[0], "DialogAPI")
+    return "DialogAPI"
+
+
+def artifact_sort_key(art: ArtifactInfo) -> tuple[int, str]:
+    parsed = parse_universal_jar(art.name)
+    plugin = parsed[0] if parsed else ""
+    order = EXPECTED_PLUGIN_ORDER.index(plugin) if plugin in EXPECTED_PLUGIN_ORDER else len(EXPECTED_PLUGIN_ORDER)
+    return (order, (art.relative_path or art.name).lower())
+
+
 def collect_and_verify_artifacts(dist_dir: pathlib.Path) -> list[ArtifactInfo]:
     if not dist_dir.is_dir():
         raise FileNotFoundError(f"Distribution directory does not exist: {dist_dir}")
@@ -422,31 +476,69 @@ def collect_and_verify_artifacts(dist_dir: pathlib.Path) -> list[ArtifactInfo]:
                 continue
             parts = line.split()
             if len(parts) >= 2:
-                expected_sums[parts[1].lstrip("*")] = parts[0].lower()
+                filename = parts[1].lstrip("*")
+                while filename.startswith("./"):
+                    filename = filename[2:]
+                if filename.startswith("dist/"):
+                    filename = filename.removeprefix("dist/")
+                expected_sums[filename] = parts[0].lower()
 
+    jar_paths = sorted(
+        (path for path in dist_dir.rglob("*.jar") if path.is_file()),
+        key=lambda p: p.relative_to(dist_dir).as_posix().lower(),
+    )
     artifacts: list[ArtifactInfo] = []
-    for path in sorted(dist_dir.iterdir(), key=lambda p: p.name.lower()):
-        if not path.is_file():
-            continue
-        if path.name.endswith(".sha256") or path.name in {"SHA256SUMS.txt", "RELEASE_NOTES.md"}:
-            continue
+    for path in jar_paths:
+        relative_path = path.relative_to(dist_dir).as_posix()
         digest = sha256_file(path)
-        if path.name in expected_sums and expected_sums[path.name] != digest:
+        expected_digest = expected_sums.get(relative_path) or expected_sums.get(path.name)
+        if expected_digest is not None and expected_digest != digest:
             raise ValueError(
-                f"SHA-256 mismatch for {path.name}: SHA256SUMS.txt has {expected_sums[path.name]}, actual is {digest}"
+                f"SHA-256 mismatch for {relative_path}: SHA256SUMS.txt has {expected_digest}, actual is {digest}"
             )
-        sidecar = dist_dir / f"{path.name}.sha256"
+        sidecar = path.with_name(f"{path.name}.sha256")
         if sidecar.is_file():
             sidecar_digest = sidecar.read_text(encoding="utf-8").strip().split()[0].lower()
             if sidecar_digest != digest:
                 raise ValueError(
-                    f"SHA-256 mismatch for {path.name}: {sidecar.name} has {sidecar_digest}, actual is {digest}"
+                    f"SHA-256 mismatch for {relative_path}: {sidecar.name} has {sidecar_digest}, actual is {digest}"
                 )
-        artifacts.append(ArtifactInfo(name=path.name, size_bytes=path.stat().st_size, sha256=digest))
+        parsed = parse_universal_jar(path.name)
+        if parsed:
+            plugin = parsed[0]
+            is_core = plugin == "DialogAPI" and relative_path == path.name
+            requirement = RELEASE_REQUIREMENTS.get(plugin, "DialogAPI")
+        else:
+            is_core = False
+            requirement = "DialogAPI"
+        artifacts.append(
+            ArtifactInfo(
+                name=path.name,
+                size_bytes=path.stat().st_size,
+                sha256=digest,
+                relative_path=relative_path,
+                requirement=requirement,
+                is_core=is_core,
+            )
+        )
 
     if not artifacts:
-        raise ValueError(f"No downloadable artifacts found in {dist_dir}")
+        raise ValueError(f"No downloadable JAR artifacts found in {dist_dir}")
+    artifacts.sort(key=artifact_sort_key)
     return artifacts
+
+
+def render_artifact_table(artifacts: list[ArtifactInfo], repo: str, tag: str) -> list[str]:
+    rows = [
+        DOWNLOAD_TABLE_HEADER,
+        "| --- | --- | ---: | --- |",
+    ]
+    for art in artifacts:
+        dl_url = f"https://github.com/{repo}/releases/download/{tag}/{art.name}"
+        rows.append(
+            f"| [{art.name}]({dl_url}) | {artifact_requirement(art)} | {format_size(art.size_bytes)} | `{art.sha256}` |"
+        )
+    return rows
 
 
 def build_release_notes(
@@ -499,42 +591,65 @@ def build_release_notes(
         if breaking or "BREAKING CHANGE" in commit.body:
             breaking_notes.append(bullet)
 
+    ordered_artifacts = sorted(artifacts, key=artifact_sort_key)
+    core_artifacts = [art for art in ordered_artifacts if artifact_is_core(art)]
+    addon_artifacts = [art for art in ordered_artifacts if not artifact_is_core(art)]
+
     lines: list[str] = []
     if prerelease:
         lines.append(
-            f"Development build `{tag}` for Paper 1.21.11 through 26.4, built from `main`."
+            f"Pre-release `{tag}` for Paper 1.21.11 to 26.4 (Java 21+)."
         )
     elif prev_tag:
         lines.append(
-            f"Release `{tag}` for Paper 1.21.11 through 26.4, covering changes since `{prev_tag}`."
+            f"Release `{tag}` for Paper 1.21.11 to 26.4 (Java 21+), covering changes since `{prev_tag}`."
         )
     else:
         lines.append(
-            f"Release `{tag}` for Paper 1.21.11 through 26.4."
+            f"Release `{tag}` for Paper 1.21.11 to 26.4 (Java 21+)."
         )
     lines.append("")
 
-    # Downloads and SHA-256 table first so server admins find artifacts right away
+    # Downloads and SHA-256 tables first so server admins find artifacts right away
     lines.append("## Downloads and SHA-256 checksums")
     lines.append("")
-    lines.append("| Artifact | Size | SHA-256 |")
-    lines.append("| --- | ---: | --- |")
-    for art in artifacts:
-        dl_url = f"https://github.com/{repo}/releases/download/{tag}/{art.name}"
-        lines.append(f"| [{art.name}]({dl_url}) | {format_size(art.size_bytes)} | `{art.sha256}` |")
+    lines.append(
+        "These universal JARs target Paper 1.21.11 to 26.4 (Java 21+) and require Java 21 or newer."
+    )
+    lines.append("")
+    lines.append("### Core Plugin (Required)")
+    lines.append("")
+    if core_artifacts:
+        lines.append("Install the core plugin on your Paper server.")
+        lines.append("")
+        lines.extend(render_artifact_table(core_artifacts, repo, tag))
+    else:
+        lines.append("No core plugin JAR was packaged with this release.")
+    lines.append("")
+    lines.append("### Official Addons (Optional)")
+    lines.append("")
+    if addon_artifacts:
+        lines.append("Install only the addon JARs you plan to use alongside the core plugin.")
+        lines.append("")
+        lines.extend(render_artifact_table(addon_artifacts, repo, tag))
+    else:
+        lines.append("No official addon JARs were packaged with this release.")
     lines.append("")
     lines.append(
-        "Compare the SHA-256 hash of each downloaded JAR against the table above before copying it to your server `plugins/` folder."
+        "Compare the SHA-256 hash of each downloaded JAR against the tables above before copying it to your server `plugins/` folder."
     )
     lines.append("")
     lines.append("```bash")
-    lines.append("sha256sum " + " ".join(art.name for art in artifacts))
+    lines.append("sha256sum " + " ".join(art.name for art in ordered_artifacts))
     lines.append("```")
     lines.append("")
     lines.append("On Windows PowerShell, check a downloaded JAR with `Get-FileHash`:")
     lines.append("")
     lines.append("```powershell")
-    lines.append(f"Get-FileHash {artifacts[0].name} -Algorithm SHA256")
+    if ordered_artifacts:
+        lines.append(f"Get-FileHash {ordered_artifacts[0].name} -Algorithm SHA256")
+    else:
+        lines.append("Get-FileHash DialogAPI-<version>.jar -Algorithm SHA256")
     lines.append("```")
     lines.append("")
 
@@ -625,6 +740,176 @@ def lint_unslop(markdown: str) -> list[str]:
     return errors
 
 
+def markdown_section(markdown: str, heading: str) -> str | None:
+    pattern = re.compile(
+        rf"^{re.escape(heading)}\s*$([\s\S]*?)(?=^#{{1,6}}\s|\Z)",
+        re.MULTILINE,
+    )
+    match = pattern.search(markdown)
+    return match.group(1) if match else None
+
+
+def markdown_table_rows(section: str) -> list[str]:
+    rows: list[str] = []
+    for line in section.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if not cells:
+            continue
+        if cells[0] == "Artifact" or set(cells[0]) <= {"-", ":"}:
+            continue
+        rows.append(stripped)
+    return rows
+
+
+def markdown_table_artifact_names(section: str) -> list[str]:
+    names: list[str] = []
+    for row in markdown_table_rows(section):
+        match = re.match(r"^\|\s*\[([^\]]+\.jar)\]\([^)]+\)\s*\|", row)
+        if match:
+            names.append(match.group(1))
+    return names
+
+
+def lint_universal_layout(markdown: str, artifacts: list[ArtifactInfo]) -> list[str]:
+    """Validate the 4-JAR universal layout, downloads split, and checksum tables."""
+    errors: list[str] = []
+    lines = markdown.splitlines()
+
+    if len(artifacts) != 4:
+        errors.append(
+            f"expected 4 universal JARs (1 core and 3 official addons), found {len(artifacts)}"
+        )
+
+    seen_plugins: dict[str, list[ArtifactInfo]] = {}
+    seen_versions: set[str] = set()
+    for art in artifacts:
+        relative_path = art.relative_path or art.name
+        if "+" in art.name or STALE_VERSION_RE.search(art.name):
+            errors.append(
+                f"stale versioned artifact name {art.name}: use universal <plugin>-<version>.jar without +1.21.11/+26.3 suffixes"
+            )
+        parsed = parse_universal_jar(art.name)
+        if not parsed:
+            errors.append(
+                f"unexpected artifact name {relative_path}: expected DialogAPI, DialogAPI-Skript, Oathbound, or Wayfinder universal JAR"
+            )
+            continue
+        plugin, version = parsed
+        seen_plugins.setdefault(plugin, []).append(art)
+        seen_versions.add(version)
+        if plugin == "DialogAPI":
+            if relative_path != art.name:
+                errors.append(f"core plugin JAR must live at dist/{art.name}, found at dist/{relative_path}")
+        else:
+            expected_path = f"addons/{art.name}"
+            if relative_path != expected_path:
+                errors.append(f"addon JAR {art.name} must live at dist/{expected_path}, found at dist/{relative_path}")
+
+    for plugin in EXPECTED_PLUGIN_ORDER:
+        count = len(seen_plugins.get(plugin, []))
+        if count != 1:
+            errors.append(f"expected exactly one {plugin} JAR, found {count}")
+    for plugin in sorted(seen_plugins):
+        if plugin not in EXPECTED_PLUGIN_ORDER:
+            errors.append(f"unexpected plugin JAR: {plugin}")
+    if len(seen_versions) > 1:
+        errors.append(f"universal JARs must share one version, found: {', '.join(sorted(seen_versions))}")
+
+    for heading in REQUIRED_DOWNLOAD_HEADINGS:
+        if heading not in lines:
+            errors.append(f"missing required release notes heading: {heading}")
+
+    downloads_section = markdown_section(markdown, "## Downloads and SHA-256 checksums")
+    if downloads_section is not None:
+        if STALE_VERSION_RE.search(downloads_section):
+            errors.append("downloads section contains stale +1.21.11/+26.3 versioned artifact references")
+        if "Paper 1.21.11 to 26.4 (Java 21+)" not in downloads_section:
+            errors.append("downloads section must state Paper 1.21.11 to 26.4 (Java 21+) compatibility")
+
+    if re.search(
+        r"\b(?:DialogAPI(?:-Skript)?|Oathbound|Wayfinder)-[^\s`|)\]]*\+(?:1\.21\.11|26\.3)\.jar\b",
+        markdown,
+    ):
+        errors.append("release notes mention stale +1.21.11/+26.3 versioned JAR names")
+
+    core_section = markdown_section(markdown, "### Core Plugin (Required)")
+    addons_section = markdown_section(markdown, "### Official Addons (Optional)")
+    if core_section is None:
+        errors.append("missing Core Plugin (Required) section")
+    if addons_section is None:
+        errors.append("missing Official Addons (Optional) section")
+
+    for section_name, section in (
+        ("Core Plugin (Required)", core_section),
+        ("Official Addons (Optional)", addons_section),
+    ):
+        if section is None:
+            continue
+        if DOWNLOAD_TABLE_HEADER not in section:
+            errors.append(f"{section_name} section is missing the downloads table header")
+        table_rows = markdown_table_rows(section)
+        if not table_rows:
+            errors.append(f"{section_name} section has no download table rows")
+        for row in table_rows:
+            cells = [cell.strip() for cell in row.strip("|").split("|")]
+            if len(cells) != 4:
+                errors.append(f"{section_name} table row must have 4 columns: {row}")
+                continue
+            artifact_cell, requirement_cell, size_cell, checksum_cell = cells
+            if not re.match(
+                r"^\[[^\]]+\.jar\]\(https://github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^\]]+\.jar\)$",
+                artifact_cell,
+            ):
+                errors.append(f"{section_name} artifact cell must link to a GitHub Release JAR: {artifact_cell}")
+            if not requirement_cell:
+                errors.append(f"{section_name} table row missing requirements: {row}")
+            if not re.match(r"^\d+(?:\.\d+)?\s*(?:B|KiB|MiB|GiB)$", size_cell):
+                errors.append(f"{section_name} table row missing file size: {row}")
+            if not re.match(r"^`[0-9a-f]{64}`$", checksum_cell):
+                errors.append(f"{section_name} table row missing verified SHA-256 checksum: {row}")
+
+    if core_section is not None:
+        core_rows = markdown_table_artifact_names(core_section)
+        if len(core_rows) != 1:
+            errors.append(f"Core Plugin (Required) section must list exactly 1 JAR, found {len(core_rows)}")
+        elif (parse_universal_jar(core_rows[0]) or ("", ""))[0] != "DialogAPI":
+            errors.append(f"unexpected core JAR in Core Plugin (Required) section: {core_rows[0]}")
+
+    if addons_section is not None:
+        addon_rows = markdown_table_artifact_names(addons_section)
+        if len(addon_rows) != 3:
+            errors.append(f"Official Addons (Optional) section must list exactly 3 JARs, found {len(addon_rows)}")
+        addon_plugins: list[str] = []
+        for name in addon_rows:
+            parsed = parse_universal_jar(name)
+            if not parsed:
+                errors.append(f"unexpected addon JAR name: {name}")
+                continue
+            addon_plugins.append(parsed[0])
+        if sorted(addon_plugins) != sorted(OFFICIAL_ADDON_PLUGINS):
+            errors.append(
+                "Official Addons (Optional) section must list DialogAPI-Skript, Oathbound, and Wayfinder, "
+                f"found: {', '.join(addon_rows) or 'none'}"
+            )
+
+    if downloads_section is not None:
+        for art in artifacts:
+            section = core_section if artifact_is_core(art) else addons_section
+            if section is None:
+                continue
+            if art.name not in section:
+                errors.append(f"missing download entry for artifact {art.name}")
+            if f"`{art.sha256}`" not in section:
+                errors.append(f"missing or mismatched SHA-256 checksum for artifact {art.name}")
+            if format_size(art.size_bytes) not in section:
+                errors.append(f"missing or mismatched size for artifact {art.name}")
+
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True, help="GitHub repository in owner/name format")
@@ -663,13 +948,13 @@ def main() -> int:
     out_path.write_text(notes, encoding="utf-8")
 
     if args.lint:
-        errors = lint_unslop(notes)
+        errors = lint_unslop(notes) + lint_universal_layout(notes, artifacts)
         if errors:
-            sys.stderr.write("Unslop lint failed on generated release notes:\n")
+            sys.stderr.write("Release notes lint failed on generated notes:\n")
             for err in errors:
                 sys.stderr.write(f"  - {err}\n")
             return 1
-        print(f"Generated {out_path} ({len(artifacts)} artifacts, {len(commits)} commits) and passed unslop lint.")
+        print(f"Generated {out_path} ({len(artifacts)} artifacts, {len(commits)} commits) and passed lint.")
     else:
         print(f"Generated {out_path} ({len(artifacts)} artifacts, {len(commits)} commits).")
     return 0

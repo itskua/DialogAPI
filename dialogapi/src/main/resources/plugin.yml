@@ -1,5 +1,5 @@
 name: DialogAPI
-version: '1.0.0'
+version: '${pluginVersion}'
 main: dev.kowa.dialogapi.DialogApiPlugin
 api-version: '${apiVersion}'
 authors: [kowa]

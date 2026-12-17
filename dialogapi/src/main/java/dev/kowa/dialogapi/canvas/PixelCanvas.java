@@ -210,9 +210,12 @@ public final class PixelCanvas {
             SpriteDraw d = spriteDraws.get(i);
             SpriteAtlas.Sprite sp = d.sprite();
             long packed = (((long) sp.codepoint()) << 48) ^ (((long) (d.x() & 0xFFFF)) << 32)
-                ^ (((long) (d.y() & 0xFF)) << 24) ^ (d.tintRgb() & 0xFFFFFFL);
+                ^ (d.tintRgb() & 0xFFFFFFL);
+            long yWord = ((long) d.y() * 0x9e3779b97f4a7c15L);
             h1 = mix1(h1, packed);
+            h1 = mix1(h1, yWord);
             h2 = mix2(h2, packed ^ sp.advance());
+            h2 = mix2(h2, yWord ^ 0x517CC1B727220A95L);
         }
         for (int i = 0, n = textDraws.size(); i < n; i++) {
             TextDraw td = textDraws.get(i);

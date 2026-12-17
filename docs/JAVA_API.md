@@ -1,6 +1,6 @@
 # Java API guide
 
-Build Paper 1.21.11 through 26.4 UI plugins on DialogAPI without writing resource pack builders, bitmap fonts, GLSL shaders, or HTTP servers. The repository builds with Gradle 9.9.4 and Stonecutter 0.10.1 for the `1.21.11` and `26.3` Paper version nodes.
+Build Paper 1.21.11 through 26.4 UI plugins on DialogAPI without writing resource pack builders, bitmap fonts, GLSL shaders, or HTTP servers. The repository uses a single universal Java 21 build with Gradle 9.9.4, shared conventions in `build-logic/`, and the `gradle/libs.versions.toml` version catalog. Every JAR targets Paper 1.21.11 through 26.4 on Java 21 or newer.
 
 ## Project setup
 
@@ -18,20 +18,23 @@ depend: [DialogAPI]
 
 ### Gradle (`build.gradle.kts`)
 
-The repository uses Stonecutter with four module branches (`dialogapi`, `oathbound`, `wayfinder`, and `DialogAPI-Skript`) and two version nodes (`1.21.11` and `26.3`). Companion modules inside this repository depend on the matching DialogAPI node:
+The repository is a single universal Java 21 multi-project build. The core plugin lives in `dialogapi/`, and the official addons live under `addons/DialogAPI-Skript/`, `addons/oathbound/`, and `addons/wayfinder/`. Addon modules in this repository apply `id("dialogapi.plugin-conventions")` and depend on the core module directly:
 
 ```kotlin
 dependencies {
-    compileOnly(project(":dialogapi:${sc.current.project}"))
+    compileOnly(projects.dialogapi)
 }
 ```
 
-`oathbound/build.gradle.kts` and `wayfinder/build.gradle.kts` use that pattern.
+`addons/oathbound/build.gradle.kts`, `addons/wayfinder/build.gradle.kts`, and `addons/DialogAPI-Skript/build.gradle.kts` use that pattern.
 
-The module group is `dev.kowa.dialogapi`. The versioned repository coordinates follow `dev.kowa.dialogapi:dialogapi:<mod.version>+<version>`, for example `dev.kowa.dialogapi:dialogapi:1.0.0+1.21.11` for the Java 21 node and `dev.kowa.dialogapi:dialogapi:1.0.0+26.3` for the Java 25 node. The JAR filenames are `DialogAPI-1.0.0+1.21.11.jar` and `DialogAPI-1.0.0+26.3.jar`.
+The core module group is `dev.kowa.dialogapi`, and its Maven coordinates are `dev.kowa.dialogapi:dialogapi:<mod.version>`, for example `dev.kowa.dialogapi:dialogapi:1.0.0`. `:dialogapi` configures `maven-publish` with sources and javadoc JARs and POM metadata; install it into the local Maven repository with `./gradlew :dialogapi:publishToMavenLocal`. The JAR filename is `DialogAPI-1.0.0.jar`.
+
+External consumers can depend on the local publication while compiling against Paper 1.21.11 on Java 21:
 
 ```kotlin
 repositories {
+    mavenLocal()
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://repo.nexomc.com/releases")
@@ -45,11 +48,11 @@ java {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
-    compileOnly("dev.kowa.dialogapi:dialogapi:1.0.0+1.21.11")
+    compileOnly("dev.kowa.dialogapi:dialogapi:1.0.0")
 }
 ```
 
-For Paper 26.3 through 26.4, set the Java toolchain to `25`, use `paper-api` `26.3.build.277-stable`, and depend on the `+26.3` DialogAPI coordinate. Match `plugin.yml` `api-version: '1.21.11'` on both version nodes, as the bundled plugins do.
+The single universal JAR supports Paper 1.21.11 through 26.4 on Java 21 or newer. Keep `plugin.yml` `api-version: '1.21.11'` as the bundled plugins do. If your plugin calls Paper 26.3-only APIs, compile against `io.papermc.paper:paper-api:26.3.build.277-stable` while continuing to target Java 21. The repository's `testPaper26All` task runs the test suite on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled Java 21 JAR, and `verifyAbi` verifies class file major version `65` and resolves all external references against the Paper 26.3 / Adventure 5.2.0 classpath.
 
 ## Obtaining `DialogEngine`
 
@@ -72,16 +75,22 @@ Check `DialogAPI.isAvailable()` first if your plugin uses `softdepend: [DialogAP
 
 | Type | Package | Role |
 | --- | --- | --- |
-| `DialogAPI` | `dev.kowa.dialogapi` | Static facade over the active `DialogEngine` |
-| `DialogEngine` | `dev.kowa.dialogapi.api` | Core service for asset registration, menus, live menus with `registerLiveMenu` and `openLive`, callbacks, `getOrCompile` and `pinDialog` caching, `packGeneration()`, live placeholders, pack host, and sessions |
+| `DialogAPI` | `dev.kowa.dialogapi` | Static facade over the active `DialogEngine`, with parity for live menus, batch state, SPIs, and unregister helpers |
+| `DialogEngine` | `dev.kowa.dialogapi.api` | Core service for asset registration, menus, live menus with `registerLiveMenu` and `openLive`, callbacks, prewarmers, `MenuOptions` access control, `PackHost` and `ActionHandler` registries, `updateState` and `broadcastRefresh`, lifecycle cleanup, `getOrCompile` and `pinDialog` caching, `packGeneration()`, live placeholders, pack host, and sessions |
 | `DialogEngine.AssetRegistrar` | `dev.kowa.dialogapi.api` | Helper for registering icons, sprite sheets, animated strips, standalone PNGs, hitboxes, bars, icon Y rows, icon Y ranges, and raw pack files |
 | `DialogEngine.MenuContext` | `dev.kowa.dialogapi.api` | Record `(Player player, String menuId, Map<String, Object> state, SpriteAtlas atlas, boolean packLoaded, long frameTick)` with a 5-argument constructor that passes `0L` for `frameTick` |
 | `DialogEngine.ClickContext` | `dev.kowa.dialogapi.api` | Record `(Player player, String menuId, String action, Map<String, Object> state, DialogEngine engine)` |
 | `DialogEngine.PackInfo` | `dev.kowa.dialogapi.api` | Record `(String sha1Hex, byte[] sha1Bytes, int fileCount, int zipBytes, String hostId, String hostSummary, boolean ready)` |
 | `DialogEngine.MenuRenderer` | `dev.kowa.dialogapi.api` | Functional interface `PixelCanvas render(MenuContext ctx)` |
 | `DialogEngine.ClickHandler` | `dev.kowa.dialogapi.api` | Functional interface `void onClick(ClickContext ctx)` |
-| `DialogEngine.FallbackRenderer` | `dev.kowa.dialogapi.api` | Functional interface `Dialog renderFallback(MenuContext ctx)` |
+| `DialogEngine.FallbackRenderer` | `dev.kowa.dialogapi.api` | Functional interface `Dialog renderFallback(MenuContext ctx)` plus default `FallbackView renderFallbackView(MenuContext ctx)` for allowlisted fallback actions |
+| `DialogEngine.FallbackView` | `dev.kowa.dialogapi.api` | Record `(Dialog dialog, Set<String> allowedActions)`; defensively copies the action allowlist and offers a dialog-only constructor with an empty allowlist |
 | `DialogEngine.IndexedCache` | `dev.kowa.dialogapi.api` | Lock-free `AtomicReferenceArray<Dialog>` cache (`get`, `put`, `clear`) for fixed-slot menus |
+| `MenuOptions` | `dev.kowa.dialogapi.api` | Per-menu access control (`permission`, `commandOpenable`) with `builder()`, `of(...)`, `defaults()`, `publicMenu(boolean)`, `withPermission(...)`, and `withCommandOpenable(...)` |
+| `ActionHandler` | `dev.kowa.dialogapi.api` | Extensible click-action SPI handled through `registerActionType(prefix, handler)` / `unregisterActionType(prefix)`, returning `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`) |
+| `PackHost` / `PackHostFactory` | `dev.kowa.dialogapi.pack.host` | Pluggable pack hosting SPI registered through `DialogEngine.registerPackHost(id, factory)` and built-ins `nexo`, `embedded`, `external`, and `none` |
+| `DialogPlatform` / `PaperDialogPlatform` | `dev.kowa.dialogapi.platform` | Internal seam isolating Paper dialog, resource-pack, and click-event calls; defaults to `PaperDialogPlatform.INSTANCE` |
+| `ShaderOverlayRegistry` / `ShaderOverlaySpec` | `dev.kowa.dialogapi.pack` | Internal seam for ordered shader overlay partitions; fresh registries start with `oath_v75` (`75..96`) and `oath_v97` (`97..104`) |
 | `DialogAnimations` | `dev.kowa.dialogapi.animation` | Frame selection, easing, RGB interpolation, pulse colors, palette cycling, and loop mode parsing for live UI rendering |
 | `PixelCanvas` | `dev.kowa.dialogapi.canvas` | 2D pixel canvas (`1..992` by `1..360`), `drawSprite`, `drawBar(x, y, val, [total,] rgb)`, `drawTileGrid`, `drawDashedLine`, `drawMarker`, `drawText`, `drawMicro`, `addHitbox`, `allowedActions()`, `actionTag(action)`, `hitTest`, `compile()` |
 | `SpriteAtlas` | `dev.kowa.dialogapi.pack` | Sprite lookup (`get`, `getOrNull`, `allSprites`) and font/atlas registration |
@@ -98,7 +107,7 @@ DialogAPI also fires four Bukkit events in package `dev.kowa.dialogapi.api`:
 | `DialogCloseEvent` | When a player session is closed or cleaned up | `getPlayer`, `getMenuId`, `getState`, `getEngine` |
 | `DialogPackStatusEvent` | After DialogAPI records a resource pack response for a player | `getPlayer`, `getStatus`, `isLoaded`, `getEngine` |
 
-Cancelling `DialogClickEvent` stops both built-in YAML actions and a registered Java `ClickHandler`. Cancelling `DialogOpenEvent` stops the open before the session changes.
+Cancelling `DialogClickEvent` stops both built-in YAML actions and a registered Java `ClickHandler`. Cancelling `DialogOpenEvent` stops the open before the session changes. Rapid non-close clicks are rate-limited per player by `clicks.min-interval-ms` in `config.yml` (default `50` ms); an exact `close` action always bypasses the limiter so ESC and close buttons are never dropped.
 
 `DialogEngine` exposes session helpers for integrations such as the Skript addon and scoreboard or GUI plugins:
 
@@ -107,12 +116,49 @@ Cancelling `DialogClickEvent` stops both built-in YAML actions and a registered 
 | `activeMenuId(Player)` | Returns the lower-case active menu ID, or `null` when the player has no session |
 | `sessionState(Player)` | Returns a snapshot of the active session state map, or `null` when no session is active |
 | `setSessionState(Player, String key, Object value)` | Writes one state key and immediately re-renders the active menu |
+| `updateState(Player, Map<String, Object> updates)` | Applies a batch of state updates (null values remove keys) and performs a single re-render; returns `false` when no session is active |
 | `removeSessionState(Player, String key)` | Removes one state key and immediately re-renders the active menu |
 | `refreshActive(Player)` | Re-renders and pushes the active menu using its current state |
+| `broadcastRefresh(String menuId)` | Refreshes every active session for the lower-case menu ID and returns the number refreshed |
+| `canOpenViaCommand(CommandSender, String menuId)` | Returns `true` when the menu exists and the sender is allowed to open it through `/dialogapi open` |
 
-The `registerMenu` and `registerLiveMenu` overloads that accept `Map<String, Object> stateDefaults` and `boolean hideFooter` let Java registrations use the same default state and footer behavior as YAML menus. Existing overloads default to empty state defaults and `hideFooter = true`.
+The `registerMenu` and `registerLiveMenu` overloads that accept `Map<String, Object> stateDefaults`, `boolean hideFooter`, and/or `MenuOptions` let Java registrations use the same default state, footer, and access-control behavior as YAML menus. Existing overloads default to empty state defaults, `hideFooter = true`, and `MenuOptions.defaults()`.
+
+`DialogAPI` exposes static facade methods for this state API (`activeMenuId`, `sessionState`, `setSessionState`, `updateState`, `removeSessionState`, `refreshActive`, `broadcastRefresh`, `openLive`, `reloadAll`, and `canOpenViaCommand`).
 
 For script-authored menus, see the [Skript addon guide](SKRIPT.md).
+
+## Access control, SPIs, and lifecycle
+
+### Per-menu access control
+
+YAML menus support top-level `permission:` and `command-openable:` (alias `public:`), defaulting to `command-openable: true`. Java-registered menus take a `MenuOptions` argument:
+
+```java
+engine.registerMenu(
+    "shop",
+    renderer, clickHandler, fallback, onClose,
+    MenuOptions.builder()
+        .permission("myshop.use")
+        .commandOpenable(true)
+        .build());
+```
+
+`MenuOptions.defaults()` has no permission and `commandOpenable = false`, so Java menus are not accessible through `/dialogapi open` unless explicitly opted in. `DialogEngine.canOpenViaCommand(sender, menuId)` returns `true` when the menu exists and either the sender has `dialogapi.admin` or the menu is command-openable and the sender meets its `permission`. `/dialogapi open` and tab completion use this check.
+
+### `PackHost` SPI
+
+`DialogEngine.registerPackHost(String id, PackHostFactory factory)` and `unregisterPackHost(String id)` manage pack hosts by normalized lower-case ID. The `Plugin owner` overload `registerPackHost(Plugin owner, String id, PackHostFactory factory)` records ownership for `unregisterAll(owner)`. The built-in hosts (`nexo`, `embedded`, `external`, and `none`) are registered in the same registry; `pack.hosting: auto` selects `nexo` when Nexo is enabled, otherwise `embedded`. A custom ID can be selected directly in `config.yml`.
+
+### `ActionHandler` SPI
+
+Click actions dispatch through registered `ActionHandler` implementations in `dev.kowa.dialogapi.api`. Register one with `engine.registerActionType("prefix", handler)` and remove it with `unregisterActionType("prefix")`; the `Plugin owner` overload participates in `unregisterAll(owner)`. The handler receives the `ClickContext` and the argument after `prefix:` and returns an `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`). Built-in actions (`close`, `noop`, `open_menu`, `open`, `set_state`, `toggle_state`, `command`, `cmd`, `player_cmd`, `console`, `console_cmd`, `callback`, `sound`, `msg`, and `message`) use the same registry.
+
+### Lifecycle cleanup and owner tracking
+
+Registration methods have `Plugin owner` overloads for menus, live menus, assets, callbacks, prewarmers, pack hosts, and action types. Call `unregisterMenu(id)`, `unregisterAssets(sourceId)`, `unregisterCallback(id)`, `unregisterPrewarmer(id)`, `unregisterPackHost(id)`, `unregisterActionType(prefix)`, or `unregisterAll(Plugin owner)` (which removes every owned menu, asset source, callback, prewarmer, pack host, and action type and returns the number removed). `unregisterMenu` also closes sessions viewing that menu and removes a matching YAML menu. Call `unregisterAll(this)` from `onDisable()`, or use owner overloads, so reloads never leave stale registrations.
+
+`DialogAPI` mirrors these APIs as static methods while the engine is available.
 
 ## `DialogAnimations`
 
@@ -336,7 +382,7 @@ if (engine.isPackReady()) {
 
 `HttpPackHost` sends the resource pack as optional (`required = false`), and `DialogApiPlugin.onPackStatus` records each player's load status (`SUCCESSFULLY_LOADED` versus `DECLINED`, `FAILED_DOWNLOAD`, `FAILED_RELOAD`, `INVALID_URL`, or `DISCARDED`).
 
-When `engine.hasPackLoaded(player)` is `false`, `engine.open(player, menuId, state)` calls your `FallbackRenderer`. Use `PixelCanvas.CLICK_ACTION_KEY` (`dialogapi:ui_click`) with `PixelCanvas.actionTag(...)` on fallback `ActionButton` entries so both the pixel UI and the native fallback share one `ClickHandler`:
+When `engine.hasPackLoaded(player)` is `false`, `engine.open(player, menuId, state)` calls your `FallbackRenderer`. Use `PixelCanvas.CLICK_ACTION_KEY` (`dialogapi:ui_click`) with `PixelCanvas.actionTag(...)` on fallback `ActionButton` entries so both the pixel UI and the native fallback share one `ClickHandler`. Prefer implementing `renderFallbackView(MenuContext)` so the engine can allowlist exactly the actions rendered in the fallback dialog:
 
 ```java
 import dev.kowa.dialogapi.canvas.PixelCanvas;
@@ -377,9 +423,31 @@ private Dialog buildNativeFallback(Player player) {
 }
 ```
 
+To restrict fallback buttons to the actions they actually render, override `renderFallbackView(MenuContext)`:
+
+```java
+import java.util.Set;
+
+DialogEngine.FallbackRenderer fallback = new DialogEngine.FallbackRenderer() {
+    @Override
+    public Dialog renderFallback(DialogEngine.MenuContext ctx) {
+        return buildNativeFallback(ctx.player());
+    }
+
+    @Override
+    public DialogEngine.FallbackView renderFallbackView(DialogEngine.MenuContext ctx) {
+        return new DialogEngine.FallbackView(
+            buildNativeFallback(ctx.player()),
+            Set.of("buy:emerald", "close"));
+    }
+};
+```
+
+`FallbackView` stores a defensive copy of `allowedActions`. While a player is viewing a fallback dialog, DialogAPI rejects any click action whose exact string is not in that set. Legacy `FallbackRenderer` lambdas that implement only `renderFallback` inherit the default `renderFallbackView` implementation with an empty allowlist, so undeclared actions are denied.
+
 ## Reference implementations: Oathbound and Wayfinder
 
-Two plugins in this repository use DialogAPI as reference implementations: Oathbound and Wayfinder. The [Skript addon guide](SKRIPT.md) documents the `DialogAPI-skript` module in `DialogAPI-Skript/`.
+Two plugins in this repository use DialogAPI as reference implementations under `addons/`: Oathbound and Wayfinder. The [Skript addon guide](SKRIPT.md) documents the `DialogAPI-Skript` module in `addons/DialogAPI-Skript/`.
 
-- Oathbound is a survival class chooser. Read [`oathbound/src/main/java/dev/kowa/oathbound/OathboundPlugin.java`](../oathbound/src/main/java/dev/kowa/oathbound/OathboundPlugin.java) and [`oathbound/src/main/java/dev/kowa/oathbound/ui/OathboundMenu.java`](../oathbound/src/main/java/dev/kowa/oathbound/ui/OathboundMenu.java). `OathboundPlugin` calls `registerAssets`, `seedMenuYaml`, `registerMenu`, and `registerPrewarmer`, routes `select:<id>`, `right:overview`, `right:compare`, `oath:arm`, `oath:cooldown`, and `oath:confirm` clicks in `handleUiClick`, and opens cached dialogs via `engine.open(p, OathboundMenu.MENU_ID, Map.of(), ...)`. `OathboundMenu` registers two icon sheets (`crests.png` at 24 by 24 and `perks.png` at 16 by 16) and five panel PNGs (`cards_row_idle.png`, `card_active.png`, `panel_left.png`, `panel_right_overview.png`, `panel_right_compare.png`). It pre-warms 36 common chooser states into `DialogEngine.IndexedCache(36)`, uses `engine.getOrCompile(CacheKey, ...)` for bound and cooldown states, and builds a `DialogType.multiAction` fallback when `hasPackLoaded(player)` is `false`.
-- Wayfinder is a separate live interactive world map and radar plugin. The `wayfinder/` module uses `DialogEngine.registerLiveMenu` and `openLive` for live redraws, `DialogAnimations` for pulse and marker frames, `PixelCanvas.drawTileGrid`, `drawDashedLine`, and `drawMarker` for map rendering, and the built-in tile and map sprites described in [Custom assets and sprite atlas](CUSTOM_ASSETS.md). Its module wiring in [`wayfinder/build.gradle.kts`](../wayfinder/build.gradle.kts) shows the same Stonecutter version-node dependency pattern as Oathbound.
+- Oathbound is a survival class chooser. Read [`addons/oathbound/src/main/java/dev/kowa/oathbound/OathboundPlugin.java`](../addons/oathbound/src/main/java/dev/kowa/oathbound/OathboundPlugin.java) and [`addons/oathbound/src/main/java/dev/kowa/oathbound/ui/OathboundMenu.java`](../addons/oathbound/src/main/java/dev/kowa/oathbound/ui/OathboundMenu.java). `OathboundPlugin` calls `registerAssets`, `seedMenuYaml`, `registerMenu`, and `registerPrewarmer`, routes `select:<id>`, `right:overview`, `right:compare`, `oath:arm`, `oath:cooldown`, `oath:confirm`, and `open:skilltree` clicks in `handleUiClick`, and opens cached dialogs via `engine.open(p, OathboundMenu.MENU_ID, Map.of(), ...)`. `OathboundMenu` registers two icon sheets (`crests.png` at 24 by 24 and `perks.png` at 16 by 16) and five panel PNGs (`cards_row_idle.png`, `card_active.png`, `panel_left.png`, `panel_right_overview.png`, `panel_right_compare.png`). It pre-warms 36 common chooser states into `DialogEngine.IndexedCache(36)`, uses `engine.getOrCompile(CacheKey, ...)` for bound and cooldown states, and builds a `DialogType.multiAction` fallback when `hasPackLoaded(player)` is `false`.
+- Wayfinder is a separate live interactive world map and radar plugin. The `addons/wayfinder/` module uses `DialogEngine.registerLiveMenu` and `openLive` for live redraws, `DialogAnimations` for pulse and marker frames, `PixelCanvas.drawTileGrid`, `drawDashedLine`, and `drawMarker` for map rendering, and the built-in tile and map sprites described in [Custom assets and sprite atlas](CUSTOM_ASSETS.md). Its module wiring in [`addons/wayfinder/build.gradle.kts`](../addons/wayfinder/build.gradle.kts) uses the same `compileOnly(projects.dialogapi)` and `dialogapi.plugin-conventions` pattern as Oathbound.

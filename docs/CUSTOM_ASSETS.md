@@ -4,7 +4,7 @@ DialogAPI converts PNG files from `plugins/DialogAPI/assets/` and plugin JARs in
 
 ## Dropping custom PNG files into `plugins/DialogAPI/assets/`
 
-Place any `.png` file into `plugins/DialogAPI/assets/`, including subdirectories. During pack compilation, `SpriteAtlas.loadDirectoryAssets(Path)` walks the folder recursively in sorted order:
+Place any `.png` file into `plugins/DialogAPI/assets/`, including subdirectories. During pack compilation, `SpriteAtlas.loadDirectoryAssets(Path)` walks the folder recursively in sorted order, skipping symbolic links:
 
 1. **Sprite ID derivation.** DialogAPI strips `.png` from the relative path, replaces path separators with `_`, and lowercases the result.
    - `plugins/DialogAPI/assets/shop_banner.png` becomes `shop_banner`.
@@ -133,7 +133,7 @@ Minecraft's bitmap font loader trims transparent (`alpha == 0`) columns when mea
 
 After adding, replacing, or editing PNG files in `plugins/DialogAPI/assets/` or menus in `plugins/DialogAPI/menus/`:
 
-1. Run `/dialogapi reload` with `dialogapi.admin` permission. DialogAPI reloads `plugins/DialogAPI/config.yml`, re-scans `menus/*.yml` and `assets/**/*.png`, writes `plugins/DialogAPI/pack/<sha1>.zip` and `dialogapi-pack.zip`, clears the dialog caches, re-runs registered prewarmers if `cache.prewarm` is `true`, and notifies the active `PackHost`.
+1. Run `/dialogapi reload` with `dialogapi.admin` permission. DialogAPI reloads `plugins/DialogAPI/config.yml`, re-scans `menus/*.yml` and `assets/**/*.png`, writes `plugins/DialogAPI/pack/<sha1>.zip` and `dialogapi-pack.zip` (pruning stale `<40-hex>.zip` archives in `plugins/DialogAPI/pack/`), clears the dialog caches, re-runs registered prewarmers if `cache.prewarm` is `true`, and notifies the active `PackHost`.
    - In Nexo mode, DialogAPI calls `PackGenerator.regeneratePack()` so Nexo rebuilds and uploads the merged pack.
    - In embedded HTTP mode, `HttpPackHost` hot-swaps its in-memory pack snapshot.
 2. Players run `/dialogapi pack` or reconnect to download the new pack hash. Because content-addressed URLs include the 40-character SHA-1 (`/{sha1}.zip`), clients never serve stale cached textures.
