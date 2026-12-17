@@ -18,7 +18,7 @@ depend: [DialogAPI]
 
 ### Gradle (`build.gradle.kts`)
 
-The repository is a single universal Java 21 multi-project build. The core plugin lives in `dialogapi/`, and the official addons live under `addons/DialogAPI-Skript/`, `addons/oathbound/`, and `addons/wayfinder/`. Addon modules in this repository apply `id("dialogapi.plugin-conventions")` and depend on the core module directly:
+The repository is a single universal Java 21 multi-project build. The core plugin lives in `dialogapi/`, and the official addon lives under `addons/DialogAPI-Skript/`. Addon modules in this repository apply `id("dialogapi.plugin-conventions")` and depend on the core module directly:
 
 ```kotlin
 dependencies {
@@ -26,9 +26,9 @@ dependencies {
 }
 ```
 
-`addons/oathbound/build.gradle.kts`, `addons/wayfinder/build.gradle.kts`, and `addons/DialogAPI-Skript/build.gradle.kts` use that pattern.
+`addons/DialogAPI-Skript/build.gradle.kts` uses that pattern.
 
-The core module group is `dev.kowa.dialogapi`, and its Maven coordinates are `dev.kowa.dialogapi:dialogapi:<mod.version>`, for example `dev.kowa.dialogapi:dialogapi:2.0.0`. `:dialogapi` configures `maven-publish` with sources and javadoc JARs and POM metadata; install it into the local Maven repository with `./gradlew :dialogapi:publishToMavenLocal`. The JAR filename is `DialogAPI-2.0.0.jar`.
+The core module group is `dev.kowa.dialogapi`, and its Maven coordinates are `dev.kowa.dialogapi:dialogapi:<mod.version>`, for example `dev.kowa.dialogapi:dialogapi:2.1.0`. `:dialogapi` configures `maven-publish` with sources and javadoc JARs and POM metadata; install it into the local Maven repository with `./gradlew :dialogapi:publishToMavenLocal`. The JAR filename is `DialogAPI-2.1.0.jar`.
 
 External consumers can depend on the local publication while compiling against Paper 1.21.11 on Java 21:
 
@@ -48,7 +48,7 @@ java {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
-    compileOnly("dev.kowa.dialogapi:dialogapi:2.0.0")
+    compileOnly("dev.kowa.dialogapi:dialogapi:2.1.0")
 }
 ```
 
@@ -76,7 +76,7 @@ Check `DialogAPI.isAvailable()` first if your plugin uses `softdepend: [DialogAP
 | Type | Package | Role |
 | --- | --- | --- |
 | `DialogAPI` | `dev.kowa.dialogapi` | Static facade over the active `DialogEngine`, with parity for live menus, batch state, SPIs, and unregister helpers |
-| `DialogEngine` | `dev.kowa.dialogapi.api` | Core service for asset registration, menus, live menus with `registerLiveMenu` and `openLive`, callbacks, prewarmers, `MenuOptions` access control, `PackHost` and `ActionHandler` and `PlaceholderProvider` registries, `MAX_HISTORY_DEPTH = 16` navigation stack (`pushMenu`, `popMenu`, `clearHistory`, `historyDepth`), `updateState` and `broadcastRefresh`, `handleClickAction(Player, String, Map<String, Object>)` with click inputs, `extractClickInputs(Player, PlayerCustomClickEvent)`, lifecycle cleanup, `getOrCompile` and `pinDialog` caching, `packGeneration()`, live placeholders, pack host, and sessions |
+| `DialogEngine` | `dev.kowa.dialogapi.api` | Core service for asset registration, menus, live menus with `registerLiveMenu` and `openLive`, callbacks, prewarmers, `MenuOptions` access control, `PackHost` and `ActionHandler` and `PlaceholderProvider` registries, `MAX_HISTORY_DEPTH = 16` navigation stack (`pushMenu`, `popMenu`, `clearHistory`, `historyDepth`), `updateState` and `broadcastRefresh`, `handleClickAction(Player, String, Map<String, Object>)` with click inputs, `extractClickInputs(Player, PlayerCustomClickEvent)`, debug wireframe (`isDebugWireframe`, `setDebugWireframe`, `toggleDebugWireframe`, `openDebug`), lifecycle cleanup, `getOrCompile` and `pinDialog` caching, `packGeneration()`, live placeholders, pack host, and sessions |
 | `DialogEngine.AssetRegistrar` | `dev.kowa.dialogapi.api` | Helper for registering icons, sprite sheets, animated strips, standalone PNGs (including HiDPI scaled variants), 9-slice panels and pre-baked 9-slice boxes, hitboxes, bars, icon Y rows, icon Y ranges, and raw pack files |
 | `DialogEngine.MenuContext` | `dev.kowa.dialogapi.api` | Record `(Player player, String menuId, Map<String, Object> state, SpriteAtlas atlas, boolean packLoaded, long frameTick)` with a 5-argument constructor that passes `0L` for `frameTick` |
 | `DialogEngine.ClickContext` | `dev.kowa.dialogapi.api` | Record `(Player player, String menuId, String action, Map<String, Object> state, DialogEngine engine, Map<String, Object> inputs)` with a 5-argument constructor defaulting inputs to an empty map, plus `inputs()`, `inputText`, `inputBoolean`, `inputFloat`, and `inputInt` |
@@ -87,15 +87,19 @@ Check `DialogAPI.isAvailable()` first if your plugin uses `softdepend: [DialogAP
 | `DialogEngine.FallbackView` | `dev.kowa.dialogapi.api` | Record `(Dialog dialog, Set<String> allowedActions)`; defensively copies the action allowlist and offers a dialog-only constructor with an empty allowlist |
 | `DialogEngine.IndexedCache` | `dev.kowa.dialogapi.api` | Lock-free `AtomicReferenceArray<Dialog>` cache (`get`, `put`, `clear`) for fixed-slot menus |
 | `MenuOptions` | `dev.kowa.dialogapi.api` | Per-menu access control (`permission`, `commandOpenable`) with `builder()`, `of(...)`, `defaults()`, `publicMenu(boolean)`, `withPermission(...)`, and `withCommandOpenable(...)` |
+| `DialogViewport` | `dev.kowa.dialogapi.api` | Responsive viewport presets `COMPACT` (`348x224` Auto-safe default) and `WIDE` (`552x288` desktop mode) with `id()`, `safeWidth()`, `safeHeight()`, `maxPlainMessageWidth()`, `toggled()`, `defaultViewport()`, `parse(String)`, and `parseOrNull(String)` |
+| `DialogEngine.viewport(Player)` / `setViewport` / `toggleViewport` | `dev.kowa.dialogapi.api` | Reads the persisted viewport for a player, switches it with immediate re-render of an active session, or toggles between `compact` and `wide` |
+| `DialogEngine.registeredMenuCommands()` | `dev.kowa.dialogapi.api` | Returns an unmodifiable map of declarative YAML `command:`/`aliases:` labels to menu IDs currently registered by loaded menus |
 | `ActionHandler` | `dev.kowa.dialogapi.api` | Extensible click-action SPI handled through `registerActionType(prefix, handler)` / `unregisterActionType(prefix)`, returning `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`); `ClickContext` receives submitted input values |
 | `DialogInputSpec` | `dev.kowa.dialogapi.api.dialog` | Sealed interface for native dialog inputs: `TextInput`, `NumberRangeInput`, `BooleanInput`, and `SingleOptionInput` (with `OptionEntry`), each with builders and `of(...)` factories |
 | `ItemBodySpec` | `dev.kowa.dialogapi.api.dialog` | Record `(ItemStack item, Component description, int descriptionWidth, boolean showDecorations, boolean showTooltip, int width, int height)` with `of(ItemStack)` and `builder(ItemStack)` |
 | `DialogButtonSpec` | `dev.kowa.dialogapi.api.dialog` | Record `(Component label, Component tooltip, int width, String actionId)` with `of(...)` factories and `builder(...)` for native submit/action footer buttons |
+| `DialogTypeSpec` | `dev.kowa.dialogapi.api.dialog` | Sealed interface selecting the native dialog layout: records `Notice` (`Notice.INSTANCE`), `MultiAction`, `Confirmation`, `DialogList`, and `ServerLinks`, with clamping constructors and `of(...)` factories |
 | `PackHost` / `PackHostFactory` | `dev.kowa.dialogapi.pack.host` | Pluggable pack hosting SPI registered through `DialogEngine.registerPackHost(id, factory)` and built-ins `nexo`, `embedded`, `external`, and `none` |
-| `DialogPlatform` / `PaperDialogPlatform` | `dev.kowa.dialogapi.platform` | Internal seam isolating Paper dialog, resource-pack, and click-event calls; defaults to `PaperDialogPlatform.INSTANCE`, with default `extractInputValues(PlayerCustomClickEvent, List<DialogInputSpec>)` and `PaperDialogPlatform.extractInputsFromView(DialogResponseView, List<DialogInputSpec>)` |
+| `DialogPlatform` / `PaperDialogPlatform` | `dev.kowa.dialogapi.platform` | Internal seam isolating Paper dialog, resource-pack, and click-event calls; defaults to `PaperDialogPlatform.INSTANCE`, with `compileCanvas(PixelCanvas, boolean)` and default 3-arg `compileCanvas(PixelCanvas, boolean, List<Dialog> resolvedChildDialogs)` for `dialog_list` child dialogs, default `extractInputValues(PlayerCustomClickEvent, List<DialogInputSpec>)` and `PaperDialogPlatform.extractInputsFromView(DialogResponseView, List<DialogInputSpec>)` |
 | `ShaderOverlayRegistry` / `ShaderOverlaySpec` | `dev.kowa.dialogapi.pack` | Internal seam for ordered shader overlay partitions; fresh registries start with `oath_v75` (`75..96`) and `oath_v97` (`97..104`) |
 | `DialogAnimations` | `dev.kowa.dialogapi.animation` | Frame selection, easing, RGB interpolation, pulse colors, palette cycling, and loop mode parsing for live UI rendering |
-| `PixelCanvas` | `dev.kowa.dialogapi.canvas` | 2D pixel canvas (`1..992` by `1..360`), `drawSprite`, `drawBar(x, y, val, [total,] rgb)`, `drawSmoothBar`, `drawNineSlice`, `drawTileGrid`, `drawDashedLine`, `drawMarker`, `drawText`, `drawMicro`, `drawWrappedText`, `drawWrappedMicro`, `subCanvas(offsetX, offsetY)` with `PixelCanvas.SubCanvas`, `drawPlayerHead`, `drawAtlasSprite`, `addHitbox`, `addItemHitbox`, `addUrlHitbox`, `addCopyHitbox`, `addSuggestHitbox`, `HitClick`, `validateHttpUrl`, `itemHoverEvent`, `addInput`, `addItemBody`, `addSubmitButton`, `inputs()`, `itemBodies()`, `submitButtons()`, `allowedActions()`, `fastSignature()`, `actionTag(action)`, `hitTest`, `compile()`, and `OBJECT_ADVANCE = 8` |
+| `PixelCanvas` | `dev.kowa.dialogapi.canvas` | 2D pixel canvas (`1..992` by `1..360`), `drawSprite`, `drawBar(x, y, val, [total,] rgb)`, `drawSmoothBar`, `drawNineSlice`, `drawTileGrid`, `drawDashedLine`, `drawMarker`, `drawSolidRect`, `drawBoxOutline`, `drawText`, `drawMicro`, `drawWrappedText`, `drawWrappedMicro`, `subCanvas(offsetX, offsetY)` with `PixelCanvas.SubCanvas`, `occludeRegion`, `clearHitboxes`, `drawPlayerHead`, `drawAtlasSprite`, `addHitbox`, `addItemHitbox`, `addUrlHitbox`, `addCopyHitbox`, `addSuggestHitbox`, `HitClick`, `validateHttpUrl`, `itemHoverEvent`, `addInput`, `addItemBody`, `addSubmitButton`, `inputs()`, `itemBodies()`, `submitButtons()`, `setDialogType`, `dialogType()`, `setTitle`, `title()`, `setExternalTitle`, `externalTitle()`, `setSubmitColumns`, `submitColumns()`, `setDebugWireframe`, `isDebugWireframe`, `allowedActions()`, `fastSignature()`, `actionTag(action)`, `hitTest`, `compile()`, and `OBJECT_ADVANCE = 8` |
 | `SpriteAtlas` | `dev.kowa.dialogapi.pack` | Sprite lookup (`get`, `getOrNull`, `allSprites`), font/atlas registration, HiDPI scaled standalones (`registerStandaloneScaled`, `computeScaledAdvance`), 9-slice registration (`registerNineSlice`, `getNineSlice`, `getNineSliceOrNull`, `NineSlice`), and smooth bar strips (`registerSmoothBarIcons`) |
 | `DialogFonts` | `dev.kowa.dialogapi.pack` | Text measurement and formatting (`measure`, `measureMicro`, `truncate`, `wrap`, `truncateMicro`, `wrapMicro`, `space`) |
 | `PlaceholderProvider` | `dev.kowa.dialogapi.api` | Functional interface `Object resolve(Player player, String key, Map<String, Object> state)` registered with `registerPlaceholder` and rendered into session state on open, live refresh, and active refreshes |
@@ -250,7 +254,7 @@ Footer selection in `PaperDialogPlatform.compileCanvas`:
 | `List<ItemBodySpec> itemBodies()` | Returns an immutable copy of the attached item body specs |
 | `List<DialogButtonSpec> submitButtons()` | Returns an immutable copy of the attached submit button specs |
 
-`allowedActions()` includes `"close"`, every custom hitbox action ID, and every submit button `actionId`. `fastSignature()` deterministically covers inputs, item bodies, submit buttons, hitbox hovers and native clicks, player heads, and atlas sprites in addition to sprites and text.
+`allowedActions()` includes `"close"`, every custom hitbox action ID, every submit button `actionId`, and both confirmation button action IDs when the canvas uses `DialogTypeSpec.Confirmation`. `fastSignature()` deterministically covers inputs, item bodies, submit buttons, hitbox hovers and native clicks, player heads, atlas sprites, dialog type, title, and debug wireframe in addition to sprites and text.
 
 ```java
 PixelCanvas form = new PixelCanvas(atlas, 360, 220);
@@ -258,6 +262,57 @@ form.addInput(DialogInputSpec.TextInput.of("hero", Component.text("Hero name")))
 form.addItemBody(ItemBodySpec.of(new ItemStack(Material.DIAMOND)));
 form.addSubmitButton(DialogButtonSpec.of("Submit", "callback:form_submit"));
 ```
+
+### Native dialog types (`DialogTypeSpec`)
+
+`PixelCanvas.setDialogType(DialogTypeSpec)` selects the native Paper dialog layout compiled by `PaperDialogPlatform`. Passing `null` resets to `DialogTypeSpec.Notice.INSTANCE`. `setTitle(Component)` sets the dialog header title (default `Component.empty()`), `setExternalTitle(Component)` sets the title shown for this canvas when embedded as a `dialog_list` child (nullable), and `setSubmitColumns(int columns)` sets a footer column preference (`0` = automatic, negatives throw `IllegalArgumentException`). All setters return `this` and invalidate the cached compiled dialog. Every setter has a matching getter (`dialogType()`, `title()`, `externalTitle()`, `submitColumns()`).
+
+| Type | Components / defaults | Behavior |
+| --- | --- | --- |
+| `DialogTypeSpec.Notice` | `Notice.INSTANCE` | Standard notice dialog (default): no submit buttons uses hidden/visible exit; one submit button with `hideFooter` uses `DialogType.notice(button)` |
+| `DialogTypeSpec.MultiAction` | `(int columns, Component exitLabel, int exitWidth)`; `columns == 0` keeps automatic columns (positive values clamp to `>= 1`); `exitWidth <= 0` becomes `90`, otherwise clamps `1..1024`. Factories `of(int columns)` and `of(int columns, Component exitLabel, int exitWidth)` | Multi-action footer from submit buttons. Columns resolve `columns > 0 ? columns : (submitColumns > 0 ? submitColumns : min(buttonCount, 4))`. With no submit buttons it compiles as a notice dialog. A non-null `exitLabel` adds a custom close button; otherwise `exitAction` is the visible exit when `hideFooter` is `false`, or `null` when hidden |
+| `DialogTypeSpec.Confirmation` | `(DialogButtonSpec yes, DialogButtonSpec no)`; both must be non-null | Native `DialogType.confirmation(yes, no)` with both `actionId` values allowlisted. Confirm/cancel actions dispatch through `dialogapi:ui_click` like submit buttons |
+| `DialogTypeSpec.DialogList` | `(List<String> menuIds, List<Dialog> externalDialogs, int columns, int buttonWidth, Component exitLabel, int exitWidth)`; `menuIds` are trimmed, lowercased, null-filtered, and deduplicated in order; `columns` defaults `2` (clamp `1..8`), `buttonWidth` defaults `150` (clamp `1..1024`), `exitWidth` defaults `90` (clamp `1..1024`). Factory `ofMenus(List<String> menuIds, int columns, int buttonWidth, Component exitLabel)` | Native `DialogType.dialogList` of loaded YAML/Java menus by ID plus any external `Dialog`s. When opened or refreshed by `DialogEngine`, listed menus are rendered and compiled as children with cycle protection; child allowed actions and inputs merge into the parent session, and child canvases without an external title get their `title` or a prettified menu ID. `exitLabel` creates a custom close button; otherwise the standard hidden/visible exit is used |
+| `DialogTypeSpec.ServerLinks` | `(int columns, int buttonWidth, Component exitLabel, int exitWidth)`; `columns` defaults `2` (clamp `1..8`), `buttonWidth` defaults `150` (clamp `1..1024`), `exitWidth` defaults `90` (clamp `1..1024`). Factory `of(int columns, int buttonWidth, Component exitLabel)` | Native `DialogType.serverLinks(exit, columns, buttonWidth)`. `exitLabel` overrides the hidden/visible exit with a custom close button of width `exitWidth` |
+
+`DialogEngine` exposes both 2-arg `compileCanvas(PixelCanvas, boolean hideFooter)` and 3-arg `compileCanvas(PixelCanvas, boolean hideFooter, List<Dialog> resolvedChildDialogs)`; the 3-arg method forwards pre-resolved child dialogs to `DialogPlatform.compileCanvas(PixelCanvas, boolean, List<Dialog>)`.
+
+```java
+// Confirmation dialog
+c.setDialogType(new DialogTypeSpec.Confirmation(
+    DialogButtonSpec.builder(Component.text("Delete"), "callback:delete_island").width(140).build(),
+    DialogButtonSpec.of("Cancel", "close")));
+
+// Dialog list of child menus (children resolved by the engine on open)
+c.setTitle(Component.text("Server Hub"));
+c.setDialogType(DialogTypeSpec.DialogList.ofMenus(List.of("welcome", "shop"), 2, 160, Component.text("Close")));
+
+// Server links and multi-action variants
+c.setDialogType(DialogTypeSpec.ServerLinks.of(2, 150, null));
+c.setDialogType(DialogTypeSpec.MultiAction.of(3, Component.text("Close"), 90));
+c.setSubmitColumns(3);
+```
+
+### Overlay occlusion, raster helpers, and debug wireframe
+
+These `PixelCanvas` helpers back overlay widgets and debug tooling and are also forwarded by `PixelCanvas.SubCanvas`:
+
+| Method | Behavior |
+| --- | --- |
+| `void occludeRegion(int rx, int ry, int rw, int rh)` | Removes text and object (`player_head` / `atlas_sprite`) draws intersecting the rectangle; sprite draws and hitboxes are untouched. Used by overlay panels/modals to hide content underneath |
+| `void clearHitboxes()` | Clears all registered hitboxes and hit regions |
+| `void drawSolidRect(int x, int y, int w, int h, int rgb)` | Draws a solid tinted rectangle by tiling the built-in `px_*` smooth strip sprites. Validates `y` (`IllegalArgumentException` when out of bounds); `w <= 0` or `h <= 0` is a no-op |
+| `void drawBoxOutline(int x, int y, int w, int h, int rgb)` | Draws a crisp 1 px tinted perimeter using `px_1`; rows outside the canvas or with unbound `px_1` are skipped, so it never throws for unbound rows |
+| `PixelCanvas setDebugWireframe(boolean enabled)` / `boolean isDebugWireframe()` | Enables or disables the canvas debug wireframe overlay (invalidating the compiled cache when changed). When enabled, `compile()` outlines every hitbox/hit region with 1 px edges cycled through `#4CC9F0`, `#E8A855`, `#52D17B`, `#E879F9`, and `#E06C75`, and adds a micro `x,y WxH` label for regions at least `18x10` px |
+
+`DialogEngine` tracks wireframe state per player and applies it automatically to rendered canvases, live refreshes, and `dialog_list` children:
+
+| Method | Behavior |
+| --- | --- |
+| `boolean isDebugWireframe(Player p)` | Returns `true` when debug wireframe is enabled for the player (`false` for `null`) |
+| `void setDebugWireframe(Player p, boolean enabled)` | Enables/disables wireframe for the player and immediately refreshes their active session if one is open |
+| `boolean toggleDebugWireframe(Player p)` | Toggles wireframe for the player, refreshes any active session, and returns the new state |
+| `void openDebug(Player p, String menuId)` | Enables wireframe for the player without double-rendering, then opens `menuId` |
 
 ## Rendering primitives: smooth bars, 9-slice panels, wrapped text, and `SubCanvas`
 
@@ -271,7 +326,7 @@ form.addSubmitButton(DialogButtonSpec.of("Submit", "callback:form_submit"));
 | `int drawWrappedMicro(String text, int x, int y, int maxWidth, int lineHeight, int maxLines, int rgb, boolean shadow, Align align)` | Wraps micro small-caps text with `DialogFonts.wrapMicro(text, maxWidth)` and draws up to `maxLines` lines at `y + i * lineHeight`, clipped to the canvas. Returns the number of lines drawn and validates arguments like `drawWrappedText` |
 | `PixelCanvas.SubCanvas subCanvas(int offsetX, int offsetY)` | Returns a translation view over this canvas: every drawing and hitbox coordinate is offset by `(offsetX, offsetY)` and forwarded to the root canvas |
 
-`PixelCanvas.SubCanvas` is a public static final class with constructor `SubCanvas(PixelCanvas root, int offsetX, int offsetY)` and accessors `root()`, `offsetX()`, `offsetY()`, `width()`, `height()`, and `subCanvas(int dx, int dy)` (which adds `dx`/`dy` to the current offset). It proxies `drawSprite`, `drawBar`, `drawSmoothBar`, `drawNineSlice`, `drawText`, `drawMicro`, `drawWrappedText`, `drawWrappedMicro`, `drawTileGrid`, `drawDashedLine`, `drawMarker`, all `drawPlayerHead` and `drawAtlasSprite` overloads, and the `addHitbox`, `addItemHitbox`, `addUrlHitbox`, `addCopyHitbox`, and `addSuggestHitbox` methods, translating coordinates and leaving the root canvas's dimensions unchanged. Nested `subCanvas(...)` calls compose offsets.
+`PixelCanvas.SubCanvas` is a public static final class with constructor `SubCanvas(PixelCanvas root, int offsetX, int offsetY)` and accessors `root()`, `offsetX()`, `offsetY()`, `width()`, `height()`, and `subCanvas(int dx, int dy)` (which adds `dx`/`dy` to the current offset). It proxies `drawSprite`, `drawBar`, `drawSmoothBar`, `drawNineSlice`, `drawText`, `drawMicro`, `drawWrappedText`, `drawWrappedMicro`, `drawTileGrid`, `drawDashedLine`, `drawMarker`, `drawSolidRect`, `drawBoxOutline`, `occludeRegion`, `clearHitboxes`, all `drawPlayerHead` and `drawAtlasSprite` overloads, and the `addHitbox`, `addItemHitbox`, `addUrlHitbox`, `addCopyHitbox`, and `addSuggestHitbox` methods, translating coordinates and leaving the root canvas's dimensions unchanged. Nested `subCanvas(...)` calls compose offsets.
 
 `DialogFonts` adds micro text formatting alongside the existing standard text helpers:
 
@@ -460,7 +515,12 @@ DialogAPI.registerPlaceholder(this, "balance", (player, key, state) ->
 
 ### `ActionHandler` SPI
 
-Click actions dispatch through registered `ActionHandler` implementations in `dev.kowa.dialogapi.api`. Register one with `engine.registerActionType("prefix", handler)` and remove it with `unregisterActionType("prefix")`; the `Plugin owner` overload participates in `unregisterAll(owner)`. The handler receives the `ClickContext` and the argument after `prefix:` and returns an `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`). Built-in actions (`close`, `back`, `noop`, `open_menu`, `open`, `push_menu`, `push`, `set_state`, `toggle_state`, `command`, `cmd`, `player_cmd`, `console`, `console_cmd`, `callback`, `sound`, `msg`, `message`, and `actionbar`) use the same registry.
+Click actions dispatch through registered `ActionHandler` implementations in `dev.kowa.dialogapi.api`. Register one with `engine.registerActionType("prefix", handler)` and remove it with `unregisterActionType("prefix")`; the `Plugin owner` overload participates in `unregisterAll(owner)`. The handler receives the `ClickContext` and the argument after `prefix:` and returns an `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`). Built-in actions (`close`, `back`, `noop`, `open_menu`, `open`, `push_menu`, `push`, `set_state`, `toggle_state`, `step_state`, `clear_state`, `set_viewport`, `toggle_viewport`, `command`, `cmd`, `player_cmd`, `console`, `console_cmd`, `callback`, `sound`, `msg`, `message`, and `actionbar`) use the same registry.
+
+The numeric state actions are shared by widgets and YAML action chains:
+
+- `step_state:<key>:<delta>:<min>:<max>` resolves placeholders in the whole argument, splits on `:`, adds `<delta>` to numeric state `<key>`, clamps to optional `[min, max]` (bounds are swapped when `min > max`; omit a bound by leaving its field empty), and stores the result: integral delta/bounds/current value store an `int` (or `long`); otherwise a finite `double`. Returns `RERENDER` on success and `CONTINUE` for malformed arguments.
+- `clear_state:<key>` resolves placeholders in `<key>`, removes that key from session state, and returns `RERENDER`.
 
 ### Lifecycle cleanup and owner tracking
 
@@ -753,9 +813,8 @@ DialogEngine.FallbackRenderer fallback = new DialogEngine.FallbackRenderer() {
 
 `FallbackView` stores a defensive copy of `allowedActions`. While a player is viewing a fallback dialog, DialogAPI rejects any click action whose exact string is not in that set. Legacy `FallbackRenderer` lambdas that implement only `renderFallback` inherit the default `renderFallbackView` implementation with an empty allowlist, so undeclared actions are denied.
 
-## Reference implementations: Oathbound and Wayfinder
+## Reference implementation: DialogAPI-Skript
 
-Two plugins in this repository use DialogAPI as reference implementations under `addons/`: Oathbound and Wayfinder. The [Skript addon guide](SKRIPT.md) documents the `DialogAPI-Skript` module in `addons/DialogAPI-Skript/`.
+The [Skript addon guide](SKRIPT.md) documents the `DialogAPI-Skript` module in `addons/DialogAPI-Skript/`, which builds and registers DialogAPI menus and assets from scripts. Its module wiring in [`addons/DialogAPI-Skript/build.gradle.kts`](../addons/DialogAPI-Skript/build.gradle.kts) uses the same `compileOnly(projects.dialogapi)` and `dialogapi.plugin-conventions` pattern available to companion plugins.
 
-- Oathbound is a survival class chooser. Read [`addons/oathbound/src/main/java/dev/kowa/oathbound/OathboundPlugin.java`](../addons/oathbound/src/main/java/dev/kowa/oathbound/OathboundPlugin.java) and [`addons/oathbound/src/main/java/dev/kowa/oathbound/ui/OathboundMenu.java`](../addons/oathbound/src/main/java/dev/kowa/oathbound/ui/OathboundMenu.java). `OathboundPlugin` calls `registerAssets`, `seedMenuYaml`, `registerMenu`, and `registerPrewarmer`, routes `select:<id>`, `right:overview`, `right:compare`, `oath:arm`, `oath:cooldown`, `oath:confirm`, and `open:skilltree` clicks in `handleUiClick`, and opens cached dialogs via `engine.open(p, OathboundMenu.MENU_ID, Map.of(), ...)`. `OathboundMenu` registers two icon sheets (`crests.png` at 24 by 24 and `perks.png` at 16 by 16) and five panel PNGs (`cards_row_idle.png`, `card_active.png`, `panel_left.png`, `panel_right_overview.png`, `panel_right_compare.png`). It pre-warms 36 common chooser states into `DialogEngine.IndexedCache(36)`, uses `engine.getOrCompile(CacheKey, ...)` for bound and cooldown states, and builds a `DialogType.multiAction` fallback when `hasPackLoaded(player)` is `false`.
-- Wayfinder is a separate live interactive world map and radar plugin. The `addons/wayfinder/` module uses `DialogEngine.registerLiveMenu` and `openLive` for live redraws, `DialogAnimations` for pulse and marker frames, `PixelCanvas.drawTileGrid`, `drawDashedLine`, and `drawMarker` for map rendering, and the built-in tile and map sprites described in [Custom assets and sprite atlas](CUSTOM_ASSETS.md). Its module wiring in [`addons/wayfinder/build.gradle.kts`](../addons/wayfinder/build.gradle.kts) uses the same `compileOnly(projects.dialogapi)` and `dialogapi.plugin-conventions` pattern as Oathbound.
+For pure-YAML examples covering menus, forms, responsive layouts, and declarative commands, see the files in `dialogapi/examples/`.

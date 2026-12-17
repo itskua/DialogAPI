@@ -4,19 +4,19 @@ DialogAPI-Skript is the Skript addon for DialogAPI. It lives in `addons/DialogAP
 
 The repository ships one universal Java 21 JAR for the addon:
 
-- `DialogAPI-Skript-2.0.0.jar` for Paper 1.21.11 through 26.4 on Java 21 or newer
+- `DialogAPI-Skript-2.1.0.jar` for Paper 1.21.11 through 26.4 on Java 21 or newer
 
 ## Requirements
 
 | Requirement | Version |
 | --- | --- |
-| DialogAPI | Same version universal JAR (`DialogAPI-2.0.0.jar`) |
+| DialogAPI | Same version universal JAR (`DialogAPI-2.1.0.jar`) |
 | Skript | 2.17+ (tested with 2.17.2) |
 | Server | Paper 1.21.11 through 26.4 on Java 21 or newer |
 
 Skript 2.17.2 supports Paper 1.21.5 through 26.3. On Paper 26.4, use a newer Skript build that supports 26.4; Skript 2.17.2 itself fails to enable on Paper 26.4 before any addon loads.
 
-Install `DialogAPI-2.0.0.jar`, `DialogAPI-Skript-2.0.0.jar`, and the Skript JAR in `plugins/`. `plugin.yml` declares `depend: [DialogAPI, Skript]`, so Paper enables both before DialogAPI-Skript.
+Install `DialogAPI-2.1.0.jar`, `DialogAPI-Skript-2.1.0.jar`, and the Skript JAR in `plugins/`. `plugin.yml` declares `depend: [DialogAPI, Skript]`, so Paper enables both before DialogAPI-Skript.
 
 ## Quick start
 
@@ -194,6 +194,26 @@ delete dialogapi state "tab" of player
 - `set dialogapi state` and `delete dialogapi state` update the player's active session and immediately re-render the menu when one is open.
 - `refresh dialogapi menu of player` re-renders the active menu using its current state.
 
+### Viewports
+
+DialogAPI viewports can be read and changed from scripts. Setting or toggling persists the choice and immediately re-renders each player's active menu:
+
+```applescript
+set dialogapi viewport of player to "wide"
+set the dialogapi viewport preset of all players to "compact"
+toggle dialogapi viewport of player
+if dialogapi viewport of player is "wide":
+    send "Wide desktop layout active." to player
+if player's dialogapi viewport preset is "compact":
+    send "Compact Auto-safe layout active." to player
+```
+
+Syntax:
+
+- Expression: `[the] dialogapi viewport [preset] of %players%` or `%players%'s dialogapi viewport [preset]` — returns each player's persisted viewport ID, `compact` or `wide`.
+- Effect: `set [the] dialogapi viewport [preset] of %players% to %string%` — sets the viewport for every matched player. Invalid values error with `Expected 'compact' or 'wide'`.
+- Effect: `toggle [the] dialogapi viewport [preset] of %players%` — switches each matched player between `compact` and `wide`.
+
 ## Events
 
 ### Click
@@ -211,7 +231,7 @@ on dialogapi click:
 - `event-action`: the clicked action string.
 - Read session state with `dialogapi state "key" of event-player`.
 - `cancel event` prevents the click from reaching DialogAPI's built-in actions or a registered Java click handler.
-- Built-in action strings still run after the Skript event unless cancelled: `close`, `back`, `command:<command>`, `console:<command>`, `open_menu:<id>`, `push_menu:<id>`, `set_state:key=value`, `toggle_state:<key>`, `sound:<key>[:<volume>[:<pitch>]]`, `msg:<message>`, `message:<message>`, `actionbar:<message>`, and `callback:<id>`.
+- Built-in action strings still run after the Skript event unless cancelled: `close`, `back`, `command:<command>`, `console:<command>`, `open_menu:<id>`, `push_menu:<id>`, `set_state:key=value`, `toggle_state:<key>`, `step_state:<key>:<delta>:<min>:<max>`, `clear_state:<key>`, `set_viewport:<compact|wide>`, `toggle_viewport`, `sound:<key>[:<volume>[:<pitch>]]`, `msg:<message>`, `message:<message>`, `actionbar:<message>`, and `callback:<id>`.
 - Rapid repeated non-close clicks are rate-limited per player by `clicks.min-interval-ms` in `plugins/DialogAPI/config.yml` (default `50` ms). An exact `close` action always bypasses the limiter and is never dropped by rate limiting.
 - The click event also fires for YAML menus and for Java menus registered with DialogAPI.
 
@@ -270,6 +290,7 @@ if dialogapi menu "shop" does not exist:
 | `dialogapi menu ids` or `dialogapi menus` | All menu IDs known to DialogAPI, including YAML and script menus |
 | `dialogapi active menu of %players%` | Active menu ID for each player with an open session |
 | `dialogapi state %string% of %players%` | Session state value for each player |
+| `[the] dialogapi viewport [preset] of %players%` / `%players%'s dialogapi viewport [preset]` | Persisted viewport ID (`compact` or `wide`) for each player |
 | `dialogapi resource pack sha1` or `dialogapi resource pack hash` | Pack SHA-1 hex string |
 | `dialogapi resource pack host` | Pack host ID such as `embedded`, `nexo`, `http`, or `none` |
 | `dialogapi resource pack host summary` | Human-readable host status |
@@ -286,7 +307,7 @@ reload dialogapi
 
 ## Live menus and placeholders
 
-Menus with a positive `refresh ticks` value, or with animated elements and no explicit refresh interval, run as live menus. DialogAPI writes built-in placeholders into session state on every refresh: `{player}`, `{ping}`, `{online}`, `{world}`, `{x}`, `{y}`, `{z}`, `{biome}`, `{facing}`, and `{tick}`. Custom keys come from the menu's state defaults, the `with state` map passed on open, and `set dialogapi state`.
+Menus with a positive `refresh ticks` value, or with animated elements and no explicit refresh interval, run as live menus. DialogAPI writes built-in placeholders into session state on every refresh: `{player}`, `{ping}`, `{online}`, `{world}`, `{x}`, `{y}`, `{z}`, `{biome}`, `{facing}`, `{tick}`, and `{viewport}`. Custom keys come from the menu's state defaults, the `with state` map passed on open, and `set dialogapi state`.
 
 Skript effects do not need to run every tick for placeholders to update. Use `on dialogapi click` to react to actions and update state, then call `set dialogapi state` or `refresh dialogapi menu`.
 

@@ -2,29 +2,27 @@
 
 ## Supported versions
 
-DialogAPI, DialogAPI-Skript, Oathbound, and Wayfinder receive security fixes on the latest `2.x` release line. Each plugin ships one universal Java 21 JAR that runs on Paper 1.21.11 through 26.4 with Java 21 or newer.
+DialogAPI and DialogAPI-Skript receive security fixes on the latest `2.x` release line. Each plugin ships one universal Java 21 JAR that runs on Paper 1.21.11 through 26.4 with Java 21 or newer.
 
 ## Release integrity and verification
 
 GitHub Releases are built only from pushed version tags (`v*`) or a manual `workflow_dispatch`; pushes to `main` never create automatic `-dev` releases. Release notes split downloads into **Core Plugin (Required)** and **Official Addons (Optional)** and list a SHA-256 checksum for every JAR:
 
 - Core Plugin (Required): `DialogAPI-<version>.jar`
-- Official Addons (Optional): `DialogAPI-Skript-<version>.jar`, `Oathbound-<version>.jar`, `Wayfinder-<version>.jar`
+- Official Addon (Optional): `DialogAPI-Skript-<version>.jar`
 
 Verify the downloaded JAR files against the SHA-256 hashes in the release notes before placing them in your server's `plugins/` folder:
 
 ```bash
 sha256sum \
-  DialogAPI-2.0.0.jar \
-  DialogAPI-Skript-2.0.0.jar \
-  Oathbound-2.0.0.jar \
-  Wayfinder-2.0.0.jar
+  DialogAPI-2.1.0.jar \
+  DialogAPI-Skript-2.1.0.jar
 ```
 
 On Windows PowerShell:
 
 ```powershell
-Get-FileHash DialogAPI-2.0.0.jar, DialogAPI-Skript-2.0.0.jar, Oathbound-2.0.0.jar, Wayfinder-2.0.0.jar -Algorithm SHA256
+Get-FileHash DialogAPI-2.1.0.jar, DialogAPI-Skript-2.1.0.jar -Algorithm SHA256
 ```
 
 Release CI builds with `./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon`. `testAll` runs the Paper 1.21.11 test suite on JDK 21, `testPaper26All` runs the suite on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled universal Java 21 JAR, and `verifyAbi` parses every JAR with `java.lang.classfile` to require class file major version `65` and resolves all external classes, fields, and methods against the Paper 26.3 / Adventure 5.2.0 target classpath.
