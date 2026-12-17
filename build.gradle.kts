@@ -11,8 +11,6 @@ plugins {
 val modulePaths = listOf(
     ":dialogapi",
     ":addons:DialogAPI-Skript",
-    ":addons:oathbound",
-    ":addons:wayfinder",
 )
 
 val toolchains = extensions.getByType<JavaToolchainService>()
@@ -71,7 +69,7 @@ tasks.register<JavaExec>("verifyAbi") {
 
 tasks.register<Sync>("stageDist") {
     group = "build"
-    description = "Stages the four universal plugin JARs into dist/."
+    description = "Stages the two universal plugin JARs into dist/."
     dependsOn(modulePaths.map { "$it:jar" })
     into(layout.projectDirectory.dir("dist"))
 }
@@ -83,8 +81,6 @@ gradle.projectsEvaluated {
     }
     listOf(
         ":addons:DialogAPI-Skript",
-        ":addons:oathbound",
-        ":addons:wayfinder",
     ).forEach { addonPath ->
         stageDist.from(project(addonPath).tasks.named<Jar>("jar")) {
             into("addons")

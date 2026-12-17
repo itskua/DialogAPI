@@ -28,5 +28,3 @@ rootProject.name = "DialogAPI"
 
 include(":dialogapi")
 include(":addons:DialogAPI-Skript")
-include(":addons:oathbound")
-include(":addons:wayfinder")

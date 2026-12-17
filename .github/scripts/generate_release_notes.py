@@ -44,8 +44,6 @@ PRESERVE_CASE_TOKENS = {
     "DialogAPI-skript",
     "DialogAPI-Skript",
     "Skript",
-    "Oathbound",
-    "Wayfinder",
     "Stonecutter",
     "Gradle",
     "DialogAnimations",
@@ -73,7 +71,6 @@ PRESERVE_CASE_TOKENS = {
     "DialogEngine",
     "HttpPackHost",
     "NexoPackHost",
-    "OathboundMenu",
     "README.md",
 }
 
@@ -135,13 +132,11 @@ SAFE_SHA_RE = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
 RELEASE_REQUIREMENTS = {
     "DialogAPI": "Paper 1.21.11 to 26.4 (Java 21+)",
     "DialogAPI-Skript": "DialogAPI + Skript 2.17+",
-    "Oathbound": "DialogAPI",
-    "Wayfinder": "DialogAPI",
 }
-OFFICIAL_ADDON_PLUGINS = ("DialogAPI-Skript", "Oathbound", "Wayfinder")
+OFFICIAL_ADDON_PLUGINS = ("DialogAPI-Skript",)
 EXPECTED_PLUGIN_ORDER = ("DialogAPI", *OFFICIAL_ADDON_PLUGINS)
 UNIVERSAL_JAR_RE = re.compile(
-    r"^(?P<plugin>DialogAPI-Skript|DialogAPI|Oathbound|Wayfinder)-(?P<version>[A-Za-z0-9][A-Za-z0-9._+-]*)\.jar$"
+    r"^(?P<plugin>DialogAPI-Skript|DialogAPI)-(?P<version>[A-Za-z0-9][A-Za-z0-9._+-]*)\.jar$"
 )
 STALE_VERSION_RE = re.compile(r"\+(?:1\.21\.11|26\.3)(?:\.jar)?\b")
 REQUIRED_DOWNLOAD_HEADINGS = (
@@ -774,13 +769,13 @@ def markdown_table_artifact_names(section: str) -> list[str]:
 
 
 def lint_universal_layout(markdown: str, artifacts: list[ArtifactInfo]) -> list[str]:
-    """Validate the 4-JAR universal layout, downloads split, and checksum tables."""
+    """Validate the 2-JAR universal layout, downloads split, and checksum tables."""
     errors: list[str] = []
     lines = markdown.splitlines()
 
-    if len(artifacts) != 4:
+    if len(artifacts) != 2:
         errors.append(
-            f"expected 4 universal JARs (1 core and 3 official addons), found {len(artifacts)}"
+            f"expected 2 universal JARs (1 core and 1 official addon), found {len(artifacts)}"
         )
 
     seen_plugins: dict[str, list[ArtifactInfo]] = {}
@@ -794,7 +789,7 @@ def lint_universal_layout(markdown: str, artifacts: list[ArtifactInfo]) -> list[
         parsed = parse_universal_jar(art.name)
         if not parsed:
             errors.append(
-                f"unexpected artifact name {relative_path}: expected DialogAPI, DialogAPI-Skript, Oathbound, or Wayfinder universal JAR"
+                f"unexpected artifact name {relative_path}: expected DialogAPI or DialogAPI-Skript universal JAR"
             )
             continue
         plugin, version = parsed
@@ -830,7 +825,7 @@ def lint_universal_layout(markdown: str, artifacts: list[ArtifactInfo]) -> list[
             errors.append("downloads section must state Paper 1.21.11 to 26.4 (Java 21+) compatibility")
 
     if re.search(
-        r"\b(?:DialogAPI(?:-Skript)?|Oathbound|Wayfinder)-[^\s`|)\]]*\+(?:1\.21\.11|26\.3)\.jar\b",
+        r"\b(?:DialogAPI(?:-Skript)?)-[^\s`|)\]]*\+(?:1\.21\.11|26\.3)\.jar\b",
         markdown,
     ):
         errors.append("release notes mention stale +1.21.11/+26.3 versioned JAR names")
@@ -880,8 +875,8 @@ def lint_universal_layout(markdown: str, artifacts: list[ArtifactInfo]) -> list[
 
     if addons_section is not None:
         addon_rows = markdown_table_artifact_names(addons_section)
-        if len(addon_rows) != 3:
-            errors.append(f"Official Addons (Optional) section must list exactly 3 JARs, found {len(addon_rows)}")
+        if len(addon_rows) != 1:
+            errors.append(f"Official Addons (Optional) section must list exactly 1 JAR, found {len(addon_rows)}")
         addon_plugins: list[str] = []
         for name in addon_rows:
             parsed = parse_universal_jar(name)
@@ -891,7 +886,7 @@ def lint_universal_layout(markdown: str, artifacts: list[ArtifactInfo]) -> list[
             addon_plugins.append(parsed[0])
         if sorted(addon_plugins) != sorted(OFFICIAL_ADDON_PLUGINS):
             errors.append(
-                "Official Addons (Optional) section must list DialogAPI-Skript, Oathbound, and Wayfinder, "
+                "Official Addons (Optional) section must list DialogAPI-Skript, "
                 f"found: {', '.join(addon_rows) or 'none'}"
             )
 

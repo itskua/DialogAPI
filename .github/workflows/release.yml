@@ -125,8 +125,6 @@ jobs:
           expected=(
             "DialogAPI-${MOD_VERSION}.jar"
             "addons/DialogAPI-Skript-${MOD_VERSION}.jar"
-            "addons/Oathbound-${MOD_VERSION}.jar"
-            "addons/Wayfinder-${MOD_VERSION}.jar"
           )
 
           for jar in "${expected[@]}"; do
@@ -138,8 +136,8 @@ jobs:
           done
 
           mapfile -t jars < <(find dist -type f -name '*.jar' -printf '%P\n' | LC_ALL=C sort)
-          if [ "${#jars[@]}" -ne 4 ]; then
-            echo "Expected 4 universal JARs in dist/ and dist/addons/, found ${#jars[@]}" >&2
+          if [ "${#jars[@]}" -ne 2 ]; then
+            echo "Expected 2 universal JARs in dist/ and dist/addons/, found ${#jars[@]}" >&2
             printf '%s\n' "${jars[@]}" >&2
             exit 1
           fi
@@ -170,8 +168,8 @@ jobs:
             cd dist
             shopt -s nullglob
             jar_files=(*.jar addons/*.jar)
-            if [ "${#jar_files[@]}" -ne 4 ]; then
-              echo "Expected 4 universal JARs when writing checksums, found ${#jar_files[@]}" >&2
+            if [ "${#jar_files[@]}" -ne 2 ]; then
+              echo "Expected 2 universal JARs when writing checksums, found ${#jar_files[@]}" >&2
               exit 1
             fi
             LC_ALL=C sha256sum "${jar_files[@]}" > /tmp/release-SHA256SUMS.txt
@@ -213,8 +211,6 @@ jobs:
           expected_assets=(
             "dist/DialogAPI-${MOD_VERSION}.jar"
             "dist/addons/DialogAPI-Skript-${MOD_VERSION}.jar"
-            "dist/addons/Oathbound-${MOD_VERSION}.jar"
-            "dist/addons/Wayfinder-${MOD_VERSION}.jar"
           )
           for asset in "${expected_assets[@]}"; do
             if [ ! -f "${asset}" ]; then
@@ -225,8 +221,8 @@ jobs:
 
           shopt -s nullglob
           ASSETS=(dist/*.jar dist/addons/*.jar)
-          if [ "${#ASSETS[@]}" -ne 4 ]; then
-            echo "Expected 4 release JARs in dist/ and dist/addons/, found ${#ASSETS[@]}" >&2
+          if [ "${#ASSETS[@]}" -ne 2 ]; then
+            echo "Expected 2 release JARs in dist/ and dist/addons/, found ${#ASSETS[@]}" >&2
             find dist -maxdepth 2 -type f -print >&2
             exit 1
           fi
