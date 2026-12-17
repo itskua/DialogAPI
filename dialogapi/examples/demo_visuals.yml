@@ -1,0 +1,808 @@
+# DialogAPI visuals demo — native objects, progress bars, client actions & repeat palette.
+id: demo_visuals
+width: 348
+height: 224
+hide-footer: true
+
+state-defaults:
+  load: 7
+  selected: ALPHA
+
+sprites:
+  - id: vis_frame_c
+    shape: rounded_box
+    width: 340
+    height: 216
+    fill: "#11141C"
+    border: "#252C3E"
+    sheen: "#181D29"
+  - id: vis_frame_w
+    shape: rounded_box
+    width: 544
+    height: 240
+    fill: "#11141C"
+    border: "#252C3E"
+    sheen: "#181D29"
+  - id: vis_rule_c
+    shape: solid_rect
+    width: 320
+    height: 1
+    fill: "#22293B"
+  - id: vis_rule_w
+    shape: solid_rect
+    width: 524
+    height: 1
+    fill: "#22293B"
+  - id: vis_card_top_c
+    shape: rounded_box
+    width: 320
+    height: 100
+    fill: "#0D1017"
+    border: "#252C3E"
+    sheen: "#141822"
+  - id: vis_card_bottom_c
+    shape: rounded_box
+    width: 320
+    height: 56
+    fill: "#0D1017"
+    border: "#252C3E"
+    sheen: "#141822"
+  - id: vis_card_w
+    shape: rounded_box
+    width: 168
+    height: 124
+    fill: "#0D1017"
+    border: "#252C3E"
+    sheen: "#141822"
+  - id: vis_back
+    shape: rounded_box
+    width: 54
+    height: 18
+    fill: "#181D29"
+    border: "#4CC9F0"
+    sheen: "#1E2433"
+  - id: vis_pill
+    shape: rounded_box
+    width: 58
+    height: 18
+    fill: "#181D29"
+    border: "#4CC9F0"
+    sheen: "#1E2433"
+  - id: vis_close
+    shape: rounded_box
+    width: 18
+    height: 18
+    fill: "#181D29"
+    border: "#2F3952"
+    sheen: "#1E2433"
+  - id: vis_step
+    shape: rounded_box
+    width: 18
+    height: 18
+    fill: "#181D29"
+    border: "#2F3952"
+    sheen: "#1E2433"
+  - id: vis_btn_c
+    shape: rounded_box
+    width: 94
+    height: 20
+    fill: "#181D29"
+    border: "#2F3952"
+    sheen: "#1E2433"
+  - id: vis_btn_w
+    shape: rounded_box
+    width: 148
+    height: 18
+    fill: "#181D29"
+    border: "#2F3952"
+    sheen: "#1E2433"
+  - id: vis_slot_on_w
+    shape: rounded_box
+    width: 168
+    height: 40
+    fill: "#133447"
+    border: "#4CC9F0"
+    sheen: "#1A455E"
+  - id: vis_slot_off_w
+    shape: rounded_box
+    width: 168
+    height: 40
+    fill: "#0D1017"
+    border: "#252C3E"
+    sheen: "#141822"
+  - id: vis_badge
+    shape: rounded_box
+    width: 16
+    height: 8
+    display-height: 12
+    fill: "#52D17B"
+    border: "#8CE8A8"
+    sheen: "#8CE8A8"
+
+breakpoints:
+  compact:
+    width: 348
+    height: 224
+    elements:
+      - type: sprite
+        sprite: vis_frame_c
+        x: 4
+        y: 4
+
+      # Header
+      - type: sprite
+        sprite: vis_back
+        x: 14
+        y: 10
+      - type: text
+        text: "< HUB"
+        x: 41
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+      - type: hitbox
+        x: 14
+        y: 10
+        width: 54
+        height: 18
+        action: "back"
+        tooltip: "RETURN TO SHOWCASE HUB"
+      - type: text
+        text: "VISUALS DEMO"
+        x: 80
+        y: 14
+        color: "#F4F6FA"
+        bold: true
+      - type: sprite
+        sprite: vis_pill
+        x: 252
+        y: 10
+      - type: text
+        text: "WIDE"
+        x: 281
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == compact"
+      - type: text
+        text: "COMPACT"
+        x: 281
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == wide"
+      - type: hitbox
+        x: 252
+        y: 10
+        width: 58
+        height: 18
+        action: "toggle_viewport"
+        tooltip: "SWITCH TO WIDE LAYOUT"
+      - type: sprite
+        sprite: vis_close
+        x: 316
+        y: 10
+      - type: sprite
+        sprite: ico_close
+        x: 321
+        y: 15
+      - type: hitbox
+        x: 316
+        y: 10
+        width: 18
+        height: 18
+        action: "close"
+        tooltip: "CLOSE VISUALS DEMO"
+      - type: sprite
+        sprite: vis_rule_c
+        x: 14
+        y: 33
+
+      # Top card: native objects + progress bars (320x100 at 14,40)
+      - type: sprite
+        sprite: vis_card_top_c
+        x: 14
+        y: 40
+      - type: text
+        text: "NATIVE OBJECTS & BARS"
+        x: 24
+        y: 48
+        micro: true
+        color: "#4CC9F0"
+      - type: player_head
+        player: "{player}"
+        hat: true
+        x: 24
+        y: 63
+      - type: text
+        text: "PLAYER HEAD"
+        x: 35
+        y: 64
+        micro: true
+        color: "#52D17B"
+      - type: atlas_sprite
+        atlas: "minecraft:blocks"
+        sprite: "block/diamond_block"
+        x: 114
+        y: 63
+      - type: text
+        text: "BLOCK ATLAS"
+        x: 125
+        y: 64
+        micro: true
+        color: "#4CC9F0"
+      - type: sprite
+        sprite: vis_badge
+        x: 240
+        y: 61
+      - type: text
+        text: "2X"
+        x: 252
+        y: 64
+        align: center
+        micro: true
+        color: "#0B0D12"
+        shadow: false
+      - type: text
+        text: "HIDPI 2X"
+        x: 272
+        y: 64
+        micro: true
+        color: "#52D17B"
+
+      - type: text
+        text: "LOAD {load}/10"
+        x: 24
+        y: 82
+        micro: true
+        color: "#8C96B2"
+      - type: text
+        text: "STATUS: HEALTHY"
+        x: 324
+        y: 82
+        align: right
+        micro: true
+        color: "#52D17B"
+        max-width: 150
+        when: "load >= 5"
+      - type: text
+        text: "STATUS: LOW LOAD"
+        x: 324
+        y: 82
+        align: right
+        micro: true
+        color: "#E8A855"
+        max-width: 150
+        when: "load < 5"
+      - type: smooth_bar
+        x: 24
+        y: 94
+        width: 300
+        height: 6
+        value: "{load}"
+        total: 10
+        fill: "#52D17B"
+        bg: "#1F2534"
+      - type: bar
+        x: 24
+        y: 113
+        value: "{load}"
+        total: 10
+        tint: "#4CC9F0"
+      - type: text
+        text: "DISCRETE"
+        x: 112
+        y: 113
+        micro: true
+        color: "#8C96B2"
+      - type: sprite
+        sprite: vis_step
+        x: 280
+        y: 106
+      - type: text
+        text: "-"
+        x: 289
+        y: 111
+        align: center
+        color: "#F4F6FA"
+        bold: true
+        shadow: false
+      - type: hitbox
+        x: 280
+        y: 106
+        width: 18
+        height: 18
+        action: "set_state:load=4"
+        tooltip: "SET LOAD TO 4/10"
+      - type: sprite
+        sprite: vis_step
+        x: 306
+        y: 106
+      - type: text
+        text: "+"
+        x: 315
+        y: 111
+        align: center
+        color: "#F4F6FA"
+        bold: true
+        shadow: false
+      - type: hitbox
+        x: 306
+        y: 106
+        width: 18
+        height: 18
+        action: "set_state:load=9"
+        tooltip: "SET LOAD TO 9/10"
+
+      # Bottom card: client actions (320x56 at 14,148)
+      - type: sprite
+        sprite: vis_card_bottom_c
+        x: 14
+        y: 148
+      - type: text
+        text: "CLIENT ACTIONS"
+        x: 24
+        y: 156
+        micro: true
+        color: "#4CC9F0"
+      - type: sprite
+        sprite: vis_btn_c
+        x: 24
+        y: 170
+      - type: text
+        text: "OPEN DOCS"
+        x: 71
+        y: 177
+        align: center
+        micro: true
+        color: "#F4F6FA"
+      - type: hitbox
+        x: 24
+        y: 170
+        width: 94
+        height: 20
+        action: "open_url:https://docs.papermc.io/"
+        tooltip: "OPEN PAPER DOCS IN BROWSER"
+      - type: sprite
+        sprite: vis_btn_c
+        x: 127
+        y: 170
+      - type: text
+        text: "COPY CMD"
+        x: 174
+        y: 177
+        align: center
+        micro: true
+        color: "#F4F6FA"
+      - type: hitbox
+        x: 127
+        y: 170
+        width: 94
+        height: 20
+        action: "copy:/showcase"
+        tooltip: "COPY /SHOWCASE COMMAND"
+      - type: sprite
+        sprite: vis_btn_c
+        x: 230
+        y: 170
+      - type: text
+        text: "SUGGEST"
+        x: 277
+        y: 177
+        align: center
+        micro: true
+        color: "#F4F6FA"
+      - type: hitbox
+        x: 230
+        y: 170
+        width: 94
+        height: 20
+        action: "suggest:/dialogapi open showcase_hub"
+        tooltip: "SUGGEST HUB COMMAND IN CHAT"
+
+  wide:
+    width: 552
+    height: 248
+    elements:
+      - type: sprite
+        sprite: vis_frame_w
+        x: 4
+        y: 4
+
+      # Header
+      - type: sprite
+        sprite: vis_back
+        x: 14
+        y: 10
+      - type: text
+        text: "< HUB"
+        x: 41
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+      - type: hitbox
+        x: 14
+        y: 10
+        width: 54
+        height: 18
+        action: "back"
+        tooltip: "RETURN TO SHOWCASE HUB"
+      - type: text
+        text: "VISUALS DEMO"
+        x: 80
+        y: 14
+        color: "#F4F6FA"
+        bold: true
+      - type: text
+        text: "NATIVE OBJECTS · BARS · CLIENT ACTIONS"
+        x: 172
+        y: 16
+        micro: true
+        color: "#8C96B2"
+      - type: sprite
+        sprite: vis_pill
+        x: 456
+        y: 10
+      - type: text
+        text: "WIDE"
+        x: 485
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == compact"
+      - type: text
+        text: "COMPACT"
+        x: 485
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == wide"
+      - type: hitbox
+        x: 456
+        y: 10
+        width: 58
+        height: 18
+        action: "toggle_viewport"
+        tooltip: "SWITCH TO COMPACT LAYOUT"
+      - type: sprite
+        sprite: vis_close
+        x: 520
+        y: 10
+      - type: sprite
+        sprite: ico_close
+        x: 525
+        y: 15
+      - type: hitbox
+        x: 520
+        y: 10
+        width: 18
+        height: 18
+        action: "close"
+        tooltip: "CLOSE VISUALS DEMO"
+      - type: sprite
+        sprite: vis_rule_w
+        x: 14
+        y: 33
+
+      # Card 1: NATIVE OBJECTS (14,40, 168x124)
+      - type: sprite
+        sprite: vis_card_w
+        x: 14
+        y: 40
+      - type: text
+        text: "NATIVE OBJECTS"
+        x: 24
+        y: 48
+        micro: true
+        color: "#4CC9F0"
+      - type: player_head
+        player: "{player}"
+        hat: true
+        x: 24
+        y: 63
+      - type: text
+        text: "PLAYER HEAD"
+        x: 35
+        y: 64
+        micro: true
+        color: "#52D17B"
+      - type: atlas_sprite
+        atlas: "minecraft:blocks"
+        sprite: "block/diamond_block"
+        x: 24
+        y: 81
+      - type: text
+        text: "BLOCK ATLAS"
+        x: 35
+        y: 82
+        micro: true
+        color: "#4CC9F0"
+      - type: sprite
+        sprite: vis_badge
+        x: 24
+        y: 102
+      - type: text
+        text: "2X"
+        x: 36
+        y: 105
+        align: center
+        micro: true
+        color: "#0B0D12"
+        shadow: false
+      - type: text
+        text: "HIDPI 2X SPRITE"
+        x: 56
+        y: 105
+        micro: true
+        color: "#52D17B"
+      - type: text
+        text: "Native objects & HiDPI"
+        x: 24
+        y: 142
+        color: "#8C96B2"
+        max-width: 148
+
+      # Card 2: PROGRESS & BARS (192,40, 168x124)
+      - type: sprite
+        sprite: vis_card_w
+        x: 192
+        y: 40
+      - type: text
+        text: "PROGRESS & BARS"
+        x: 202
+        y: 48
+        micro: true
+        color: "#4CC9F0"
+      - type: text
+        text: "{load}/10"
+        x: 350
+        y: 48
+        align: right
+        micro: true
+        color: "#F4F6FA"
+      - type: smooth_bar
+        x: 202
+        y: 62
+        width: 148
+        height: 6
+        value: "{load}"
+        total: 10
+        fill: "#52D17B"
+        bg: "#1F2534"
+      - type: bar
+        x: 202
+        y: 79
+        value: "{load}"
+        total: 10
+        tint: "#4CC9F0"
+      - type: sprite
+        sprite: vis_step
+        x: 306
+        y: 72
+      - type: text
+        text: "-"
+        x: 315
+        y: 77
+        align: center
+        color: "#F4F6FA"
+        bold: true
+        shadow: false
+      - type: hitbox
+        x: 306
+        y: 72
+        width: 18
+        height: 18
+        action: "set_state:load=4"
+        tooltip: "SET LOAD TO 4/10"
+      - type: sprite
+        sprite: vis_step
+        x: 332
+        y: 72
+      - type: text
+        text: "+"
+        x: 341
+        y: 77
+        align: center
+        color: "#F4F6FA"
+        bold: true
+        shadow: false
+      - type: hitbox
+        x: 332
+        y: 72
+        width: 18
+        height: 18
+        action: "set_state:load=9"
+        tooltip: "SET LOAD TO 9/10"
+      - type: text
+        text: "STATUS: HEALTHY"
+        x: 202
+        y: 98
+        micro: true
+        color: "#52D17B"
+        max-width: 148
+        when: "load >= 5"
+      - type: text
+        text: "STATUS: LOW LOAD"
+        x: 202
+        y: 98
+        micro: true
+        color: "#E8A855"
+        max-width: 148
+        when: "load < 5"
+      - type: text
+        text: "Smooth & discrete bars"
+        x: 202
+        y: 142
+        color: "#8C96B2"
+        max-width: 148
+
+      # Card 3: CLIENT ACTIONS (370,40, 168x124)
+      - type: sprite
+        sprite: vis_card_w
+        x: 370
+        y: 40
+      - type: text
+        text: "CLIENT ACTIONS"
+        x: 380
+        y: 48
+        micro: true
+        color: "#4CC9F0"
+      - type: sprite
+        sprite: vis_btn_w
+        x: 380
+        y: 62
+      - type: text
+        text: "OPEN DOCS"
+        x: 390
+        y: 68
+        micro: true
+        color: "#F4F6FA"
+      - type: text
+        text: "URL"
+        x: 518
+        y: 68
+        align: right
+        micro: true
+        color: "#4CC9F0"
+      - type: hitbox
+        x: 380
+        y: 62
+        width: 148
+        height: 18
+        action: "open_url:https://docs.papermc.io/"
+        tooltip: "OPEN PAPER DOCS IN BROWSER"
+      - type: sprite
+        sprite: vis_btn_w
+        x: 380
+        y: 88
+      - type: text
+        text: "COPY CMD"
+        x: 390
+        y: 94
+        micro: true
+        color: "#F4F6FA"
+      - type: text
+        text: "COPY"
+        x: 518
+        y: 94
+        align: right
+        micro: true
+        color: "#E8A855"
+      - type: hitbox
+        x: 380
+        y: 88
+        width: 148
+        height: 18
+        action: "copy:/showcase"
+        tooltip: "COPY /SHOWCASE COMMAND"
+      - type: sprite
+        sprite: vis_btn_w
+        x: 380
+        y: 114
+      - type: text
+        text: "SUGGEST"
+        x: 390
+        y: 120
+        micro: true
+        color: "#F4F6FA"
+      - type: text
+        text: "CHAT"
+        x: 518
+        y: 120
+        align: right
+        micro: true
+        color: "#52D17B"
+      - type: hitbox
+        x: 380
+        y: 114
+        width: 148
+        height: 18
+        action: "suggest:/dialogapi open showcase_hub"
+        tooltip: "SUGGEST HUB COMMAND IN CHAT"
+      - type: text
+        text: "URL, clipboard & chat"
+        x: 380
+        y: 142
+        color: "#8C96B2"
+        max-width: 148
+
+      # Palette heading
+      - type: text
+        text: "REPEAT PALETTE · CLICK TO SELECT"
+        x: 14
+        y: 173
+        micro: true
+        color: "#4CC9F0"
+      - type: text
+        text: "ACTIVE: {selected}"
+        x: 538
+        y: 173
+        align: right
+        micro: true
+        color: "#E8A855"
+        max-width: 120
+
+      # Bottom repeat preview: 3 interactive slots (168x40 each at y=186)
+      - type: repeat
+        items: "ALPHA,BETA,GAMMA"
+        as: item
+        index-as: idx
+        columns: 3
+        dx: 178
+        dy: 0
+        offset-x: 14
+        offset-y: 186
+        limit: 3
+        elements:
+          - type: sprite
+            sprite: vis_slot_off_w
+            x: 0
+            y: 0
+            when: "selected != {item}"
+          - type: sprite
+            sprite: vis_slot_on_w
+            x: 0
+            y: 0
+            when: "selected == {item}"
+          - type: text
+            text: "{item}"
+            x: 12
+            y: 9
+            color: "#F4F6FA"
+            bold: true
+            max-width: 108
+          - type: text
+            text: "PALETTE SLOT {idx}"
+            x: 12
+            y: 23
+            micro: true
+            color: "#8C96B2"
+          - type: text
+            text: "ACTIVE"
+            x: 158
+            y: 9
+            align: right
+            micro: true
+            color: "#4CC9F0"
+            when: "selected == {item}"
+          - type: text
+            text: "SELECT"
+            x: 158
+            y: 9
+            align: right
+            micro: true
+            color: "#8C96B2"
+            when: "selected != {item}"
+          - type: hitbox
+            x: 0
+            y: 0
+            width: 168
+            height: 40
+            action: "set_state:selected={item}"
+            tooltip: "SELECT {item}"
