@@ -15,14 +15,14 @@ Verify the downloaded JAR files against the SHA-256 hashes in the release notes 
 
 ```bash
 sha256sum \
-  DialogAPI-2.1.0.jar \
-  DialogAPI-Skript-2.1.0.jar
+  DialogAPI-2.2.0.jar \
+  DialogAPI-Skript-2.2.0.jar
 ```
 
 On Windows PowerShell:
 
 ```powershell
-Get-FileHash DialogAPI-2.1.0.jar, DialogAPI-Skript-2.1.0.jar -Algorithm SHA256
+Get-FileHash DialogAPI-2.2.0.jar, DialogAPI-Skript-2.2.0.jar -Algorithm SHA256
 ```
 
 Release CI builds with `./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon`. `testAll` runs the Paper 1.21.11 test suite on JDK 21, `testPaper26All` runs the suite on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled universal Java 21 JAR, and `verifyAbi` parses every JAR with `java.lang.classfile` to require class file major version `65` and resolves all external classes, fields, and methods against the Paper 26.3 / Adventure 5.2.0 target classpath.

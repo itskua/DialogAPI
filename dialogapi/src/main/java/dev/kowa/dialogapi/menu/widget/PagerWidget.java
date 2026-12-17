@@ -1,6 +1,6 @@
 package dev.kowa.dialogapi.menu.widget;
 
-import dev.kowa.dialogapi.api.DialogTheme;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.DialogFonts;
@@ -23,12 +23,12 @@ public final class PagerWidget implements Widget {
     private final int height;
     private final String prevLabel;
     private final String nextLabel;
-    private final int accent;
+    private final String accentSpec;
     private final YamlMenu.Val onChange;
     private final YamlMenu.Condition when;
 
     private PagerWidget(String key, YamlMenu.Val totalPages, int x, int y, int width, int height,
-                        String prevLabel, String nextLabel, int accent, YamlMenu.Val onChange,
+                        String prevLabel, String nextLabel, String accentSpec, YamlMenu.Val onChange,
                         YamlMenu.Condition when) {
         this.key = key;
         this.totalPages = totalPages;
@@ -38,7 +38,7 @@ public final class PagerWidget implements Widget {
         this.height = height;
         this.prevLabel = prevLabel;
         this.nextLabel = nextLabel;
-        this.accent = accent;
+        this.accentSpec = accentSpec;
         this.onChange = onChange;
         this.when = when;
     }
@@ -61,12 +61,13 @@ public final class PagerWidget implements Widget {
         if (prevLabel == null || prevLabel.isBlank()) prevLabel = "PREV";
         String nextLabel = WidgetSupport.str(m, "next-label", "NEXT");
         if (nextLabel == null || nextLabel.isBlank()) nextLabel = "NEXT";
-        int accent = WidgetSupport.color(m, "accent", DialogTheme.ACCENT_CYAN);
+        Object accentRaw = m.get("accent");
+        String accentSpec = accentRaw == null ? null : String.valueOf(accentRaw);
         Object onChangeRaw = m.get("on-change");
         YamlMenu.Val onChange = onChangeRaw == null ? null : WidgetSupport.valStr(String.valueOf(onChangeRaw));
         YamlMenu.Condition when = YamlMenu.Condition.parse(WidgetSupport.str(m, "when", null));
         return new PagerWidget(key, totalPages, x, y, width, height, prevLabel, nextLabel,
-            accent, onChange, when);
+            accentSpec, onChange, when);
     }
 
     @Override
@@ -90,13 +91,9 @@ public final class PagerWidget implements Widget {
         int absY = baseOffsetY + y;
         int btnW = buttonWidth();
         int centerW = width - btnW * 2 - 8;
-        WidgetSupport.registerRoundedBox(atlas, btnW, height,
-            DialogTheme.SURFACE_ELEVATED, accent, DialogTheme.SHEEN, absY);
-        WidgetSupport.registerRoundedBox(atlas, btnW, height,
-            DialogTheme.SURFACE_RECESS, 0x1B2030, DialogTheme.SHEEN, absY);
+        WidgetSupport.registerThemedBox(atlas, btnW, height, absY);
         if (centerW > 0) {
-            WidgetSupport.registerRoundedBox(atlas, centerW, height,
-                DialogTheme.SURFACE_RECESS, DialogTheme.BORDER, DialogTheme.SHEEN, absY);
+            WidgetSupport.registerThemedBox(atlas, centerW, height, absY);
         }
         WidgetSupport.registerHitbox(atlas, btnW, height, absY);
     }
@@ -105,6 +102,9 @@ public final class PagerWidget implements Widget {
     public void renderBase(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
                            Map<String, Object> state, Player player, long tick, ChildHost host) {
         if (when != null && !when.test(state, player)) return;
+        ThemePalette theme = WidgetSupport.resolveTheme(state);
+        int accentRgb = WidgetSupport.resolveColor(accentSpec, theme, theme.borderActive());
+        boolean shadow = theme.textShadow();
         int total = Math.max(1, totalPages.asInt(state));
         int page = Math.clamp((int) Math.round(WidgetSupport.stateDouble(state, key, 1)), 1, total);
         boolean hasPrev = page > 1;
@@ -117,64 +117,61 @@ public final class PagerWidget implements Widget {
         int textY = y + (height - 8) / 2;
 
         if (centerW > 0) {
-            WidgetSupport.drawRoundedBox(root, target, atlas, centerX, y, centerW, height,
-                DialogTheme.SURFACE_RECESS, DialogTheme.BORDER);
+            WidgetSupport.drawThemedBox(root, target, atlas, centerX, y, centerW, height,
+                theme.surfaceAlt(), theme.border(), theme.sheen());
             if (WidgetSupport.yInBounds(root, target, textY)) {
                 String centerText = "PAGE " + page + " / " + total;
                 String fitted = DialogFonts.truncateMicro(centerText, Math.max(0, centerW - 6));
                 if (!fitted.isEmpty()) {
                     target.drawMicro(fitted, centerX + centerW / 2, textY,
-                        DialogTheme.TEXT_SECONDARY, true, PixelCanvas.Align.CENTER);
+                        theme.text(), shadow, PixelCanvas.Align.CENTER);
                 }
             }
         }
 
         String prevText = "◀ " + prevLabel;
         String nextText = nextLabel + " ▶";
-        int leftLabelColor;
         if (hasPrev) {
-            WidgetSupport.drawRoundedBox(root, target, atlas, leftX, y, btnW, height,
-                DialogTheme.SURFACE_ELEVATED, accent);
-            leftLabelColor = DialogTheme.TEXT_PRIMARY;
+            WidgetSupport.drawThemedBox(root, target, atlas, leftX, y, btnW, height,
+                theme.elevated(), accentRgb, theme.sheen());
             if (WidgetSupport.yInBounds(root, target, textY)) {
                 String fitted = DialogFonts.truncateMicro(prevText, Math.max(0, btnW - 6));
                 if (!fitted.isEmpty()) {
-                    target.drawMicro(fitted, leftX + btnW / 2, textY, leftLabelColor, true, PixelCanvas.Align.CENTER);
+                    target.drawMicro(fitted, leftX + btnW / 2, textY, theme.text(), shadow, PixelCanvas.Align.CENTER);
                 }
             }
             WidgetSupport.addHitbox(root, target, atlas, leftX, y, btnW, height,
                 stepAction(-1, total, state, player), null);
         } else {
-            WidgetSupport.drawRoundedBox(root, target, atlas, leftX, y, btnW, height,
-                DialogTheme.SURFACE_RECESS, 0x1B2030);
-            leftLabelColor = DialogTheme.TEXT_DIM;
+            WidgetSupport.drawThemedBox(root, target, atlas, leftX, y, btnW, height,
+                theme.recess(), theme.border(), theme.sheen());
             if (WidgetSupport.yInBounds(root, target, textY)) {
                 String fitted = DialogFonts.truncateMicro(prevText, Math.max(0, btnW - 6));
                 if (!fitted.isEmpty()) {
-                    target.drawMicro(fitted, leftX + btnW / 2, textY, leftLabelColor, true, PixelCanvas.Align.CENTER);
+                    target.drawMicro(fitted, leftX + btnW / 2, textY, theme.textDim(), shadow, PixelCanvas.Align.CENTER);
                 }
             }
             WidgetSupport.addHitbox(root, target, atlas, leftX, y, btnW, height, "noop", null);
         }
 
         if (hasNext) {
-            WidgetSupport.drawRoundedBox(root, target, atlas, rightX, y, btnW, height,
-                DialogTheme.SURFACE_ELEVATED, accent);
+            WidgetSupport.drawThemedBox(root, target, atlas, rightX, y, btnW, height,
+                theme.elevated(), accentRgb, theme.sheen());
             if (WidgetSupport.yInBounds(root, target, textY)) {
                 String fitted = DialogFonts.truncateMicro(nextText, Math.max(0, btnW - 6));
                 if (!fitted.isEmpty()) {
-                    target.drawMicro(fitted, rightX + btnW / 2, textY, DialogTheme.TEXT_PRIMARY, true, PixelCanvas.Align.CENTER);
+                    target.drawMicro(fitted, rightX + btnW / 2, textY, theme.text(), shadow, PixelCanvas.Align.CENTER);
                 }
             }
             WidgetSupport.addHitbox(root, target, atlas, rightX, y, btnW, height,
                 stepAction(1, total, state, player), null);
         } else {
-            WidgetSupport.drawRoundedBox(root, target, atlas, rightX, y, btnW, height,
-                DialogTheme.SURFACE_RECESS, 0x1B2030);
+            WidgetSupport.drawThemedBox(root, target, atlas, rightX, y, btnW, height,
+                theme.recess(), theme.border(), theme.sheen());
             if (WidgetSupport.yInBounds(root, target, textY)) {
                 String fitted = DialogFonts.truncateMicro(nextText, Math.max(0, btnW - 6));
                 if (!fitted.isEmpty()) {
-                    target.drawMicro(fitted, rightX + btnW / 2, textY, DialogTheme.TEXT_DIM, true, PixelCanvas.Align.CENTER);
+                    target.drawMicro(fitted, rightX + btnW / 2, textY, theme.textDim(), shadow, PixelCanvas.Align.CENTER);
                 }
             }
             WidgetSupport.addHitbox(root, target, atlas, rightX, y, btnW, height, "noop", null);

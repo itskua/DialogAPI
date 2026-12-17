@@ -3,7 +3,14 @@
 # ==============================================================================
 #  Drop declarative YAML menus in: plugins/DialogAPI/menus/*.yml
 #  Drop custom PNG sprites in:     plugins/DialogAPI/assets/*.png
+#  Drop custom themes in:          plugins/DialogAPI/themes/*.yml
+#  Drop reusable partials in:      plugins/DialogAPI/partials/*.yml
 # ==============================================================================
+
+# Default theme for players without a personal override.
+# Built-in IDs: obsidian_cyan, gilded_aether, parchment_codex, nether_ember, emerald_grove, vanilla_slate
+# Custom themes live in plugins/DialogAPI/themes/*.yml; reusable partials in plugins/DialogAPI/partials/*.yml.
+theme: obsidian_cyan
 
 pack:
   # Hosting mode:

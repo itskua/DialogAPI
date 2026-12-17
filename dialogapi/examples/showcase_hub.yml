@@ -1,4 +1,4 @@
-# DialogAPI showcase hub — two-tab launcher for each demo capability (compact 348x222 & wide 552x264).
+# DialogAPI showcase hub — three-tab launcher for each demo capability (compact 348x222 & wide 552x264).
 id: showcase_hub
 width: 348
 height: 222
@@ -122,6 +122,7 @@ breakpoints:
         tabs:
           - { id: core, label: "CORE DEMOS", tooltip: "Core DialogAPI demos" }
           - { id: widgets, label: "WIDGETS & NATIVE", color: "#E8A855", tooltip: "Input widgets, overlays, loadout & native dialogs" }
+          - { id: v22, label: "V2.2", color: "#52D17B", tooltip: "Themes, responsive auto-layout & reusable partials" }
 
       # ---- Core tab cards (y=62 and y=124, 156x56) ----
 
@@ -551,6 +552,114 @@ breakpoints:
         tooltip: "OPEN NATIVE DIALOGS HUB"
         when: "hub_tab == widgets"
 
+      # ---- v2.2 tab cards (y=62, 156x56) ----
+
+      # Card 1: THEME STUDIO (14,62)
+      - type: sprite
+        sprite: hub_card_c
+        x: 14
+        y: 62
+        when: "hub_tab == v22"
+      - type: text
+        text: "THEME STUDIO"
+        x: 22
+        y: 68
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == v22"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 154
+        y: 68
+        tint: "#52D17B"
+        when: "hub_tab == v22"
+      - type: text
+        text: "6 LIVE THEMES"
+        x: 22
+        y: 83
+        micro: true
+        color: "#52D17B"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: text
+        text: "LIVE $TOKEN PALETTE"
+        x: 22
+        y: 95
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: text
+        text: "RESET & CLICK SFX"
+        x: 22
+        y: 105
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: hitbox
+        x: 14
+        y: 62
+        width: 156
+        height: 56
+        action: "push_menu:demo_themes"
+        tooltip: "OPEN THEME STUDIO DEMO"
+        when: "hub_tab == v22"
+
+      # Card 2: LAYOUT LAB (178,62)
+      - type: sprite
+        sprite: hub_card_c
+        x: 178
+        y: 62
+        when: "hub_tab == v22"
+      - type: text
+        text: "LAYOUT LAB"
+        x: 186
+        y: 68
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == v22"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 318
+        y: 68
+        tint: "#52D17B"
+        when: "hub_tab == v22"
+      - type: text
+        text: "AUTO-LAYOUT ENGINE"
+        x: 186
+        y: 83
+        micro: true
+        color: "#52D17B"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: text
+        text: "COLUMN · ROW · GRID"
+        x: 186
+        y: 95
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: text
+        text: "FLEX & TEMPLATES"
+        x: 186
+        y: 105
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: hitbox
+        x: 178
+        y: 62
+        width: 156
+        height: 56
+        action: "push_menu:demo_layout"
+        tooltip: "OPEN LAYOUT LAB DEMO"
+        when: "hub_tab == v22"
+
       # Bottom action strip (y=188, h=20)
       - type: sprite
         sprite: hub_btn_primary_c
@@ -692,6 +801,7 @@ breakpoints:
         tabs:
           - { id: core, label: "CORE DEMOS", tooltip: "Core DialogAPI demos" }
           - { id: widgets, label: "WIDGETS & NATIVE", color: "#E8A855", tooltip: "Input widgets, overlays, loadout & native dialogs" }
+          - { id: v22, label: "V2.2", color: "#52D17B", tooltip: "Themes, responsive auto-layout & reusable partials" }
 
       # ---- Core tab cards (y=66 and y=146, 257x72) ----
 
@@ -1104,6 +1214,110 @@ breakpoints:
         action: "push_menu:demo_native_hub"
         tooltip: "OPEN NATIVE DIALOGS HUB"
         when: "hub_tab == widgets"
+
+      # ---- v2.2 tab cards (y=66, 257x72) ----
+
+      # Card 1: THEME STUDIO (14,66)
+      - type: sprite
+        sprite: hub_card_w
+        x: 14
+        y: 66
+        when: "hub_tab == v22"
+      - type: text
+        text: "THEME STUDIO"
+        x: 24
+        y: 74
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == v22"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 253
+        y: 74
+        tint: "#52D17B"
+        when: "hub_tab == v22"
+      - type: text
+        text: "6 BUILT-IN THEMES · LIVE TOKENS"
+        x: 24
+        y: 90
+        micro: true
+        color: "#52D17B"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: text
+        text: "Recolors every card, widget and button live"
+        x: 24
+        y: 105
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: text
+        text: "Click-driven preview with reset and sound"
+        x: 24
+        y: 119
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: hitbox
+        x: 14
+        y: 66
+        width: 257
+        height: 72
+        action: "push_menu:demo_themes"
+        tooltip: "OPEN THEME STUDIO DEMO"
+        when: "hub_tab == v22"
+
+      # Card 2: LAYOUT LAB (281,66)
+      - type: sprite
+        sprite: hub_card_w
+        x: 281
+        y: 66
+        when: "hub_tab == v22"
+      - type: text
+        text: "LAYOUT LAB"
+        x: 291
+        y: 74
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == v22"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 520
+        y: 74
+        tint: "#52D17B"
+        when: "hub_tab == v22"
+      - type: text
+        text: "AUTO-LAYOUT · TEMPLATES · PARTIALS"
+        x: 291
+        y: 90
+        micro: true
+        color: "#52D17B"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: text
+        text: "Column, row, grid, card and divider containers"
+        x: 291
+        y: 105
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: text
+        text: "One layout compiles for compact and wide"
+        x: 291
+        y: 119
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: hitbox
+        x: 281
+        y: 66
+        width: 257
+        height: 72
+        action: "push_menu:demo_layout"
+        tooltip: "OPEN LAYOUT LAB DEMO"
+        when: "hub_tab == v22"
 
       # Bottom action strip (y=228, h=20)
       - type: sprite

@@ -2,6 +2,7 @@ package dev.kowa.dialogapi.menu.widget;
 
 import dev.kowa.dialogapi.api.DialogTheme;
 import dev.kowa.dialogapi.api.PlaceholderApiBridge;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.PackIO;
@@ -98,6 +99,90 @@ public final class WidgetSupport {
         SpriteAtlas.Sprite sp = atlas.getOrNull(boxSpriteId(w, h, fillRgb, borderRgb));
         if (sp != null && atlas.isBoundAtY(sp, (int) absY)) {
             target.drawSprite(sp, x, y, 0xFFFFFF);
+        }
+    }
+
+    // ---- Theme Runtime-Tinted Box & Rule Sprites (Zero-Bloat) ----
+
+    public static String themedFillId(int w, int h) { return "wt_f_" + w + "x" + h; }
+    public static String themedBorderId(int w, int h) { return "wt_b_" + w + "x" + h; }
+    public static String themedSheenId(int w) { return "wt_s_" + w; }
+    public static String themedRuleId(int w) { return "wt_r_" + w; }
+
+    /**
+     * Registers pure-white tintable masks for a themed box: fill, border, and (when tall enough)
+     * sheen. All masks are shared by dimensions, so themed menus never multiply sprite files.
+     */
+    public static void registerThemedBox(SpriteAtlas atlas, int w, int h, int... ys) {
+        if (atlas == null || w < 1 || h < 1 || w > 992 || h > SpriteAtlas.MAX_CANVAS_HEIGHT) return;
+        registerTintedMask(atlas, themedFillId(w, h), PackIO.roundedBoxFillMask(w, h), ys);
+        registerTintedMask(atlas, themedBorderId(w, h), PackIO.roundedBoxBorderMask(w, h), ys);
+        if (h >= 64 && w >= 4) {
+            registerTintedMask(atlas, themedSheenId(w), PackIO.roundedBoxSheenMask(w), ys);
+        }
+    }
+
+    public static void drawThemedBox(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
+                                     int x, int y, int w, int h, int fillRgb, int borderRgb, int sheenRgb) {
+        long absY = (long) target.offsetY() + (long) y;
+        if (absY < 0 || absY >= root.height()) return;
+        int iy = (int) absY;
+        SpriteAtlas.Sprite fill = atlas.getOrNull(themedFillId(w, h));
+        if (fill != null && atlas.isBoundAtY(fill, iy)) target.drawSprite(fill, x, y, fillRgb);
+        if (h >= 64 && sheenRgb != fillRgb) {
+            SpriteAtlas.Sprite sheen = atlas.getOrNull(themedSheenId(w));
+            if (sheen != null && atlas.isBoundAtY(sheen, iy)) target.drawSprite(sheen, x, y, sheenRgb);
+        }
+        SpriteAtlas.Sprite border = atlas.getOrNull(themedBorderId(w, h));
+        if (border != null && atlas.isBoundAtY(border, iy)) target.drawSprite(border, x, y, borderRgb);
+    }
+
+    public static void drawThemedBox(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
+                                     int x, int y, int w, int h, int fillRgb, int borderRgb) {
+        drawThemedBox(root, target, atlas, x, y, w, h, fillRgb, borderRgb, fillRgb);
+    }
+
+    /** Registers a pure-white 1px horizontal rule ({@code w x 8}, row 0) reused at any Y. */
+    public static void registerThemedRule(SpriteAtlas atlas, int w, int... ys) {
+        if (atlas == null || w < 1 || w > 992) return;
+        BufferedImage img = new BufferedImage(w, 8, BufferedImage.TYPE_INT_ARGB);
+        int[] row = new int[w];
+        Arrays.fill(row, 0xFFFFFFFF);
+        img.setRGB(0, 0, w, 1, row, 0, w);
+        registerTintedMask(atlas, themedRuleId(w), img, ys);
+    }
+
+    public static void drawThemedRule(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
+                                      int x, int y, int w, int colorRgb) {
+        if (w < 1) return;
+        long absY = (long) target.offsetY() + (long) y;
+        if (absY < 0 || absY >= root.height()) return;
+        SpriteAtlas.Sprite sp = atlas.getOrNull(themedRuleId(w));
+        if (sp != null && atlas.isBoundAtY(sp, (int) absY)) {
+            target.drawSprite(sp, x, y, colorRgb);
+        }
+    }
+
+    private static void registerTintedMask(SpriteAtlas atlas, String id, BufferedImage img, int... ys) {
+        SpriteAtlas.Sprite existing = atlas.getOrNull(id);
+        if (existing == null) {
+            if (img.getWidth() <= 24 && img.getHeight() <= 24) {
+                existing = atlas.registerIcon(id, img);
+            } else {
+                int ch = Math.max(8, img.getHeight());
+                if (ch != img.getHeight()) {
+                    BufferedImage pad = new BufferedImage(img.getWidth(), ch, BufferedImage.TYPE_INT_ARGB);
+                    PackIO.blit(pad, img, 0, 0);
+                    img = pad;
+                }
+                existing = atlas.registerStandalone(id, img, null);
+            }
+        }
+        for (int y : ys) {
+            if (y >= 0 && y < SpriteAtlas.MAX_CANVAS_HEIGHT) {
+                if (existing.standalone()) atlas.bindStandaloneToY(existing, y);
+                else atlas.registerIconYs(y);
+            }
         }
     }
 
@@ -237,6 +322,47 @@ public final class WidgetSupport {
             case "epic" -> 0x1F1630;
             case "legendary" -> 0x292012;
             default -> DialogTheme.SURFACE_ALT;
+        };
+    }
+
+    public static ThemePalette resolveTheme(Map<String, Object> state) {
+        return ThemePalette.fromState(state);
+    }
+
+    public static int resolveColor(String spec, ThemePalette theme, int fallbackRgb) {
+        return (theme != null ? theme : ThemePalette.OBSIDIAN_CYAN).resolveColor(spec, fallbackRgb);
+    }
+
+    /** Computes a semantic tone palette that adapts cleanly to both dark and light themes. */
+    public static TonePalette tonePalette(ThemePalette theme, String tone) {
+        ThemePalette t = theme != null ? theme : ThemePalette.OBSIDIAN_CYAN;
+        int accent;
+        if (tone == null) {
+            accent = t.primary();
+        } else {
+            accent = switch (tone.trim().toLowerCase(Locale.ROOT)) {
+                case "success", "ok", "green" -> t.success();
+                case "warn", "warning", "gold" -> t.gold();
+                case "danger", "error", "red" -> t.danger();
+                default -> t.primary();
+            };
+        }
+        double fillMix = t.light() ? 0.14d : 0.16d;
+        double sheenMix = t.light() ? 0.20d : 0.22d;
+        int fill = ThemePalette.blend(t.recess(), accent, fillMix);
+        int sheen = ThemePalette.blend(t.recess(), accent, sheenMix);
+        return new TonePalette(fill, accent, sheen, accent, t.text());
+    }
+
+    public static int rarityBorder(ThemePalette theme, String rarity) {
+        ThemePalette t = theme != null ? theme : ThemePalette.OBSIDIAN_CYAN;
+        if (rarity == null) return t.borderStrong();
+        return switch (rarity.trim().toLowerCase(Locale.ROOT)) {
+            case "uncommon" -> t.success();
+            case "rare" -> t.primary();
+            case "epic" -> t.epic();
+            case "legendary" -> t.gold();
+            default -> t.borderStrong();
         };
     }
 

@@ -4,6 +4,7 @@ import dev.kowa.dialogapi.api.dialog.DialogInputSpec;
 import dev.kowa.dialogapi.api.dialog.DialogTypeSpec;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
+import dev.kowa.dialogapi.menu.layout.PartialExpander;
 import dev.kowa.dialogapi.pack.*;
 import dev.kowa.dialogapi.pack.host.*;
 import dev.kowa.dialogapi.platform.DialogPlatform;
@@ -234,7 +235,9 @@ public final class DialogEngine {
     private final Plugin plugin;
     private final DialogPlatform platform;
     private final LongSupplier clickClock;
-    private final Path menusDir, assetsDir, packDir;
+    private final Path menusDir, assetsDir, packDir, themesDir, partialsDir;
+    private final ThemeRegistry themeRegistry = new ThemeRegistry();
+    private volatile Map<String, List<Map<?, ?>>> globalPartials = Map.of();
     private final Map<String, Consumer<AssetRegistrar>> assets = Collections.synchronizedMap(new LinkedHashMap<>());
     private final Map<String, Plugin> assetOwners = new ConcurrentHashMap<>();
     private volatile Map<String, YamlMenu> yamlMenus = Map.of();
@@ -254,10 +257,13 @@ public final class DialogEngine {
     private final Map<UUID, Long> lastClickNanos = new ConcurrentHashMap<>();
     private final Map<UUID, BiomeCache> biomeCaches = new ConcurrentHashMap<>();
     private final Map<UUID, DialogViewport> viewportCache = new ConcurrentHashMap<>();
+    /** Explicit per-player theme ID, or sentinel {@code ""} meaning no personal override (avoids repeated PDC reads). */
+    private final Map<UUID, String> themeCache = new ConcurrentHashMap<>();
     private final Map<String, String> registeredMenuCommands = new ConcurrentHashMap<>();
     private final List<Command> dynamicCommands = Collections.synchronizedList(new ArrayList<>());
     private static final Set<String> RESERVED_MENU_COMMANDS = Set.of("dialogapi", "dapi");
     private static final NamespacedKey VIEWPORT_PDC_KEY = createViewportKey();
+    private static final NamespacedKey THEME_PDC_KEY = createThemeKey();
     private final ConcurrentHashMap<Object, Dialog> pinnedCache = new ConcurrentHashMap<>(64);
     private final ConcurrentHashMap<Object, Dialog> dialogCache = new ConcurrentHashMap<>(256);
     private volatile ConcurrentHashMap<String, Dialog> liveDialogCache = new ConcurrentHashMap<>(128);
@@ -291,6 +297,7 @@ public final class DialogEngine {
         try { data = plugin.getDataFolder().toPath(); }
         catch (Throwable ignored) { data = Path.of("plugins", "DialogAPI"); }
         menusDir = data.resolve("menus"); assetsDir = data.resolve("assets"); packDir = data.resolve("pack");
+        themesDir = data.resolve("themes"); partialsDir = data.resolve("partials");
         registerBuiltInPackHosts();
         registerBuiltInActionTypes();
     }
@@ -300,6 +307,68 @@ public final class DialogEngine {
     private static NamespacedKey createViewportKey() {
         try { return new NamespacedKey("dialogapi", "viewport"); }
         catch (Throwable ignored) { return null; }
+    }
+
+    private static NamespacedKey createThemeKey() {
+        try { return new NamespacedKey("dialogapi", "theme"); }
+        catch (Throwable ignored) { return null; }
+    }
+
+    private static void persistTheme(Player player, String themeId) {
+        if (player == null || themeId == null || THEME_PDC_KEY == null) return;
+        try {
+            player.getPersistentDataContainer().set(THEME_PDC_KEY, PersistentDataType.STRING, themeId);
+        } catch (Throwable ignored) {
+            // Proxy or headless players may not support persistent data containers.
+        }
+    }
+
+    /** Updates the in-memory theme cache and persists it to the player without triggering a refresh. */
+    private void cacheAndPersistTheme(Player player, ThemePalette palette) {
+        if (player == null || palette == null) return;
+        UUID uid = null;
+        try { uid = player.getUniqueId(); } catch (Throwable ignored) {}
+        if (uid != null) themeCache.put(uid, palette.id());
+        persistTheme(player, palette.id());
+    }
+
+    /** Clears the player's persisted theme override and caches the "no personal override" sentinel. */
+    private void clearPersistedTheme(Player player) {
+        if (player == null) return;
+        UUID uid = null;
+        try { uid = player.getUniqueId(); } catch (Throwable ignored) {}
+        if (uid != null) themeCache.put(uid, "");
+        if (THEME_PDC_KEY == null) return;
+        try {
+            player.getPersistentDataContainer().remove(THEME_PDC_KEY);
+        } catch (Throwable ignored) {
+            // Proxy or headless players may not support persistent data containers.
+        }
+    }
+
+    /** Returns the player's explicit persisted theme ID, or {@code null} when none is set. */
+    private String playerThemeId(Player player) {
+        if (player == null) return null;
+        UUID uid;
+        try { uid = player.getUniqueId(); } catch (Throwable ignored) { return null; }
+        if (uid == null) return null;
+        String cached = themeCache.get(uid);
+        if (cached != null) return cached.isEmpty() ? null : cached;
+        String parsed = null;
+        if (THEME_PDC_KEY != null) {
+            try {
+                String raw = player.getPersistentDataContainer().get(THEME_PDC_KEY, PersistentDataType.STRING);
+                if (raw != null && !raw.isBlank()) {
+                    String normalized = ThemePalette.normalizeId(raw);
+                    if (!normalized.isEmpty()) parsed = normalized;
+                }
+            } catch (Throwable ignored) {
+                // Proxy or headless players may not support persistent data containers.
+            }
+        }
+        String stored = parsed == null ? "" : parsed;
+        themeCache.put(uid, stored);
+        return stored.isEmpty() ? null : stored;
     }
 
     private static void persistViewport(Player player, DialogViewport viewport) {
@@ -367,6 +436,67 @@ public final class DialogEngine {
         DialogViewport next = viewport(player).toggled();
         setViewport(player, next);
         return next;
+    }
+
+    /** Returns the registry of built-in and custom dialog themes. */
+    public ThemeRegistry themes() { return themeRegistry; }
+
+    /** Resolves the player's theme: their personal override if valid, otherwise the registry default. */
+    public ThemePalette theme(Player player) {
+        String override = playerThemeId(player);
+        ThemePalette palette = override == null ? null : themeRegistry.getOrNull(override);
+        return palette != null ? palette : themeRegistry.defaultTheme();
+    }
+
+    /** Resolves the player's theme for {@code menuId}, honoring menu-level themes and {@code theme-locked} menus. */
+    public ThemePalette theme(Player player, String menuId) {
+        String override = playerThemeId(player);
+        String menuThemeId = null;
+        boolean locked = false;
+        if (menuId != null && !menuId.isBlank()) {
+            YamlMenu menu = yamlMenus.get(menuId.trim().toLowerCase(Locale.ROOT));
+            if (menu != null) {
+                menuThemeId = menu.themeId();
+                locked = menu.themeLocked();
+            }
+        }
+        return themeRegistry.resolve(override, menuThemeId, locked);
+    }
+
+    /**
+     * Validates, persists, and caches {@code themeId} for {@code player}. When the player has an active
+     * session, its theme state is updated and the menu is re-rendered. Returns {@code false} for unknown themes.
+     */
+    public boolean setTheme(Player player, String themeId) {
+        if (player == null) return false;
+        ThemePalette resolved = themeRegistry.getOrNull(themeId);
+        if (resolved == null) return false;
+        cacheAndPersistTheme(player, resolved);
+        ActiveSession session = null;
+        try { session = sessions.get(player.getUniqueId()); } catch (Throwable ignored) {}
+        if (session != null) {
+            YamlMenu menu = yamlMenus.get(session.menuId());
+            boolean locked = menu != null && menu.themeLocked();
+            ThemePalette active = locked ? theme(player, session.menuId()) : resolved;
+            session.state().put("theme", active.id());
+            session.state().put(ThemePalette.STATE_KEY, active);
+            refreshActive(player);
+        }
+        return true;
+    }
+
+    /** Clears the player's personal theme override, restoring the menu/default theme, and refreshes any active session. */
+    public void resetTheme(Player player) {
+        if (player == null) return;
+        clearPersistedTheme(player);
+        ActiveSession session = null;
+        try { session = sessions.get(player.getUniqueId()); } catch (Throwable ignored) {}
+        if (session != null) {
+            ThemePalette resolved = theme(player, session.menuId());
+            session.state().put("theme", resolved.id());
+            session.state().put(ThemePalette.STATE_KEY, resolved);
+            refreshActive(player);
+        }
     }
 
     /** Returns {@code true} when the debug wireframe overlay is enabled for {@code p}. */
@@ -523,6 +653,7 @@ public final class DialogEngine {
     public void initAndAttachHost() {
         try {
             Files.createDirectories(menusDir); Files.createDirectories(assetsDir); Files.createDirectories(packDir);
+            Files.createDirectories(themesDir); Files.createDirectories(partialsDir);
             try (Stream<Path> s = Files.list(menusDir)) { if (s.noneMatch(p -> p.getFileName().toString().endsWith(".yml"))) seedMenuYaml(plugin, "menus/welcome.yml", "welcome.yml"); }
         } catch (IOException ex) { logger().warning("Init folders failed: " + ex.getMessage()); }
         packHost = createPackHost(config().getString("pack.hosting", "auto"));
@@ -548,6 +679,7 @@ public final class DialogEngine {
         if (packHost != null) packHost.stop();
         sessions.clear(); navHistory.clear(); packLoaded.clear(); lastClickNanos.clear(); biomeCaches.clear();
         viewportCache.clear();
+        themeCache.clear();
         debugWireframePlayers.clear();
         pinnedCache.clear(); dialogCache.clear(); liveDialogCache.clear();
     }
@@ -884,6 +1016,29 @@ public final class DialogEngine {
             ctx.state().put("viewport", next.id());
             return ActionHandler.ActionResult.RERENDER;
         });
+        registerActionType("set_theme", (ctx, arg) -> {
+            String resolved = YamlMenu.resolve(arg, resolveScope(ctx));
+            ThemePalette palette = themeRegistry.getOrNull(resolved);
+            if (palette == null) return ActionHandler.ActionResult.CONTINUE;
+            cacheAndPersistTheme(ctx.player(), palette);
+            YamlMenu menu = ctx.menuId() == null ? null : yamlMenus.get(ctx.menuId());
+            if (menu != null && menu.themeLocked()) {
+                ThemePalette locked = theme(ctx.player(), ctx.menuId());
+                ctx.state().put("theme", locked.id());
+                ctx.state().put(ThemePalette.STATE_KEY, locked);
+            } else {
+                ctx.state().put("theme", palette.id());
+                ctx.state().put(ThemePalette.STATE_KEY, palette);
+            }
+            return ActionHandler.ActionResult.RERENDER;
+        });
+        registerActionType("reset_theme", (ctx, arg) -> {
+            clearPersistedTheme(ctx.player());
+            ThemePalette resolved = theme(ctx.player(), ctx.menuId());
+            ctx.state().put("theme", resolved.id());
+            ctx.state().put(ThemePalette.STATE_KEY, resolved);
+            return ActionHandler.ActionResult.RERENDER;
+        });
         ActionHandler playerCommand = (ctx, arg) -> {
             String cmd = YamlMenu.resolve(arg, resolveScope(ctx));
             if (!cmd.isEmpty()) ctx.player().performCommand(DialogFonts.normalizeText(cmd));
@@ -1170,7 +1325,18 @@ public final class DialogEngine {
     public void open(Player p, Dialog dialog) { platform.showDialog(p, dialog); }
     public void open(Player p, String menuId, Map<String, Object> state, Dialog dialog) {
         UUID uid = p.getUniqueId();
-        sessions.put(uid, new ActiveSession(menuId.toLowerCase(Locale.ROOT), state, Set.of(), p, List.of()));
+        String id = menuId.toLowerCase(Locale.ROOT);
+        Map<String, Object> sessionState = state == null ? new LinkedHashMap<>() : state;
+        ThemePalette activeTheme = theme(p, id);
+        try {
+            sessionState.put("theme", activeTheme.id());
+            sessionState.put(ThemePalette.STATE_KEY, activeTheme);
+        } catch (UnsupportedOperationException ex) {
+            sessionState = new LinkedHashMap<>(sessionState);
+            sessionState.put("theme", activeTheme.id());
+            sessionState.put(ThemePalette.STATE_KEY, activeTheme);
+        }
+        sessions.put(uid, new ActiveSession(id, sessionState, Set.of(), p, List.of()));
         if (liveSessions.remove(uid) != null) stopLiveTaskIfEmpty();
         platform.showDialog(p, dialog);
     }
@@ -1248,6 +1414,10 @@ public final class DialogEngine {
         RegisteredMenu reg = menus.get(entry.menuId());
         Map<String, Object> restoredState = new LinkedHashMap<>(entry.state());
         if (!entry.pinnedKeys().contains("viewport")) restoredState.remove("viewport");
+        if (!entry.pinnedKeys().contains("theme")) {
+            restoredState.remove("theme");
+            restoredState.remove(ThemePalette.STATE_KEY);
+        }
         if (entry.live()) {
             openInternal(p, entry.menuId(), yaml, reg, restoredState, normalizeRefreshTicks(entry.refreshTicks()), true, entry.pinnedKeys());
         } else {
@@ -1304,6 +1474,9 @@ public final class DialogEngine {
         if (initialState != null) state.putAll(initialState);
         Set<String> safePinned = pinnedKeys == null || pinnedKeys.isEmpty() ? Set.of() : Set.copyOf(pinnedKeys);
         applyCustomPlaceholders(player, state, safePinned);
+        ThemePalette activeTheme = theme(player, id);
+        state.put("theme", activeTheme.id());
+        state.put(ThemePalette.STATE_KEY, activeTheme);
         if (!fireEvent(new DialogOpenEvent(player, id, state, this))) return;
         boolean loaded = hasPackLoaded(player);
         SpriteAtlas atlas = atlas();
@@ -1390,6 +1563,9 @@ public final class DialogEngine {
         BiomeCache biomeCache = biomeCaches.computeIfAbsent(uid, k -> new BiomeCache());
         state.putAll(buildLivePlaceholders(player, frameTick, biomeCache));
         applyCustomPlaceholders(player, state, session.pinnedKeys());
+        ThemePalette activeTheme = theme(player, id);
+        state.put("theme", activeTheme.id());
+        state.put(ThemePalette.STATE_KEY, activeTheme);
         boolean loaded = hasPackLoaded(player);
         SpriteAtlas atlas = atlas();
         MenuContext ctx = new MenuContext(player, id, state, atlas, loaded, frameTick);
@@ -1478,6 +1654,7 @@ public final class DialogEngine {
         lastClickNanos.remove(uid);
         biomeCaches.remove(uid);
         viewportCache.remove(uid);
+        themeCache.remove(uid);
         debugWireframePlayers.remove(uid);
         cleanupSession(p);
         packLoaded.remove(uid);
@@ -1600,6 +1777,9 @@ public final class DialogEngine {
                 childState.put("player", playerName);
                 childState.put("viewport", viewportId);
                 applyCustomPlaceholders(player, childState, Set.of());
+                ThemePalette childTheme = theme(player, cid);
+                childState.put("theme", childTheme.id());
+                childState.put(ThemePalette.STATE_KEY, childTheme);
                 MenuContext childCtx = new MenuContext(player, cid, childState, childAtlas, loaded, 0L);
                 PixelCanvas childCanvas = childJava ? childReg.renderer().render(childCtx)
                     : (childYaml != null ? childYaml.render(childAtlas, childState, player) : null);
@@ -1688,10 +1868,14 @@ public final class DialogEngine {
         FileConfiguration cfg = config();
         Logger log = logger();
         maxCacheEntries = Math.max(64, cfg.getInt("cache.max-entries", 1024));
+        themeRegistry.loadDirectory(themesDir, log);
+        themeRegistry.setDefaultTheme(cfg.getString("theme", "obsidian_cyan"));
+        Map<String, List<Map<?, ?>>> partials = PartialExpander.loadPartialsDirectory(partialsDir, log);
+        globalPartials = partials;
         Map<String, YamlMenu> loaded = new LinkedHashMap<>();
         if (Files.isDirectory(menusDir)) try (Stream<Path> walk = Files.list(menusDir)) {
             walk.filter(Files::isRegularFile).filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".yml")).sorted()
-                .forEach(p -> { try { YamlMenu m = YamlMenu.load(p); loaded.put(m.id(), m); }
+                .forEach(p -> { try { YamlMenu m = YamlMenu.load(p, partials); loaded.put(m.id(), m); }
                     catch (Exception ex) { log.warning("Failed loading " + p.getFileName() + ": " + ex.getMessage()); } });
         } catch (IOException ex) { log.warning("Failed scanning menus dir: " + ex.getMessage()); }
         yamlMenus = Map.copyOf(loaded);
@@ -1783,6 +1967,9 @@ public final class DialogEngine {
         UUID uid = p.getUniqueId();
         ActiveSession session = sessions.get(uid);
         if (session == null) return false;
+        ThemePalette activeTheme = theme(p, session.menuId());
+        session.state().put("theme", activeTheme.id());
+        session.state().put(ThemePalette.STATE_KEY, activeTheme);
         LiveRefreshTracker tracker = liveSessions.get(uid);
         if (tracker != null) {
             // Preserve the current animation frame tick on state-triggered refreshes.
@@ -1798,6 +1985,8 @@ public final class DialogEngine {
         boolean loaded = hasPackLoaded(p);
         SpriteAtlas atlas = atlas();
         applyCustomPlaceholders(p, session.state(), session.pinnedKeys());
+        session.state().put("theme", activeTheme.id());
+        session.state().put(ThemePalette.STATE_KEY, activeTheme);
         MenuContext ctx = new MenuContext(p, id, session.state(), atlas, loaded, 0L);
         Dialog dialog;
         Set<String> allowed;

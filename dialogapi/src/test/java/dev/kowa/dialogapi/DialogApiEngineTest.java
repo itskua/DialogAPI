@@ -875,12 +875,19 @@ class DialogApiEngineTest {
         for (DialogViewport vp : List.of(DialogViewport.COMPACT, DialogViewport.WIDE)) {
             PixelCanvas core = renderMenuState(hub, built, vp, Map.of("hub_tab", "core"));
             PixelCanvas widgets = renderMenuState(hub, built, vp, Map.of("hub_tab", "widgets"));
+            PixelCanvas v22 = renderMenuState(hub, built, vp, Map.of("hub_tab", "v22"));
             assertNotEquals(core.fastSignature(), widgets.fastSignature(),
                 vp.id() + " hub_tab=core and hub_tab=widgets must render distinct canvases");
+            assertNotEquals(widgets.fastSignature(), v22.fastSignature(),
+                vp.id() + " hub_tab=widgets and hub_tab=v22 must render distinct canvases");
+            int midTabX = vp == DialogViewport.COMPACT ? 174 : 276;
+            int rightTabX = vp == DialogViewport.COMPACT ? 300 : 480;
             assertEquals("set_state:hub_tab=core", core.hitTest(50, 47), vp.id() + " core tab hitbox");
-            assertEquals("set_state:hub_tab=widgets", core.hitTest(300, 47), vp.id() + " widgets tab hitbox");
+            assertEquals("set_state:hub_tab=widgets", core.hitTest(midTabX, 47), vp.id() + " widgets tab hitbox");
+            assertEquals("set_state:hub_tab=v22", core.hitTest(rightTabX, 47), vp.id() + " v22 tab hitbox");
             Set<String> coreActions = core.allowedActions();
             Set<String> widgetActions = widgets.allowedActions();
+            Set<String> v22Actions = v22.allowedActions();
             assertTrue(coreActions.containsAll(Set.of(
                 "push_menu:demo_visuals", "push_menu:demo_form", "push_menu:demo_settings",
                 "push_menu:class_selector", "push_menu:wayfinder", "close")),
@@ -889,6 +896,9 @@ class DialogApiEngineTest {
                 "push_menu:demo_widgets", "push_menu:demo_overlays", "push_menu:demo_loadout",
                 "push_menu:demo_native_hub", "push_menu:wayfinder", "close")),
                 vp.id() + " widgets tab allowedActions: " + widgetActions);
+            assertTrue(v22Actions.containsAll(Set.of(
+                "push_menu:demo_themes", "push_menu:demo_layout", "push_menu:wayfinder", "close")),
+                vp.id() + " v22 tab allowedActions: " + v22Actions);
             for (String action : coreTargets) {
                 assertFalse(widgetActions.contains(action),
                     vp.id() + " widgets tab must not expose core demo " + action);

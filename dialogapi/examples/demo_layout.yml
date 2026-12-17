@@ -1,0 +1,151 @@
+# DialogAPI v2.2 auto-layout & partials demo — templates, includes, responsive grid, flex rows, dividers and cards.
+id: demo_layout
+width: 348
+height: 208
+compact-height: 208
+wide-height: 132
+responsive: true
+hide-footer: true
+refresh-ticks: 0
+command: layout
+aliases: [autolayout]
+
+state-defaults:
+  layout_toggle: true
+
+templates:
+  header_bar:
+    - type: row
+      gap: 4
+      align: center
+      children:
+        - type: button
+          label: "< BACK"
+          action: "back"
+          variant: secondary
+          width: 54
+          height: 18
+          micro: true
+          tooltip: "RETURN TO SHOWCASE HUB"
+        - type: box
+          width: 8
+          height: 8
+          fill: "$primary"
+          border: "$primary_soft"
+          sheen: "$primary"
+        - type: text
+          text: "{{title|LAYOUT}}"
+          flex: 1
+          color: "$text"
+          bold: true
+        - type: button
+          label: "{viewport}"
+          action: "toggle_viewport"
+          variant: secondary
+          width: 58
+          height: 18
+          micro: true
+          tooltip: "SWITCH COMPACT / WIDE LAYOUT"
+        - type: button
+          label: "X"
+          action: "close"
+          variant: danger
+          width: 20
+          height: 18
+          micro: true
+          tooltip: "CLOSE LAYOUT LAB"
+
+  stat_card:
+    - type: card
+      padding: 5
+      gap: 3
+      surface: "$surface_alt"
+      border: "$border"
+      sheen: "$sheen"
+      title: "{{label|STAT}}"
+      subtitle: "{{hint|AUTO-LAID OUT}}"
+      badge: "{{value|INCLUDE}}"
+      children:
+        - type: box
+          height: 4
+          fill: "{{accent|$primary}}"
+          border: "{{accent|$primary}}"
+          sheen: "{{accent|$primary}}"
+
+elements:
+  - type: column
+    x: 0
+    y: 4
+    padding: [0, 4]
+    gap: 0
+    children:
+      - type: card
+        padding: [8, 10]
+        gap: 6
+        surface: "$surface"
+        border: "$border"
+        sheen: "$sheen"
+        children:
+          - type: include
+            template: header_bar
+            params:
+              title: "LAYOUT LAB"
+
+          - type: divider
+            color: "$divider"
+
+          - type: grid
+            columns-compact: 1
+            columns-wide: 3
+            gap: 5
+            children:
+              - type: include
+                template: stat_card
+                params:
+                  label: "COLUMNS"
+                  hint: "AUTO FLOW"
+                  value: "3 COLS"
+                  accent: "$primary"
+              - type: include
+                template: stat_card
+                params:
+                  label: "FLEX ROWS"
+                  hint: "WEIGHTED"
+                  value: "1FR"
+                  accent: "$success"
+              - type: include
+                template: stat_card
+                params:
+                  label: "TEMPLATES"
+
+          - type: divider
+            color: "$divider"
+
+          - type: row
+            gap: 5
+            align: center
+            children:
+              - type: button
+                label: "OPEN THEMES"
+                action: "push_menu:demo_themes"
+                variant: primary
+                flex: 1
+                height: 18
+                micro: true
+                tooltip: "OPEN THE THEME STUDIO DEMO"
+              - type: button
+                label: "VIEW: {viewport}"
+                action: "toggle_viewport"
+                variant: secondary
+                flex: 1
+                height: 18
+                micro: true
+                tooltip: "SWITCH COMPACT / WIDE LAYOUT"
+              - type: button
+                label: "CLOSE"
+                action: "close"
+                variant: danger
+                flex: 1
+                height: 18
+                micro: true
+                tooltip: "CLOSE LAYOUT LAB"

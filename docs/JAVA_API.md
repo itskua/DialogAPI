@@ -28,7 +28,7 @@ dependencies {
 
 `addons/DialogAPI-Skript/build.gradle.kts` uses that pattern.
 
-The core module group is `dev.kowa.dialogapi`, and its Maven coordinates are `dev.kowa.dialogapi:dialogapi:<mod.version>`, for example `dev.kowa.dialogapi:dialogapi:2.1.0`. `:dialogapi` configures `maven-publish` with sources and javadoc JARs and POM metadata; install it into the local Maven repository with `./gradlew :dialogapi:publishToMavenLocal`. The JAR filename is `DialogAPI-2.1.0.jar`.
+The core module group is `dev.kowa.dialogapi`, and its Maven coordinates are `dev.kowa.dialogapi:dialogapi:<mod.version>`, for example `dev.kowa.dialogapi:dialogapi:2.2.0`. `:dialogapi` configures `maven-publish` with sources and javadoc JARs and POM metadata; install it into the local Maven repository with `./gradlew :dialogapi:publishToMavenLocal`. The JAR filename is `DialogAPI-2.2.0.jar`.
 
 External consumers can depend on the local publication while compiling against Paper 1.21.11 on Java 21:
 
@@ -48,7 +48,7 @@ java {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
-    compileOnly("dev.kowa.dialogapi:dialogapi:2.1.0")
+    compileOnly("dev.kowa.dialogapi:dialogapi:2.2.0")
 }
 ```
 
@@ -89,6 +89,9 @@ Check `DialogAPI.isAvailable()` first if your plugin uses `softdepend: [DialogAP
 | `MenuOptions` | `dev.kowa.dialogapi.api` | Per-menu access control (`permission`, `commandOpenable`) with `builder()`, `of(...)`, `defaults()`, `publicMenu(boolean)`, `withPermission(...)`, and `withCommandOpenable(...)` |
 | `DialogViewport` | `dev.kowa.dialogapi.api` | Responsive viewport presets `COMPACT` (`348x224` Auto-safe default) and `WIDE` (`552x288` desktop mode) with `id()`, `safeWidth()`, `safeHeight()`, `maxPlainMessageWidth()`, `toggled()`, `defaultViewport()`, `parse(String)`, and `parseOrNull(String)` |
 | `DialogEngine.viewport(Player)` / `setViewport` / `toggleViewport` | `dev.kowa.dialogapi.api` | Reads the persisted viewport for a player, switches it with immediate re-render of an active session, or toggles between `compact` and `wide` |
+| `ThemePalette` | `dev.kowa.dialogapi.api` | Immutable themable color contract with six built-in palettes (`OBSIDIAN_CYAN`, `GILDED_AETHER`, `PARCHMENT_CODEX`, `NETHER_EMBER`, `EMERALD_GROVE`, `VANILLA_SLATE`), token names, `resolveToken`, `resolveColor`, `isTokenRef`, `blend`, `fromYaml`, `fromConfig`, and `fromState` |
+| `ThemeRegistry` | `dev.kowa.dialogapi.api` | Thread-safe registry of built-in and custom palettes with `ids()`, `all()`, `getOrNull`, `getOrDefault`, `contains`, `register`, `unregister`, `setDefaultTheme`, `defaultTheme`, `loadDirectory`, and `resolve(playerThemeId, menuThemeId, themeLocked)` |
+| `DialogEngine.themes()` / `theme` / `setTheme` / `resetTheme` | `dev.kowa.dialogapi.api` | Returns the `ThemeRegistry`, resolves the active `ThemePalette` for a player or menu (`theme(player, menuId)` honors `theme:` / `theme-locked:`), persists and refreshes a player's theme, or clears their override |
 | `DialogEngine.registeredMenuCommands()` | `dev.kowa.dialogapi.api` | Returns an unmodifiable map of declarative YAML `command:`/`aliases:` labels to menu IDs currently registered by loaded menus |
 | `ActionHandler` | `dev.kowa.dialogapi.api` | Extensible click-action SPI handled through `registerActionType(prefix, handler)` / `unregisterActionType(prefix)`, returning `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`); `ClickContext` receives submitted input values |
 | `DialogInputSpec` | `dev.kowa.dialogapi.api.dialog` | Sealed interface for native dialog inputs: `TextInput`, `NumberRangeInput`, `BooleanInput`, and `SingleOptionInput` (with `OptionEntry`), each with builders and `of(...)` factories |
@@ -103,6 +106,7 @@ Check `DialogAPI.isAvailable()` first if your plugin uses `softdepend: [DialogAP
 | `SpriteAtlas` | `dev.kowa.dialogapi.pack` | Sprite lookup (`get`, `getOrNull`, `allSprites`), font/atlas registration, HiDPI scaled standalones (`registerStandaloneScaled`, `computeScaledAdvance`), 9-slice registration (`registerNineSlice`, `getNineSlice`, `getNineSliceOrNull`, `NineSlice`), and smooth bar strips (`registerSmoothBarIcons`) |
 | `DialogFonts` | `dev.kowa.dialogapi.pack` | Text measurement and formatting (`measure`, `measureMicro`, `truncate`, `wrap`, `truncateMicro`, `wrapMicro`, `space`) |
 | `PlaceholderProvider` | `dev.kowa.dialogapi.api` | Functional interface `Object resolve(Player player, String key, Map<String, Object> state)` registered with `registerPlaceholder` and rendered into session state on open, live refresh, and active refreshes |
+| `ThemePalette` / `ThemeRegistry` | `dev.kowa.dialogapi.api` | Theme palette contract (`bg`, `surface`, `surfaceAlt`, `elevated`, `recess`, `sheen`, `border`, `borderStrong`, `borderActive`, `divider`, `text`, `textSecondary`, `textMuted`, `textDim`, `onAccent`, `primary`, `primarySoft`, `success`, `gold`, `epic`, `danger`) and thread-safe registry of built-in plus `plugins/DialogAPI/themes/*.yml` palettes |
 | `PlaceholderApiBridge` | `dev.kowa.dialogapi.api` | Reflection-only optional bridge to PlaceholderAPI with `resolve(Player, String)`, `isAvailable()`, and `setTestResolver(BiFunction<Player, String, String>)`; zero compile-time PlaceholderAPI dependency |
 
 ## Core events and session helpers
@@ -150,6 +154,38 @@ The `registerMenu` and `registerLiveMenu` overloads that accept `Map<String, Obj
 `DialogAPI` exposes static facade methods for this state API (`activeMenuId`, `sessionState`, `setSessionState`, `updateState`, `removeSessionState`, `refreshActive`, `broadcastRefresh`, `openLive`, `reloadAll`, and `canOpenViaCommand`).
 
 For script-authored menus, see the [Skript addon guide](SKRIPT.md).
+
+### Themes and palette tokens
+
+`DialogEngine` loads `plugins/DialogAPI/themes/*.yml` on startup/reload into `ThemeRegistry` (seeded with the six built-in palettes) and selects the default from `config.yml` `theme:` (`obsidian_cyan` by default). Player theme overrides are persisted in the player's persistent data container; menu top-level `theme:` sets a menu default, while `theme-locked: true` ignores player overrides for that menu. `{theme}` and `when: "theme == gilded_aether"` resolve from session state, and YAML `color`/`fill`/`border`/`sheen`/`tint` fields accept `$token` specs such as `$surface`, `$text`, `$primary`, `$border_active`, `$gold`, and `$danger`.
+
+```java
+DialogEngine engine = DialogAPI.engine();
+
+// List built-in + custom theme IDs and resolve a player's active palette
+for (String id : engine.themes().ids()) {
+    System.out.println(id);
+}
+ThemePalette active = engine.theme(player);            // persisted player override or default
+ThemePalette menuTheme = engine.theme(player, "shop"); // honors menu theme: / theme-locked:
+
+// Persist and live-refresh a player's theme, or restore their default
+if (!engine.setTheme(player, "emerald_grove")) {
+    player.sendMessage("Unknown theme");
+}
+engine.resetTheme(player);
+
+// Resolve a token or register a custom palette programmatically
+int primary = active.resolveColor("$primary", active.primary());
+int blended = ThemePalette.blend(active.recess(), active.danger(), 0.20d);
+engine.themes().register(new ThemePalette("my_theme", "My Theme", false,
+    0x0B0D12, 0x11141C, 0x141822, 0x181D29, 0x0D1017, 0x1E2433,
+    0x252C3E, 0x2F3952, 0x4CC9F0, 0x22293B,
+    0xF4F6FA, 0xC4CCE0, 0x8C96B2, 0x677290, 0x0B0D12,
+    0x4CC9F0, 0x8EE2FB, 0x52D17B, 0xE8A855, 0xB987F5, 0xE06C75));
+```
+
+Custom YAML themes support `id:`, optional `extends:`, optional `display-name:` / `light:`, and any subset of token keys (top-level or under `tokens:`), using `#RRGGBB` or another `$token` reference.
 
 ## Native dialog inputs, item bodies, and submit buttons
 
@@ -515,7 +551,7 @@ DialogAPI.registerPlaceholder(this, "balance", (player, key, state) ->
 
 ### `ActionHandler` SPI
 
-Click actions dispatch through registered `ActionHandler` implementations in `dev.kowa.dialogapi.api`. Register one with `engine.registerActionType("prefix", handler)` and remove it with `unregisterActionType("prefix")`; the `Plugin owner` overload participates in `unregisterAll(owner)`. The handler receives the `ClickContext` and the argument after `prefix:` and returns an `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`). Built-in actions (`close`, `back`, `noop`, `open_menu`, `open`, `push_menu`, `push`, `set_state`, `toggle_state`, `step_state`, `clear_state`, `set_viewport`, `toggle_viewport`, `command`, `cmd`, `player_cmd`, `console`, `console_cmd`, `callback`, `sound`, `msg`, `message`, and `actionbar`) use the same registry.
+Click actions dispatch through registered `ActionHandler` implementations in `dev.kowa.dialogapi.api`. Register one with `engine.registerActionType("prefix", handler)` and remove it with `unregisterActionType("prefix")`; the `Plugin owner` overload participates in `unregisterAll(owner)`. The handler receives the `ClickContext` and the argument after `prefix:` and returns an `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`). Built-in actions (`close`, `back`, `noop`, `open_menu`, `open`, `push_menu`, `push`, `set_state`, `toggle_state`, `step_state`, `clear_state`, `set_viewport`, `toggle_viewport`, `set_theme`, `reset_theme`, `command`, `cmd`, `player_cmd`, `console`, `console_cmd`, `callback`, `sound`, `msg`, `message`, and `actionbar`) use the same registry. `set_theme:<id>` validates the ID, persists the player's theme, writes `theme` into session state, and returns `RERENDER`; `reset_theme` clears the override and restores the menu/default theme.
 
 The numeric state actions are shared by widgets and YAML action chains:
 
@@ -817,4 +853,4 @@ DialogEngine.FallbackRenderer fallback = new DialogEngine.FallbackRenderer() {
 
 The [Skript addon guide](SKRIPT.md) documents the `DialogAPI-Skript` module in `addons/DialogAPI-Skript/`, which builds and registers DialogAPI menus and assets from scripts. Its module wiring in [`addons/DialogAPI-Skript/build.gradle.kts`](../addons/DialogAPI-Skript/build.gradle.kts) uses the same `compileOnly(projects.dialogapi)` and `dialogapi.plugin-conventions` pattern available to companion plugins.
 
-For pure-YAML examples covering menus, forms, responsive layouts, and declarative commands, see the files in `dialogapi/examples/`.
+For pure-YAML examples covering menus, forms, responsive auto-layout, themes, reusable partials, and declarative commands, see the files in `dialogapi/examples/`.

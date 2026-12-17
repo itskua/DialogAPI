@@ -9,6 +9,7 @@ Edit any file in `plugins/DialogAPI/menus/` and run `/dialogapi reload` to recom
 - DialogAPI scans `plugins/DialogAPI/menus/*.yml` non-recursively in alphabetical order by filename.
 - Each menu takes its ID from the top-level `id:` key in lowercase. If `id:` is omitted, DialogAPI uses the filename without `.yml` or `.yaml` in lowercase.
 - If `plugins/DialogAPI/menus/` has no `.yml` files on startup, DialogAPI copies `welcome.yml` from `dialogapi/src/main/resources/menus/welcome.yml`.
+- Optional custom theme palettes are loaded from `plugins/DialogAPI/themes/*.yml` (alphabetically), and reusable element partials from `plugins/DialogAPI/partials/*.yml`.
 - Open any loaded menu with `/dialogapi open <id> [player]` or `DialogAPI.open(player, "<id>")`.
 
 ## Top-level schema
@@ -17,6 +18,12 @@ Edit any file in `plugins/DialogAPI/menus/` and run `/dialogapi reload` to recom
 id: my_menu              # Optional; defaults to filename without .yml in lowercase
 width: 340               # Optional; default 680. Valid range: 1 to 992
 height: 180              # Optional; default 340. Valid range: 1 to 360
+theme: null              # Optional; menu default theme ID; omit to use the player's theme
+theme-locked: false      # Optional; true ignores player theme overrides for this menu
+responsive: false        # Optional; compile one elements: list into compact + wide plans
+auto-height: false       # Optional; derive responsive breakpoint heights from content
+compact-height: 232      # Optional; explicit responsive COMPACT height (<= 248 auto cap)
+wide-height: 208         # Optional; explicit responsive WIDE height (<= 288)
 hide-footer: true        # Optional; default true, requires pack.include-chrome-shaders: true
 refresh-ticks: 0         # Optional; live refresh interval in ticks, minimum effective value 5
 permission: null         # Optional; permission node required for /dialogapi open
@@ -58,7 +65,11 @@ items:                   # Optional; native item body descriptions
 submit:                  # Optional; native submit/action buttons (alias buttons:)
   - { label: "Submit", action: "close" }
 
-elements:                # Ordered list of elements drawn back to front
+templates:               # Optional; local reusable element lists for type: include
+  header_bar:
+    - { type: divider, color: "$divider" }
+
+elements:                # Ordered list of elements/containers drawn back to front
   - type: sprite
     sprite: panel_bg
     x: 8
@@ -70,6 +81,13 @@ elements:                # Ordered list of elements drawn back to front
 | `id` | `string` | Filename stem | Lowercased on load |
 | `width` | `int` | `680`, or the `compact:` breakpoint width | Must be between `1` and `992`, enforced by `PixelCanvas` |
 | `height` | `int` | `340`, or the `compact:` breakpoint height | Must be between `1` and `360`, matching `SpriteAtlas.MAX_CANVAS_HEIGHT` |
+| `theme` | `string` | None | Optional menu default theme ID. When omitted, the player's persisted theme (or `config.yml` `theme:`) applies. Player overrides win unless `theme-locked: true` |
+| `theme-locked` | `boolean` | `false` | When `true`, ignores the player's personal theme override for this menu and uses `theme:` (or the default theme) instead |
+| `responsive` | `boolean` | `false` | When `true` and `breakpoints:` is absent, compiles the single top-level `elements:` list twice at load time: `COMPACT` (`348px`) and `WIDE` (`552px`) using the auto-layout compiler. Existing explicit `breakpoints:` still take precedence |
+| `auto-height` | `boolean` | `false` | In responsive mode (or a breakpoint whose layout uses containers without an explicit `height:`), derives height from the compiled content bottom with an 8 px margin, capped at `248` compact / `288` wide. Explicit `compact-height:` / `wide-height:` override this |
+| `compact-height` | `int` | Auto | Explicit responsive `COMPACT` height (`1..360`). When omitted, height is derived from content (`contentBottom + 6`), capped at `264` |
+| `wide-height` | `int` | Auto | Explicit responsive `WIDE` height (`1..360`). When omitted, height is derived from content (`contentBottom + 6`), capped at `288` |
+| `templates` | `map` | `{}` | Local reusable element lists keyed by template name, expanded by `type: include` before layout compilation. Local templates take precedence over `partials/*.yml` |
 | `hide-footer` | `boolean` | `true` | Hides Paper's mandatory dialog footer button when `pack.include-chrome-shaders` is `true`; when `false` or when chrome shaders are off, DialogAPI renders a 90px `"Close"` button |
 | `refresh-ticks` | `int` | `0` | Live refresh interval in ticks. Positive values clamp to at least `5` through `DialogEngine.normalizeRefreshTicks`. When `0` or omitted, a menu with animated elements uses the smallest animated `frame-ticks` value, also clamped to at least `5` |
 | `permission` | `string` | None | Permission node required to open the menu through `/dialogapi open`. Senders with `dialogapi.admin` bypass this check. Does not restrict programmatic opens from plugins or scripts |
@@ -90,7 +108,7 @@ elements:                # Ordered list of elements drawn back to front
 | `yes`, `no` | `map` | Required for `confirmation` | Confirmation buttons in the same shape as `submit:` entries (`label`, `action`, `width`, `tooltip`) |
 | `dialogs` | `list` | `[]` | Menu IDs embedded as child dialogs for `dialog_list:`; resolved from loaded YAML and Java menus |
 | `columns`, `button-width`, `exit-label` | `int` / `int` / `string` | `2`, `150`, none | Layout keys for `dialog_list:` and `server_links:`; `exit-label:` replaces the hidden/visible default exit button with a custom close button |
-| `elements` | `list` | `[]` | Drawable and clickable entries: `sprite`, `text`, `bar`, `smooth_bar`, `nine_slice`, `repeat`, `hitbox`, `player_head`, `atlas_sprite`, or any [declarative widget](#declarative-widgets) (`dropdown`, `toggle`, `stepper`, `segmented`, `checkbox`, `radio`, `tabs`, `accordion`, `pager`, `modal`, `toast`, `item_slot`, `item_grid`) |
+| `elements` | `list` | `[]` | Drawable and clickable entries: `sprite`, `text`, `bar`, `smooth_bar`, `nine_slice`, `repeat`, `hitbox`, `player_head`, `atlas_sprite`, layout containers (`column`, `row`, `grid`, `card`, `spacer`), themed primitives (`box`, `button`, `divider`), `include`, or any [declarative widget](#declarative-widgets) (`dropdown`, `toggle`, `stepper`, `segmented`, `checkbox`, `radio`, `tabs`, `accordion`, `pager`, `modal`, `toast`, `item_slot`, `item_grid`) |
 
 ## Live refresh
 
@@ -372,6 +390,142 @@ Draws a native client atlas sprite through Adventure `ObjectComponent` (`ObjectC
 ```yaml
 - { type: atlas_sprite, sprite: "item/diamond", x: 16, y: 16 }
 - { type: atlas_sprite, atlas: "minecraft:blocks", sprite: "block/diamond_block", x: 40, y: 16, when: "premium" }
+```
+
+## Layout containers and responsive auto-layout
+
+Layout containers are flattened into exact pixel-coordinate elements at menu load time, so rendering performs no layout math. A top-level container without `width:` fills from its `x` through the canvas edge; `padding` accepts an int, `[all]`, `[vertical, horizontal]`, `[top, horizontal, bottom]`, or `[top, right, bottom, left]`.
+
+| Container | Keys | Behavior |
+| --- | --- | --- |
+| `column` (aliases `vstack`, `stack`) | `x`, `y`, `width`, `padding`, `gap` (default `6`), `when` | Stacks children vertically, each defaulting to the inner width |
+| `row` (alias `hstack`) | `x`, `y`, `width`, `height`, `padding`, `gap` (default `6`), `align: top\|center`, `when` | Places children horizontally. Fixed `width:` children keep their size; remaining children flex-share the leftover width (optional numeric `flex:` weights) |
+| `grid` | `x`, `y`, `width`, `padding`, `columns`, `columns-compact`, `columns-wide`, `gap`, `gap-x`, `gap-y`, `row-height`, `when` | Equal-width cells; `columns-compact` / `columns-wide` select column count by viewport (`columns` is fallback) |
+| `card` | `x`, `y`, `width`, optional `height`, `padding` (default `8`), `gap`, `surface` (`$surface`), `border` (`$border`), `sheen` (`$sheen`), optional `title`, `subtitle`, `badge`, `action`, `tooltip`, `when` | Emits a themed `box`, optional header text, and stacked children. `title`/`subtitle`/`badge` render in a generated header row; `action`/`tooltip` apply to the card box hitbox |
+| `spacer` | `width`, `height` (default `6`) | Empty gap inside a column/card; in a row, `width` (default `6`) reserves horizontal space |
+
+With `responsive: true`, one `elements:` list produces both `compact` (348 px) and `wide` (552 px) plans. Use `compact-height:` / `wide-height:`, omit heights to auto-size from content, or set `auto-height: true` on breakpoint layouts. Grids switch columns via `columns-compact:` / `columns-wide:`, and `when: "viewport == compact"` can show or hide viewport-specific elements. No hand-duplicated `compact:` / `wide:` blocks are required.
+
+```yaml
+id: layout_demo
+responsive: true
+compact-height: 220
+wide-height: 144
+hide-footer: true
+
+templates:
+  header_bar:
+    - type: row
+      gap: 4
+      align: center
+      children:
+        - { type: button, label: "< BACK", action: "back", width: 54, height: 18, micro: true }
+        - { type: text, text: "{{title|DEMO}}", flex: 1, color: "$text", bold: true }
+        - { type: button, label: "[X]", action: "close", width: 26, height: 18, micro: true }
+
+elements:
+  - type: column
+    x: 0
+    y: 4
+    padding: [0, 4]
+    gap: 0
+    children:
+      - type: card
+        padding: [8, 10]
+        gap: 5
+        title: "AUTO-LAYOUT"
+        badge: "v2.2"
+        children:
+          - { type: include, template: header_bar, params: { title: "LAYOUT LAB" } }
+          - { type: divider, color: "$divider" }
+          - type: grid
+            columns-compact: 1
+            columns-wide: 3
+            gap: 5
+            children:
+              - { type: card, padding: 5, title: "COLUMNS", subtitle: "AUTO FLOW", badge: "3 COLS" }
+              - { type: card, padding: 5, title: "FLEX ROWS", subtitle: "WEIGHTED", badge: "1FR" }
+              - { type: card, padding: 5, title: "TEMPLATES" }
+          - type: row
+            gap: 5
+            align: center
+            children:
+              - { type: button, label: "OPEN THEMES", action: "push_menu:demo_themes", variant: "primary", flex: 1, height: 18, micro: true }
+              - { type: button, label: "CLOSE", action: "close", variant: "danger", flex: 1, height: 18, micro: true }
+```
+
+## Themed primitives
+
+These primitives resolve `$token` / hex color specs live from the active theme and register their own deduplicated themed box/rule sprites.
+
+### `box`
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `x`, `y`, `width`, `height` | `0`, `0`, `100`, `20` | Position and size |
+| `fill`, `border`, `sheen` | `$surface`, `$border`, `$sheen` | Any theme token, `#RRGGBB`, or `0xRRGGBB` |
+| `action`, `tooltip`, `when` | None | Optional full-rect hitbox action/tooltip and visibility condition |
+
+### `button`
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `label` (alias `text`) | `""` | Dynamic text resolved with `{placeholders}` |
+| `action` | `noop` | Click action chain (supports `{placeholders}`) |
+| `variant` | `secondary` | `primary`, `secondary`, `gold`, `success`, or `danger`, derived from the active theme |
+| `active` | None | Condition expression (`when:` syntax); promotes a `secondary` button to the active border style |
+| `x`, `y`, `width`, `height` | `0`, `0`, `100`, `20` | Geometry |
+| `icon`, `micro`, `tooltip`, `when` | None / `height <= 18` / None / None | Optional 8x8 themed icon sprite ID, micro-font label, tooltip, and visibility condition |
+
+### `divider`
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `x`, `y`, `width` | `0`, `0`, `320` | 1 px horizontal rule geometry |
+| `color` | `$divider` | Theme token or hex color |
+| `when` | None | Conditional visibility expression |
+
+## Reusable templates and partials
+
+Define local templates under top-level `templates:` (each an element list or a mapping containing `elements:`), or drop reusable `plugins/DialogAPI/partials/*.yml` files with an optional `id:` (defaults to the filename stem) and an `elements:` list. Expand either with `type: include`:
+
+```yaml
+- type: include
+  template: stat_card      # aliases: partial, name
+  params:                  # alias: with
+    label: "COLUMNS"
+    accent: "$primary"
+  when: "viewport != compact"   # propagates to included children lacking their own when
+  offset-x: 0
+  offset-y: 0
+```
+
+- Placeholders `{{key}}` and `{{key|default}}` substitute inside strings, nested maps, and child element lists. A whole-string placeholder referencing a Number/Boolean parameter preserves its raw typed value.
+- Local menu `templates:` take precedence over `partials/*.yml` names. Nested includes are supported up to depth `8`.
+- Includes may appear at top level or inside layout `children:` / `elements:` lists; included elements participate in auto-layout exactly like inline elements (for example, three `stat_card` includes inside a `grid`).
+
+```yaml
+templates:
+  stat_card:
+    - type: card
+      padding: 5
+      gap: 3
+      surface: "$surface_alt"
+      title: "{{label|STAT}}"
+      subtitle: "{{hint|AUTO-LAID OUT}}"
+      badge: "{{value|0}}"
+      children:
+        - { type: box, height: 4, fill: "{{accent|$primary}}", border: "{{accent|$primary}}", sheen: "{{accent|$primary}}" }
+
+elements:
+  - type: grid
+    columns-compact: 1
+    columns-wide: 3
+    gap: 5
+    children:
+      - { type: include, template: stat_card, params: { label: "COLUMNS", hint: "AUTO FLOW", value: "3 COLS", accent: "$primary" } }
+      - { type: include, template: stat_card, params: { label: "FLEX ROWS", hint: "WEIGHTED", value: "1FR", accent: "$success" } }
+      - { type: include, template: stat_card, params: { label: "TEMPLATES" } }
 ```
 
 ## Declarative widgets
@@ -957,12 +1111,56 @@ Sprite and text elements animate from YAML when the menu is live. Sprite element
 
 Animated elements turn on live refresh when the menu omits `refresh-ticks`, using the smallest animated `frame-ticks` value with a minimum interval of `5` ticks. Explicit `refresh-ticks` controls the refresh interval for both animated and non-animated elements. Animation frames advance with the `{tick}` live placeholder value.
 
+## Themes and `$token` colors
+
+DialogAPI v2.2 resolves semantic theme tokens live from the active `ThemePalette`. Six built-in palettes ship by default:
+
+| Theme ID | Look |
+| --- | --- |
+| `obsidian_cyan` | Deep navy surfaces with cyan accents (default) |
+| `gilded_aether` | Warm umber and gold accents |
+| `parchment_codex` | Light parchment with ink and rust accents |
+| `nether_ember` | Charcoal surfaces with orange embers |
+| `emerald_grove` | Deep forest surfaces with mint-green accents |
+| `vanilla_slate` | Neutral stone with blue accents |
+
+Theme tokens are valid in any `color`, `fill`, `border`, `sheen`, or `tint` field:
+
+- Surfaces: `$bg`, `$surface`, `$surface_alt`, `$elevated`, `$recess`, `$sheen`
+- Borders and rules: `$border`, `$border_strong`, `$border_active`, `$divider`
+- Text: `$text`, `$text_secondary`, `$text_muted`, `$text_dim`, `$on_accent`
+- Semantic accents: `$primary`, `$primary_soft`, `$success`, `$gold`, `$epic`, `$danger`
+
+Theme selection and state:
+
+- Players switch their persisted theme with `/dialogapi theme <id>`, list IDs with `/dialogapi theme list`, and clear their override with `/dialogapi theme reset`. Targeting another player requires `dialogapi.admin`.
+- Click actions `set_theme:<id>` and `reset_theme` update the player theme, write `theme` into session state, and re-render the active menu. `set_theme` returns `RERENDER` so chained actions such as `set_theme:gilded_aether;sound:ui.button.click:0.6:1.2` still run.
+- Top-level menu `theme:` sets a default palette, and `theme-locked: true` ignores player overrides for that menu.
+- `{theme}` resolves to the active theme ID, and conditions such as `when: "theme == gilded_aether"` work anywhere conditions are supported.
+- The default theme for players without a personal override comes from `theme:` in `plugins/DialogAPI/config.yml` (`obsidian_cyan` by default).
+
+Custom themes live in `plugins/DialogAPI/themes/*.yml` and load alphabetically on startup/reload. A file may override a built-in ID or define a new one, optionally extending another theme and overriding any subset of tokens (top-level or under `tokens:`):
+
+```yaml
+# plugins/DialogAPI/themes/royal_amethyst.yml
+id: royal_amethyst
+display-name: Royal Amethyst
+extends: obsidian_cyan
+light: false
+primary: "#B987F5"
+primary-soft: "#D9B8FF"
+border-active: "#B987F5"
+surface: "#15121F"
+surface-alt: "#1C182B"
+```
+
 ## Dynamic placeholders and colors
 
 Any column marked **Dynamic `{...}`: Yes** interpolates values from the active session's `Map<String, Object>`.
 
 - `DialogEngine.open(...)` sets `{player}` to `player.getName()` unless `initialState` overrides it. Keys from `state-defaults:` load first.
 - `{viewport}` is always present in session state and resolves to `compact` or `wide`, matching the player's persisted viewport choice (default `compact`). Menu layouts can branch on it with `when:` or use top-level `breakpoints:` overrides.
+- `{theme}` is written into session state on open and updates on theme actions; it resolves to the active theme ID such as `obsidian_cyan` or `gilded_aether`. Theme token specs (`$surface`, `$primary`, and the rest of the `$token` set above) resolve live in `color`, `fill`, `border`, `sheen`, and `tint` fields.
 - Live menus write the built-in live placeholders into session state on open and on every refresh tick.
 - An exact single placeholder such as `"{key}"` reads `Number` or `Boolean` values directly in `YamlMenu.Val` without string conversion.
 - An interpolated string such as `"Welcome, {player}!"`, `"{b0}/10"`, or `"select:{c0_id}"` replaces every `{key}` token through `YamlMenu.resolve(...)`. Missing keys resolve to `""`.
@@ -986,6 +1184,7 @@ Any column marked **Dynamic `{...}`: Yes** interpolates values from the active s
 | `{facing}` | Cardinal facing: `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, or `NW` |
 | `{tick}` | Live frame tick counter, starting at `0` on open and incrementing on each refresh |
 | `{viewport}` | Active player viewport: `compact` (default) or `wide` |
+| `{theme}` | Active theme preset ID, such as `obsidian_cyan` |
 
 ## Conditional visibility
 
@@ -1056,6 +1255,8 @@ For declarative YAML menus without a custom `ClickHandler`, `DialogEngine.handle
 | `clear_state:<key>` | Resolves `{placeholders}` in `<key>`, removes that key from session state, and re-renders the menu after the chain finishes |
 | `set_viewport:<compact\|wide>` | Resolves `{placeholders}` in the argument, persists the player's viewport, updates `{viewport}` in session state, and re-renders. Invalid values are ignored |
 | `toggle_viewport` | Switches the player between `compact` and `wide`, persists the choice, updates `{viewport}`, and re-renders |
+| `set_theme:<id>` | Resolves `{placeholders}` in `<id>`, validates it against the theme registry, persists the player's theme, updates `{theme}` in session state, and re-renders. Invalid IDs return `CONTINUE`. On a `theme-locked` menu the locked theme stays active |
+| `reset_theme` | Clears the player's persisted theme override, restores the menu/default theme, updates `{theme}` in session state, and re-renders |
 | `command:<cmd>` | Resolves `{placeholders}` and runs `player.performCommand(<cmd>)`; omit the leading `/`. Aliases `cmd:` and `player_cmd:` |
 | `console:<cmd>` | Resolves `{placeholders}` and runs `<cmd>` from the server console; alias `console_cmd:` |
 | `sound:<key>[:<volume>[:<pitch>]]` | Resolves `{placeholders}` and `%papi%`, then plays sound `<key>` at the player's location. Volume defaults to `1` and clamps to `[0..2]`; pitch defaults to `1` and clamps to `[0.5..2]`. A space-separated form `sound:<key> <volume> <pitch>` is also accepted. Trailing numeric colon segments are parsed from the right, so namespaced keys such as `minecraft:block.note_block.pling` work |
@@ -1169,6 +1370,8 @@ During pack compilation, `YamlMenu.contributeToAtlas(SpriteAtlas)` inspects ever
 | File | Focus |
 | --- | --- |
 | `showcase_hub.yml` | Responsive navigation hub with viewport controls |
+| `demo_themes.yml` | Live theme swatches with `$token` colors, `set_theme`/`reset_theme`, and click-driven preview widgets |
+| `demo_layout.yml` | Single-list `responsive: true` auto-layout with `templates:`, `type: include`, flex rows, dividers, and cards |
 | `demo_visuals.yml` | Inline sprites, animations, smooth bars, 9-slice panels, and wrapped text |
 | `demo_form.yml` | Native `inputs:`, `items:`, and `submit:` buttons |
 | `demo_settings.yml` | Toggle and selector settings backed by session state |

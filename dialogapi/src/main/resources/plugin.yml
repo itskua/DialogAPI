@@ -8,7 +8,7 @@ description: Reusable ultra-fast Paper 1.21.11-26.4 Dialog UI Engine, declarativ
 commands:
   dialogapi:
     description: Manage DialogAPI menus, resource packs, viewport layout, and performance metrics
-    usage: /dialogapi <open|view|debug|list|reload|pack|perf>
+    usage: /dialogapi <open|view|theme|debug|list|reload|pack|perf>
     aliases: [dapi]
     permission: dialogapi.use
 permissions:

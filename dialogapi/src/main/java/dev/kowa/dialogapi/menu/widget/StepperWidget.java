@@ -1,6 +1,6 @@
 package dev.kowa.dialogapi.menu.widget;
 
-import dev.kowa.dialogapi.api.DialogTheme;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.DialogFonts;
@@ -12,8 +12,6 @@ import java.util.Map;
 /** Declarative numeric stepper widget with [-] / value / [+] controls and clamped bounds. */
 public final class StepperWidget implements Widget {
 
-    private static final int DISABLED_BORDER = 0x1B2030;
-
     private final String key;
     private final boolean hasLabel;
     private final YamlMenu.Val label;
@@ -22,12 +20,12 @@ public final class StepperWidget implements Widget {
     private final boolean integerMode;
     private final YamlMenu.Val suffix;
     private final YamlMenu.Val onChange;
-    private final int accent;
+    private final String accentSpec;
     private final YamlMenu.Condition when;
 
     private StepperWidget(String key, boolean hasLabel, YamlMenu.Val label, int x, int y, int width, int height,
                           double min, double max, double step, boolean integerMode, YamlMenu.Val suffix,
-                          YamlMenu.Val onChange, int accent, YamlMenu.Condition when) {
+                          YamlMenu.Val onChange, String accentSpec, YamlMenu.Condition when) {
         this.key = key;
         this.hasLabel = hasLabel;
         this.label = label;
@@ -41,8 +39,15 @@ public final class StepperWidget implements Widget {
         this.integerMode = integerMode;
         this.suffix = suffix;
         this.onChange = onChange;
-        this.accent = accent;
+        this.accentSpec = accentSpec;
         this.when = when;
+    }
+
+    private static String colorSpec(Map<?, ?> m, String key) {
+        Object v = m.get(key);
+        if (v == null) return null;
+        String s = String.valueOf(v).trim();
+        return s.isEmpty() ? null : s;
     }
 
     private static boolean isWhole(double v) {
@@ -78,11 +83,11 @@ public final class StepperWidget implements Widget {
         YamlMenu.Val suffix = WidgetSupport.valStr(WidgetSupport.str(m, "suffix", ""));
         YamlMenu.Val onChange = m.get("on-change") == null
             ? null : WidgetSupport.valStr(WidgetSupport.str(m, "on-change", ""));
-        int accent = WidgetSupport.color(m, "accent", DialogTheme.ACCENT_CYAN);
+        String accentSpec = colorSpec(m, "accent");
         YamlMenu.Condition when = YamlMenu.Condition.parse(WidgetSupport.str(m, "when", null));
 
         return new StepperWidget(key, hasLabel, label, x, y, width, height, min, max, step,
-            integerMode, suffix, onChange, accent, when);
+            integerMode, suffix, onChange, accentSpec, when);
     }
 
     @Override public YamlMenu.Condition when() { return when; }
@@ -102,20 +107,20 @@ public final class StepperWidget implements Widget {
         int absY = baseOffsetY + y;
         int btnW = btnW();
         int valueW = valueW();
-        WidgetSupport.registerRoundedBox(atlas, btnW, height, DialogTheme.SURFACE_ELEVATED,
-            DialogTheme.BORDER_STRONG, DialogTheme.SHEEN, absY);
-        WidgetSupport.registerRoundedBox(atlas, btnW, height, DialogTheme.SURFACE_RECESS,
-            DISABLED_BORDER, DialogTheme.SURFACE_ALT, absY);
+        WidgetSupport.registerThemedBox(atlas, btnW, height, absY);
         WidgetSupport.registerHitbox(atlas, btnW, height, absY);
         if (valueW >= 1) {
-            WidgetSupport.registerRoundedBox(atlas, valueW, height, DialogTheme.SURFACE_RECESS,
-                DialogTheme.BORDER, DialogTheme.SURFACE_ALT, absY);
+            WidgetSupport.registerThemedBox(atlas, valueW, height, absY);
         }
     }
 
     @Override
     public void renderBase(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
                            Map<String, Object> state, Player player, long tick, ChildHost host) {
+        ThemePalette theme = WidgetSupport.resolveTheme(state);
+        int accent = accentSpec != null
+            ? WidgetSupport.resolveColor(accentSpec, theme, theme.primary()) : theme.primary();
+        boolean shadow = theme.textShadow();
         double current = Math.clamp(WidgetSupport.stateDouble(state, key, min), min, max);
         boolean atMin = current <= min + 1e-9;
         boolean atMax = current >= max - 1e-9;
@@ -131,39 +136,42 @@ public final class StepperWidget implements Widget {
             int labelW = Math.max(0, ctrlX - x - 6);
             String labelText = DialogFonts.truncateMicro(WidgetSupport.resolveText(label, state, player), labelW);
             if (!labelText.isEmpty() && WidgetSupport.yInBounds(root, target, textY)) {
-                target.drawMicro(labelText, x, textY, DialogTheme.TEXT_SECONDARY, true, PixelCanvas.Align.LEFT);
+                target.drawMicro(labelText, x, textY, theme.textSecondary(), shadow, PixelCanvas.Align.LEFT);
             }
         }
 
         if (valueW >= 1) {
-            WidgetSupport.drawRoundedBox(root, target, atlas, valueX, y, valueW, height,
-                DialogTheme.SURFACE_RECESS, DialogTheme.BORDER);
+            WidgetSupport.drawThemedBox(root, target, atlas, valueX, y, valueW, height,
+                theme.recess(), theme.border(), theme.surfaceAlt());
             String valueText = WidgetSupport.formatNumber(current, integerMode)
                 + WidgetSupport.resolveText(suffix, state, player);
             String shown = DialogFonts.truncate(valueText, Math.max(0, valueW - 6), false);
             if (!shown.isEmpty() && WidgetSupport.yInBounds(root, target, textY)) {
-                target.drawText(shown, valueX + valueW / 2, textY, accent, false, true, PixelCanvas.Align.CENTER);
+                target.drawText(shown, valueX + valueW / 2, textY, accent,
+                    false, shadow, PixelCanvas.Align.CENTER);
             }
         }
 
         boolean leftEnabled = !atMin;
-        WidgetSupport.drawRoundedBox(root, target, atlas, ctrlX, y, btnW, height,
-            leftEnabled ? DialogTheme.SURFACE_ELEVATED : DialogTheme.SURFACE_RECESS,
-            leftEnabled ? DialogTheme.BORDER_STRONG : DISABLED_BORDER);
+        WidgetSupport.drawThemedBox(root, target, atlas, ctrlX, y, btnW, height,
+            leftEnabled ? theme.elevated() : theme.recess(),
+            leftEnabled ? theme.borderStrong() : theme.border(),
+            leftEnabled ? theme.sheen() : theme.surfaceAlt());
         if (WidgetSupport.yInBounds(root, target, textY)) {
             target.drawText("-", ctrlX + btnW / 2, textY,
-                leftEnabled ? DialogTheme.TEXT_PRIMARY : DialogTheme.TEXT_DIM,
-                true, true, PixelCanvas.Align.CENTER);
+                leftEnabled ? theme.text() : theme.textDim(),
+                true, shadow, PixelCanvas.Align.CENTER);
         }
 
         boolean rightEnabled = !atMax;
-        WidgetSupport.drawRoundedBox(root, target, atlas, rightX, y, btnW, height,
-            rightEnabled ? DialogTheme.SURFACE_ELEVATED : DialogTheme.SURFACE_RECESS,
-            rightEnabled ? DialogTheme.BORDER_STRONG : DISABLED_BORDER);
+        WidgetSupport.drawThemedBox(root, target, atlas, rightX, y, btnW, height,
+            rightEnabled ? theme.elevated() : theme.recess(),
+            rightEnabled ? theme.borderStrong() : theme.border(),
+            rightEnabled ? theme.sheen() : theme.surfaceAlt());
         if (WidgetSupport.yInBounds(root, target, textY)) {
             target.drawText("+", rightX + btnW / 2, textY,
-                rightEnabled ? DialogTheme.TEXT_PRIMARY : DialogTheme.TEXT_DIM,
-                true, true, PixelCanvas.Align.CENTER);
+                rightEnabled ? theme.text() : theme.textDim(),
+                true, shadow, PixelCanvas.Align.CENTER);
         }
 
         String resolvedOnChange = WidgetSupport.resolveText(onChange, state, player);

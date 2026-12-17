@@ -419,7 +419,7 @@ public final class SpriteAtlas {
         BufferedImage img = s.image();
         if (img == null || img.getWidth() > MAX_GLYPH_CELL || img.getHeight() != s.cellHeight()) return false;
         String id = s.id();
-        return id.startsWith("wb_") || id.startsWith("hit_") || id.startsWith("bar_");
+        return id.startsWith("wb_") || id.startsWith("wt_") || id.startsWith("hit_") || id.startsWith("bar_");
     }
 
     public void writeToPack(PackIO pack) {

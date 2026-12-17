@@ -16,7 +16,9 @@ Read the full documentation at [itskua.gitbook.io/dialogapi-docs](https://itskua
 - Supports all native Minecraft protocol dialog types through top-level `dialog-type:` (`notice`, `multi_action` with `submit-columns:`, `confirmation` with `yes:`/`no:`, `dialog_list` with `dialogs:`/`columns:`/`button-width:`/`exit-label:`, and `server_links` with `columns:`/`button-width:`/`exit-label:`), plus `title:` and `external-title:` headers.
 - Includes a hitbox wireframe debugger at `/dialogapi debug <menu> [player]` (and `on`/`off` toggles) that outlines hit regions and prints `x,y WxH` tags in-game.
 - Supports responsive viewports: `compact` (348 px wide, Auto-safe default) and `wide` (552 px desktop mode). Players switch with `/dialogapi view <compact|wide>`, menus override layout per viewport with `breakpoints:`, `{viewport}` resolves to the active viewport, and `set_viewport` / `toggle_viewport` actions switch it from hitboxes.
-- Includes focused pure-YAML examples in `dialogapi/examples/`: `showcase_hub.yml`, `demo_visuals.yml`, `demo_form.yml`, `demo_settings.yml`, `demo_widgets.yml`, `demo_overlays.yml`, `demo_loadout.yml`, `demo_native_hub.yml`, `demo_confirm.yml`, `demo_links.yml`, `class_selector.yml`, `class_skills.yml`, `wayfinder.yml`, and `wayfinder_warps.yml`.
+- Adds the v2.2 theme system with six built-in palettes (`obsidian_cyan`, `gilded_aether`, `parchment_codex`, `nether_ember`, `emerald_grove`, `vanilla_slate`), `$token` colors (`$surface`, `$text`, `$primary`, `$border_active`, `$gold`, `$danger`, and more), per-player themes via `/dialogapi theme <id|list|reset> [player]`, `set_theme:<id>` / `reset_theme` actions, `{theme}` and `theme == <id>` conditions, menu `theme:` / `theme-locked:` defaults, and custom `plugins/DialogAPI/themes/*.yml` palettes with `extends:`.
+- Adds responsive auto-layout containers (`column`, `row`, `grid`, `card`, `spacer`) and themed primitives (`box`, `button`, `divider`) compiled at load time. One `responsive: true` element list builds both `compact` (348 px) and `wide` (552 px) plans with `compact-height` / `wide-height` or `auto-height`, plus reusable `templates:` and `plugins/DialogAPI/partials/*.yml` expanded through `type: include` with `{{param}}` / `{{param|default}}` placeholders.
+- Includes focused pure-YAML examples in `dialogapi/examples/`: `showcase_hub.yml`, `demo_visuals.yml`, `demo_form.yml`, `demo_settings.yml`, `demo_widgets.yml`, `demo_overlays.yml`, `demo_loadout.yml`, `demo_native_hub.yml`, `demo_confirm.yml`, `demo_links.yml`, `class_selector.yml`, `class_skills.yml`, `wayfinder.yml`, `wayfinder_warps.yml`, `demo_themes.yml`, and `demo_layout.yml`.
 - Adds Phase 3 authoring ergonomics: inline `shape: nine_slice` panels, `type: nine_slice`, arbitrary-width `type: smooth_bar` (and `width:` on `type: bar`), wrapped/truncated `type: text` with `wrap:`, `line-height:`, `max-lines:`, and micro `max-width:`, `type: repeat` list/grid/pagination templating, and a compiled, bounded `when:` boolean/numeric expression AST (`&&`, `||`, `!`, parentheses, `==`, `!=`, `<`, `<=`, `>`, `>=`, truthy keys, `{key}`, and `%papi%`).
 - Adds built-in UX and navigation actions (`back`, `push_menu:<id>` / `push:<id>`, `sound:<key>[:<volume>[:<pitch>]]`, MiniMessage `message:`/`msg:` and `actionbar:`), a bounded per-player menu navigation stack (`pushMenu`, `popMenu`, `clearHistory`, `historyDepth`), a `PlaceholderProvider` SPI with `registerPlaceholder`/`unregisterPlaceholder`/`placeholderKeys`, and optional soft-depend `PlaceholderAPI` `%placeholder%` resolution with zero compile-time dependency.
 - Renders HiDPI scaled sprites, 9-slice panels, and smooth arbitrary-width bars through `SpriteAtlas` / `PackIO` / `PixelCanvas` (`registerStandaloneScaled`, `registerNineSlice`, `drawSmoothBar`, `drawNineSlice`, `drawWrappedText`, `drawWrappedMicro`, and composable `PixelCanvas.subCanvas(offsetX, offsetY)`), plus `DialogFonts.truncateMicro` and `wrapMicro`.
@@ -29,20 +31,24 @@ Read the full documentation at [itskua.gitbook.io/dialogapi-docs](https://itskua
 - Turns drop-in PNG files in `plugins/DialogAPI/assets/` and plugin sprite sheets into bitmap fonts without manual font JSON editing.
 - Detects Nexo 1.30+ in `auto` mode, merges DialogAPI assets into Nexo's pack, and keeps Nexo's pack metadata, icon, translations, and overlays intact. When Nexo is absent, DialogAPI hosts the pack from a built-in HTTP server.
 - Exposes `DialogAPI.engine()` and a Bukkit `ServicesManager` provider so other plugins can register sprites, seed editable YAML menus, bind Java callbacks, register live menus with `registerLiveMenu` and `openLive`, push/pop bounded navigation history, supply `PlaceholderProvider` values, supply native fallback dialogs with action allowlists, enforce per-menu `permission` and `command-openable` rules, register custom `PackHost` implementations and `ActionHandler` click types, batch-update session state with `updateState`, broadcast refreshes, and clean up owned registrations (including placeholders) with `unregisterAll(owner)`.
-- Ships `DialogAPI-Skript`, a Skript 2.17+ addon that builds and registers DialogAPI menus and assets from scripts, fires click, open, close, and pack status events, and reads or updates session state.
+- Ships `DialogAPI-Skript`, a Skript 2.17+ addon that builds and registers DialogAPI menus and assets from scripts, fires click, open, close, and pack status events, and reads or updates session state, viewport presets, and themes (`dialogapi theme of %players%`, `dialogapi themes`, and `set/reset dialogapi theme of %players%`).
 
 ## Server folder layout
 
 ```text
 server/
 └── plugins/
-    ├── DialogAPI-2.1.0.jar               # Core Plugin (Required) — Paper 1.21.11-26.4, Java 21+
-    ├── DialogAPI-Skript-2.1.0.jar        # Official Addon (Optional) — requires DialogAPI + Skript 2.17+
+    ├── DialogAPI-2.2.0.jar               # Core Plugin (Required) — Paper 1.21.11-26.4, Java 21+
+    ├── DialogAPI-Skript-2.2.0.jar        # Official Addon (Optional) — requires DialogAPI + Skript 2.17+
     ├── DialogAPI/
-    │   ├── config.yml                    # Pack hosting, HTTP bind and URL, shaders, cache, click rate limit
+    │   ├── config.yml                    # Default theme, pack hosting, HTTP bind and URL, shaders, cache, click rate limit
     │   ├── menus/
     │   │   ├── welcome.yml               # Created when menus/ has no .yml files
     │   │   └── *.yml                     # Your custom menus
+    │   ├── themes/
+    │   │   └── *.yml                     # Optional custom theme palettes (override or extends built-ins)
+    │   ├── partials/
+    │   │   └── *.yml                     # Optional reusable element partials for type: include
     │   ├── assets/
     │   │   └── *.png                     # Drop-in PNG sprites, scanned recursively
     │   └── pack/
@@ -61,10 +67,10 @@ server/
 
    `testAll` runs the Paper 1.21.11 / JDK 21 test suite, `testPaper26All` runs the suite on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled universal Java 21 JAR, and `verifyAbi` checks class file major version `65` and resolves external references against Paper 26.3 / Adventure 5.2.0. The `stageDist` task copies two universal JARs into `dist/`:
 
-   - `dist/DialogAPI-2.1.0.jar` — Core Plugin (Required)
-   - `dist/addons/DialogAPI-Skript-2.1.0.jar` — Official Addon (Optional, requires DialogAPI + Skript 2.17+)
+   - `dist/DialogAPI-2.2.0.jar` — Core Plugin (Required)
+   - `dist/addons/DialogAPI-Skript-2.2.0.jar` — Official Addon (Optional, requires DialogAPI + Skript 2.17+)
 
-   The version comes from `mod.version=2.1.0` in `gradle.properties`. Each universal JAR runs on Paper 1.21.11 through 26.4 with Java 21 or newer. Copy `DialogAPI-2.1.0.jar` and any optional addons you want into your server's `plugins/` folder. The core module also publishes `dev.kowa.dialogapi:dialogapi:2.1.0` to the local Maven repository with `./gradlew :dialogapi:publishToMavenLocal`.
+   The version comes from `mod.version=2.2.0` in `gradle.properties`. Each universal JAR runs on Paper 1.21.11 through 26.4 with Java 21 or newer. Copy `DialogAPI-2.2.0.jar` and any optional addons you want into your server's `plugins/` folder. The core module also publishes `dev.kowa.dialogapi:dialogapi:2.2.0` to the local Maven repository with `./gradlew :dialogapi:publishToMavenLocal`.
 
 2. Start the server once:
    - If Nexo 1.30+ is installed, keep `pack.hosting: auto` in `plugins/DialogAPI/config.yml`. DialogAPI merges its pack into Nexo and leaves the built-in HTTP server off.
@@ -148,6 +154,7 @@ server/
 | --- | --- |
 | `/dialogapi open <menu> [player]` | Open a loaded menu. Passing a target player requires `dialogapi.admin` |
 | `/dialogapi view [compact\|wide]` | Show or switch your persisted viewport preset |
+| `/dialogapi theme [id\|list\|reset] [player]` | Show the active theme and available IDs, list themes, switch to a theme preset, or reset to the default. Targeting another player requires `dialogapi.admin` |
 | `/dialogapi debug` | Toggle the hitbox wireframe overlay for yourself (`dialogapi.admin`) |
 | `/dialogapi debug on\|off [player]` | Enable or disable the wireframe overlay for a player (`dialogapi.admin`) |
 | `/dialogapi debug <menu> [player]` | Enable wireframe for a player (default yourself) and open the menu (`dialogapi.admin`) |
@@ -162,11 +169,11 @@ Browse the live site at [itskua.gitbook.io/dialogapi-docs](https://itskua.gitboo
 
 | Guide | What it covers |
 | --- | --- |
-| [Getting started](docs/GETTING_STARTED.md) | Requirements, building the two universal JARs with Gradle, `build-logic/`, and `gradle/libs.versions.toml`, installation, config files, responsive viewports, declarative YAML commands, and all `/dialogapi` commands |
-| [YAML menus reference](docs/MENUS_YAML_REFERENCE.md) | Full `menus/*.yml` schema including `permission`, `command-openable`, declarative `command:`/`aliases:`, responsive `breakpoints:` and `{viewport}`, inline sprites and `shape: nine_slice` additions, elements (`nine_slice`, `smooth_bar`, wrapped `text`, `repeat`), declarative widgets (`dropdown`, `toggle`, `stepper`, `segmented`, `checkbox`, `radio`, `tabs`, `accordion`, `pager`, `modal`, `toast`, `item_slot`, `item_grid`), native dialog types (`dialog-type:`, `title:`, `external-title:`), native `inputs:`, `items:`, and `submit:`/`buttons:` sections, `{input.<key>}` action placeholders, hitbox tooltips and native actions, `player_head` and `atlas_sprite` elements, live placeholders, `refresh-ticks`, animations, compound `when` AST conditions, built-in UX and state actions, `/dialogapi debug`, optional PlaceholderAPI, and a warps menu example |
-| [Skript addon guide](docs/SKRIPT.md) | Building script-defined menus and assets with DialogAPI-Skript, events, conditions, state updates, viewport syntax, pack controls, and asset path safety |
+| [Getting started](docs/GETTING_STARTED.md) | Requirements, building the two universal JARs with Gradle, `build-logic/`, and `gradle/libs.versions.toml`, installation, config files, responsive viewports, themes and partials, declarative YAML commands, and all `/dialogapi` commands |
+| [YAML menus reference](docs/MENUS_YAML_REFERENCE.md) | Full `menus/*.yml` schema including `permission`, `command-openable`, declarative `command:`/`aliases:`, `theme:`/`theme-locked:`, responsive `breakpoints:` and single-list `responsive: true` auto-layout (`column`, `row`, `grid`, `card`, `spacer`), themed primitives (`box`, `button`, `divider`), `$token` colors, reusable `templates:` / `partials/*.yml` with `type: include`, inline sprites and `shape: nine_slice`, elements (`nine_slice`, `smooth_bar`, wrapped `text`, `repeat`), declarative widgets (`dropdown`, `toggle`, `stepper`, `segmented`, `checkbox`, `radio`, `tabs`, `accordion`, `pager`, `modal`, `toast`, `item_slot`, `item_grid`), native dialog types (`dialog-type:`, `title:`, `external-title:`), native `inputs:`, `items:`, and `submit:`/`buttons:` sections, `{input.<key>}` action placeholders, hitbox tooltips and native actions, `player_head` and `atlas_sprite` elements, live placeholders, `refresh-ticks`, animations, compound `when` AST conditions, built-in UX, theme, and state actions, `/dialogapi debug`, optional PlaceholderAPI, and a warps menu example |
+| [Skript addon guide](docs/SKRIPT.md) | Building script-defined menus and assets with DialogAPI-Skript, events, conditions, state updates, viewport and theme syntax, pack controls, and asset path safety |
 | [Custom assets and sprite atlas](docs/CUSTOM_ASSETS.md) | Drop-in PNGs, plugin sprite sheets, animated strips, HiDPI scaled sprites, 9-slice panels, smooth bar strips, icon Y-row ranges, built-in tile and map sprites, alpha-1 hitboxes, and engine limits |
-| [Java API guide](docs/JAVA_API.md) | Building plugins on `dev.kowa.dialogapi` with Maven publishing, `MenuOptions` access control, `DialogInputSpec`/`ItemBodySpec`/`DialogButtonSpec`/`DialogTypeSpec`, typed input extraction, hitbox hovers and native click actions, `ObjectComponent` player heads and atlas sprites, `PixelCanvas` smooth bars/9-slice/wrapped text/`SubCanvas`/overlay occlusion/raster helpers, debug wireframe (`setDebugWireframe`, `openDebug`), `DialogFonts` micro wrapping/truncation, navigation stack, `PlaceholderProvider`/PlaceholderAPI, `PackHost` and `ActionHandler` SPIs, batch state updates, live menus, tile grids, dialog caching, and native fallback allowlists |
+| [Java API guide](docs/JAVA_API.md) | Building plugins on `dev.kowa.dialogapi` with Maven publishing, `MenuOptions` access control, `ThemePalette`/`ThemeRegistry` themes, `DialogInputSpec`/`ItemBodySpec`/`DialogButtonSpec`/`DialogTypeSpec`, typed input extraction, hitbox hovers and native click actions, `ObjectComponent` player heads and atlas sprites, `PixelCanvas` smooth bars/9-slice/wrapped text/`SubCanvas`/overlay occlusion/raster helpers, debug wireframe (`setDebugWireframe`, `openDebug`), `DialogFonts` micro wrapping/truncation, navigation stack, `PlaceholderProvider`/PlaceholderAPI, `PackHost` and `ActionHandler` SPIs, batch state updates, live menus, tile grids, dialog caching, and native fallback allowlists |
 | [Nexo and pack hosting](docs/NEXO_AND_PACK_HOSTING.md) | All five `pack.hosting` modes, custom `PackHost` registrations, Nexo 1.30+ merging, built-in HTTP hosting, reverse proxies, external CDNs, and pack archive pruning |
 | [Multi-version shaders](docs/MULTI_VERSION_SHADERS.md) | The universal Java 21 JAR for Paper 1.21.11 through 26.4, `ShaderOverlayRegistry`, and the `oath_v75` and `oath_v97` shader overlays |
 | [Formal invariants and proofs](docs/INVARIANTS_AND_PROOFS.md) | Layout, font, shader, HTTP, Nexo, input security, structural fingerprinting, Java 21 ABI, and Phase 3 rendering/composer/condition-AST invariants with property-based verification tests (`PT-16`) |

@@ -1,6 +1,6 @@
 package dev.kowa.dialogapi.menu.widget;
 
-import dev.kowa.dialogapi.api.DialogTheme;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.DialogFonts;
@@ -20,7 +20,7 @@ import java.util.Set;
  */
 public final class TabsWidget implements Widget {
 
-    private record Tab(String id, YamlMenu.Val label, int color, YamlMenu.Val tooltip) {}
+    private record Tab(String id, YamlMenu.Val label, String colorSpec, YamlMenu.Val tooltip) {}
 
     private final String key;
     private final int x;
@@ -29,12 +29,12 @@ public final class TabsWidget implements Widget {
     private final int height;
     private final int gap;
     private final List<Tab> tabs;
-    private final int accent;
+    private final String accentSpec;
     private final YamlMenu.Val onChange;
     private final YamlMenu.Condition when;
 
     private TabsWidget(String key, int x, int y, int width, int height, int gap, List<Tab> tabs,
-                       int accent, YamlMenu.Val onChange, YamlMenu.Condition when) {
+                       String accentSpec, YamlMenu.Val onChange, YamlMenu.Condition when) {
         this.key = key;
         this.x = x;
         this.y = y;
@@ -42,7 +42,7 @@ public final class TabsWidget implements Widget {
         this.height = height;
         this.gap = gap;
         this.tabs = List.copyOf(tabs);
-        this.accent = accent;
+        this.accentSpec = accentSpec;
         this.onChange = onChange;
         this.when = when;
     }
@@ -71,7 +71,7 @@ public final class TabsWidget implements Widget {
             if (entry == null) throw new IllegalArgumentException("tabs entries must not be null");
             String id;
             String labelRaw;
-            int color = -1;
+            String colorSpec = null;
             YamlMenu.Val tooltip = null;
             if (entry instanceof Map<?, ?> tm) {
                 String idRaw = WidgetSupport.str(tm, "id", null);
@@ -82,7 +82,7 @@ public final class TabsWidget implements Widget {
                 labelRaw = WidgetSupport.str(tm, "label", id);
                 Object colorRaw = tm.get("color");
                 if (colorRaw != null) {
-                    color = YamlMenu.parseColor(String.valueOf(colorRaw), -1, false);
+                    colorSpec = String.valueOf(colorRaw);
                 }
                 Object tooltipRaw = tm.get("tooltip");
                 if (tooltipRaw != null) {
@@ -95,14 +95,15 @@ public final class TabsWidget implements Widget {
             }
             if (labelRaw == null || labelRaw.isBlank()) labelRaw = id;
             if (!seenIds.add(id)) throw new IllegalArgumentException("Duplicate tab id: " + id);
-            tabs.add(new Tab(id, WidgetSupport.valStr(labelRaw), color, tooltip));
+            tabs.add(new Tab(id, WidgetSupport.valStr(labelRaw), colorSpec, tooltip));
         }
 
-        int accent = WidgetSupport.color(m, "accent", DialogTheme.ACCENT_CYAN);
+        Object accentRaw = m.get("accent");
+        String accentSpec = accentRaw == null ? null : String.valueOf(accentRaw);
         Object onChangeRaw = m.get("on-change");
         YamlMenu.Val onChange = onChangeRaw == null ? null : WidgetSupport.valStr(String.valueOf(onChangeRaw));
         YamlMenu.Condition when = YamlMenu.Condition.parse(WidgetSupport.str(m, "when", null));
-        return new TabsWidget(key, x, y, width, height, gap, tabs, accent, onChange, when);
+        return new TabsWidget(key, x, y, width, height, gap, tabs, accentSpec, onChange, when);
     }
 
     @Override
@@ -140,12 +141,8 @@ public final class TabsWidget implements Widget {
         int tabW = tabWidth();
         int iconY = baseOffsetY + y + (height - 8) / 2;
         for (int i = 0; i < tabs.size(); i++) {
-            Tab tab = tabs.get(i);
             int tw = tabWidthAt(i, tabW);
-            int activeColor = tab.color() >= 0 ? tab.color() : accent;
-            WidgetSupport.registerRoundedBox(atlas, tw, height, 0x132838, activeColor, DialogTheme.SHEEN, absY);
-            WidgetSupport.registerRoundedBox(atlas, tw, height,
-                DialogTheme.SURFACE_RECESS, DialogTheme.BORDER, DialogTheme.SHEEN, absY);
+            WidgetSupport.registerThemedBox(atlas, tw, height, absY);
             WidgetSupport.registerHitbox(atlas, tw, height, absY);
         }
         WidgetSupport.bindIconYs(atlas, iconY);
@@ -155,8 +152,11 @@ public final class TabsWidget implements Widget {
     public void renderBase(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
                            Map<String, Object> state, Player player, long tick, ChildHost host) {
         if (when != null && !when.test(state, player)) return;
+        ThemePalette theme = WidgetSupport.resolveTheme(state);
         if (tabs.isEmpty()) return;
         String activeId = WidgetSupport.stateStr(state, key, tabs.get(0).id());
+        int accentRgb = WidgetSupport.resolveColor(accentSpec, theme, theme.borderActive());
+        boolean shadow = theme.textShadow();
         int tabW = tabWidth();
         int textY = y + (height - 8) / 2;
         int iconY = y + (height - 8) / 2;
@@ -164,29 +164,32 @@ public final class TabsWidget implements Widget {
             Tab tab = tabs.get(i);
             int tx = tabX(i, tabW);
             int tw = tabWidthAt(i, tabW);
-            int activeColor = tab.color() >= 0 ? tab.color() : accent;
+            int activeAccent = tab.colorSpec() == null
+                ? accentRgb
+                : WidgetSupport.resolveColor(tab.colorSpec(), theme, accentRgb);
             boolean active = tab.id().equals(activeId);
             String action = tabAction(tab, state, player);
             Component tooltip = WidgetSupport.resolveTooltip(tab.tooltip(), state, player);
             String label = WidgetSupport.resolveText(tab.label(), state, player);
             if (active) {
-                WidgetSupport.drawRoundedBox(root, target, atlas, tx, y, tw, height, 0x132838, activeColor);
-                WidgetSupport.drawIconIfBound(root, target, atlas, "ico_chev_right", tx + 4, iconY, activeColor);
+                WidgetSupport.drawThemedBox(root, target, atlas, tx, y, tw, height,
+                    theme.elevated(), activeAccent, theme.sheen());
+                WidgetSupport.drawIconIfBound(root, target, atlas, "ico_chev_right", tx + 4, iconY, activeAccent);
                 int maxW = tw - 18;
                 if (maxW > 0 && WidgetSupport.yInBounds(root, target, textY)) {
                     String fitted = DialogFonts.truncate(label, maxW, true);
                     if (!fitted.isEmpty()) {
-                        target.drawText(fitted, tx + 14, textY, DialogTheme.TEXT_PRIMARY, true, true, PixelCanvas.Align.LEFT);
+                        target.drawText(fitted, tx + 14, textY, theme.text(), true, shadow, PixelCanvas.Align.LEFT);
                     }
                 }
             } else {
-                WidgetSupport.drawRoundedBox(root, target, atlas, tx, y, tw, height,
-                    DialogTheme.SURFACE_RECESS, DialogTheme.BORDER);
+                WidgetSupport.drawThemedBox(root, target, atlas, tx, y, tw, height,
+                    theme.surfaceAlt(), theme.border(), theme.sheen());
                 int maxW = tw - 8;
                 if (maxW > 0 && WidgetSupport.yInBounds(root, target, textY)) {
                     String fitted = DialogFonts.truncate(label, maxW, false);
                     if (!fitted.isEmpty()) {
-                        target.drawText(fitted, tx + tw / 2, textY, DialogTheme.TEXT_SECONDARY, false, true, PixelCanvas.Align.CENTER);
+                        target.drawText(fitted, tx + tw / 2, textY, theme.textMuted(), false, shadow, PixelCanvas.Align.CENTER);
                     }
                 }
             }

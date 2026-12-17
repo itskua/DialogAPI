@@ -1,6 +1,6 @@
 package dev.kowa.dialogapi.menu.widget;
 
-import dev.kowa.dialogapi.api.DialogTheme;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.DialogFonts;
@@ -205,9 +205,7 @@ public final class ItemSlotWidget implements Widget {
     @Override
     public void contributeToAtlas(SpriteAtlas atlas, int baseOffsetY, int canvasWidth, int canvasHeight, ChildHost host) {
         int absY = baseOffsetY + y;
-        WidgetSupport.registerRoundedBox(atlas, width, height,
-            DialogTheme.SURFACE_RECESS, WidgetSupport.rarityColor(rarity),
-            WidgetSupport.raritySheen(rarity), absY);
+        WidgetSupport.registerThemedBox(atlas, width, height, absY);
         WidgetSupport.registerHitbox(atlas, width, height, absY);
     }
 
@@ -215,9 +213,11 @@ public final class ItemSlotWidget implements Widget {
     public void renderBase(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
                            Map<String, Object> state, Player player, long tick, ChildHost host) {
         if (when != null && !when.test(state, player)) return;
-        int rarityColor = WidgetSupport.rarityColor(rarity);
-        WidgetSupport.drawRoundedBox(root, target, atlas, x, y, width, height,
-            DialogTheme.SURFACE_RECESS, rarityColor);
+        ThemePalette theme = WidgetSupport.resolveTheme(state);
+        int rarityColor = WidgetSupport.rarityBorder(theme, rarity);
+        boolean shadow = theme.textShadow();
+        WidgetSupport.drawThemedBox(root, target, atlas, x, y, width, height,
+            theme.recess(), rarityColor, theme.sheen());
 
         int resolvedAmount = Math.max(1, amount.asInt(state));
         String resolvedName = WidgetSupport.resolveText(name, state, player);
@@ -243,7 +243,7 @@ public final class ItemSlotWidget implements Widget {
                 if (WidgetSupport.yInBounds(root, target, badgeY)) {
                     String fittedBadge = DialogFonts.truncateMicro(badgeText, Math.max(0, width - 6));
                     if (!fittedBadge.isEmpty()) {
-                        target.drawMicro(fittedBadge, x + width - 3, badgeY, rarityColor, true, PixelCanvas.Align.RIGHT);
+                        target.drawMicro(fittedBadge, x + width - 3, badgeY, rarityColor, shadow, PixelCanvas.Align.RIGHT);
                     }
                 }
             }
@@ -253,7 +253,7 @@ public final class ItemSlotWidget implements Widget {
                     String amountText = DialogFonts.truncateMicro("x" + resolvedAmount, Math.max(0, width - 6));
                     if (!amountText.isEmpty()) {
                         target.drawMicro(amountText, x + width - 3, amountY,
-                            DialogTheme.TEXT_PRIMARY, true, PixelCanvas.Align.RIGHT);
+                            theme.textMuted(), shadow, PixelCanvas.Align.RIGHT);
                     }
                 }
             }
@@ -269,7 +269,7 @@ public final class ItemSlotWidget implements Widget {
                 String fittedBadge = DialogFonts.truncateMicro(badgeText, Math.max(0, width - 30));
                 int badgeW = DialogFonts.measureMicro(fittedBadge);
                 if (badgeW > 0 && WidgetSupport.yInBounds(root, target, nameY)) {
-                    target.drawMicro(fittedBadge, x + width - 8, nameY, rarityColor, true, PixelCanvas.Align.RIGHT);
+                    target.drawMicro(fittedBadge, x + width - 8, nameY, rarityColor, shadow, PixelCanvas.Align.RIGHT);
                     badgeReserve = badgeW + 6;
                 }
             }
@@ -278,7 +278,7 @@ public final class ItemSlotWidget implements Widget {
             if (nameMaxW > 0 && WidgetSupport.yInBounds(root, target, nameY)) {
                 String fittedName = DialogFonts.truncate(resolvedName, nameMaxW, true);
                 if (!fittedName.isEmpty()) {
-                    target.drawText(fittedName, x + 22, nameY, rarityColor, true, true, PixelCanvas.Align.LEFT);
+                    target.drawText(fittedName, x + 22, nameY, theme.text(), true, shadow, PixelCanvas.Align.LEFT);
                 }
             }
 
@@ -304,14 +304,14 @@ public final class ItemSlotWidget implements Widget {
                 if (subMaxW > 0) {
                     String fittedSub = DialogFonts.truncateMicro(subtitle, subMaxW);
                     if (!fittedSub.isEmpty()) {
-                        target.drawMicro(fittedSub, x + 22, subY, DialogTheme.TEXT_MUTED, true, PixelCanvas.Align.LEFT);
+                        target.drawMicro(fittedSub, x + 22, subY, theme.textMuted(), shadow, PixelCanvas.Align.LEFT);
                     }
                 }
                 if (!stackText.isEmpty()) {
                     String fittedStack = DialogFonts.truncateMicro(stackText, Math.max(0, width - 30));
                     if (!fittedStack.isEmpty()) {
                         target.drawMicro(fittedStack, x + width - 8, subY,
-                            DialogTheme.TEXT_PRIMARY, true, PixelCanvas.Align.RIGHT);
+                            theme.textMuted(), shadow, PixelCanvas.Align.RIGHT);
                     }
                 }
             }

@@ -138,6 +138,39 @@ public final class PackIO {
         return img;
     }
 
+    /** Pure-white fill mask matching {@link #roundedBox} geometry; tint at draw time. */
+    public static BufferedImage roundedBoxFillMask(int w, int h) {
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        int[] row = new int[w];
+        Arrays.fill(row, 0xFFFFFFFF);
+        for (int y = 0; y < h; y++) img.setRGB(0, y, w, 1, row, 0, w);
+        if (w >= 4 && h >= 4) {
+            img.setRGB(0, 0, 0);
+            img.setRGB(w - 1, 0, 0);
+            img.setRGB(0, h - 1, 0);
+            img.setRGB(w - 1, h - 1, 0);
+        }
+        return img;
+    }
+
+    /** Pure-white 1px border + inner-corner mask matching {@link #roundedBox} geometry pixel-for-pixel. */
+    public static BufferedImage roundedBoxBorderMask(int w, int h) {
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            if ((x == 0 || x == w - 1) && (y == 0 || y == h - 1)) continue;
+            boolean b = x == 0 || x == w - 1 || y == 0 || y == h - 1 || ((x == 1 || x == w - 2) && (y == 1 || y == h - 2));
+            if (b) img.setRGB(x, y, 0xFFFFFFFF);
+        }
+        return img;
+    }
+
+    /** Pure-white sheen-row mask ({@code w x 8}, row {@code y=1}, x {@code 1..w-2}) matching {@link #roundedBox}. */
+    public static BufferedImage roundedBoxSheenMask(int w) {
+        BufferedImage img = new BufferedImage(w, 8, BufferedImage.TYPE_INT_ARGB);
+        for (int x = 1; x <= w - 2; x++) img.setRGB(x, 1, 0xFFFFFFFF);
+        return img;
+    }
+
     public static void blit(BufferedImage dst, BufferedImage src, int ox, int oy) {
         for (int y = 0; y < src.getHeight(); y++) for (int x = 0; x < src.getWidth(); x++) { int argb = src.getRGB(x, y); if ((argb >>> 24) != 0) dst.setRGB(ox + x, oy + y, argb); }
     }

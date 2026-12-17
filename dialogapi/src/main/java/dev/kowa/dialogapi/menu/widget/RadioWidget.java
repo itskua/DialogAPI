@@ -1,6 +1,6 @@
 package dev.kowa.dialogapi.menu.widget;
 
-import dev.kowa.dialogapi.api.DialogTheme;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.DialogFonts;
@@ -15,7 +15,7 @@ import java.util.Map;
 /** Declarative accessible radio widget supporting both a single radio and grid-arranged radio groups. */
 public final class RadioWidget implements Widget {
 
-    private record Option(String id, YamlMenu.Val label, int colorRgb, boolean hasColor,
+    private record Option(String id, YamlMenu.Val label, String colorSpec,
                           YamlMenu.Val tooltip) {}
 
     private final String key;
@@ -25,12 +25,12 @@ public final class RadioWidget implements Widget {
     private final int gap;
     private final int columns;
     private final List<Option> options;
-    private final int accent;
+    private final String accentSpec;
     private final YamlMenu.Val onChange;
     private final YamlMenu.Condition when;
 
     private RadioWidget(String key, boolean multi, int x, int y, int width, int itemHeight, int gap, int columns,
-                        List<Option> options, int accent, YamlMenu.Val onChange, YamlMenu.Condition when) {
+                        List<Option> options, String accentSpec, YamlMenu.Val onChange, YamlMenu.Condition when) {
         this.key = key;
         this.multi = multi;
         this.x = x;
@@ -40,9 +40,16 @@ public final class RadioWidget implements Widget {
         this.gap = gap;
         this.columns = columns;
         this.options = List.copyOf(options);
-        this.accent = accent;
+        this.accentSpec = accentSpec;
         this.onChange = onChange;
         this.when = when;
+    }
+
+    private static String colorSpec(Map<?, ?> m, String key) {
+        Object v = m.get(key);
+        if (v == null) return null;
+        String s = String.valueOf(v).trim();
+        return s.isEmpty() ? null : s;
     }
 
     public static RadioWidget parse(Map<?, ?> m, int canvasHeight) {
@@ -54,7 +61,7 @@ public final class RadioWidget implements Widget {
         int x = WidgetSupport.num(m, "x", 0);
         int y = WidgetSupport.num(m, "y", 0);
         int width = Math.max(1, WidgetSupport.num(m, "width", 140));
-        int accent = WidgetSupport.color(m, "color", DialogTheme.ACCENT_CYAN);
+        String accentSpec = colorSpec(m, "color");
 
         YamlMenu.Val topTooltip = m.get("tooltip") == null
             ? null : WidgetSupport.valStr(WidgetSupport.str(m, "tooltip", ""));
@@ -79,8 +86,7 @@ public final class RadioWidget implements Widget {
                 if (o == null) throw new IllegalArgumentException("Radio option #" + index + " must not be null");
                 String id;
                 YamlMenu.Val optLabel;
-                int colorRgb = accent;
-                boolean hasColor = false;
+                String optColorSpec = null;
                 YamlMenu.Val tip = null;
                 if (o instanceof Map<?, ?> om) {
                     id = WidgetSupport.str(om, "id", null);
@@ -91,11 +97,7 @@ public final class RadioWidget implements Widget {
                     Object labelRaw = om.get("label");
                     if (labelRaw == null) labelRaw = om.get("display");
                     optLabel = WidgetSupport.valStr(labelRaw == null ? id : String.valueOf(labelRaw));
-                    Object colorRaw = om.get("color");
-                    if (colorRaw != null && !String.valueOf(colorRaw).isBlank()) {
-                        hasColor = true;
-                        colorRgb = WidgetSupport.color(om, "color", accent);
-                    }
+                    optColorSpec = colorSpec(om, "color");
                     Object tipRaw = om.get("tooltip");
                     if (tipRaw != null && !String.valueOf(tipRaw).isBlank()) {
                         tip = WidgetSupport.valStr(String.valueOf(tipRaw));
@@ -112,7 +114,7 @@ public final class RadioWidget implements Widget {
                 } else {
                     throw new IllegalArgumentException("Radio option must be a map or string: " + o);
                 }
-                options.add(new Option(id, optLabel, colorRgb, hasColor, tip));
+                options.add(new Option(id, optLabel, optColorSpec, tip));
                 index++;
             }
         } else {
@@ -126,10 +128,8 @@ public final class RadioWidget implements Widget {
             columns = 1;
             Object labelRaw = m.get("label");
             YamlMenu.Val label = WidgetSupport.valStr(labelRaw == null ? value : String.valueOf(labelRaw));
-            Object colorRaw = m.get("color");
-            boolean hasColor = colorRaw != null && !String.valueOf(colorRaw).isBlank();
             options = new ArrayList<>(1);
-            options.add(new Option(value, label, accent, hasColor, topTooltip));
+            options.add(new Option(value, label, null, topTooltip));
         }
 
         YamlMenu.Val onChange = m.get("on-change") == null
@@ -137,7 +137,7 @@ public final class RadioWidget implements Widget {
         YamlMenu.Condition when = YamlMenu.Condition.parse(WidgetSupport.str(m, "when", null));
 
         return new RadioWidget(key, multi, x, y, width, itemHeight, gap, columns, options,
-            accent, onChange, when);
+            accentSpec, onChange, when);
     }
 
     @Override public YamlMenu.Condition when() { return when; }
@@ -160,15 +160,11 @@ public final class RadioWidget implements Widget {
     @Override
     public void contributeToAtlas(SpriteAtlas atlas, int baseOffsetY, int canvasWidth, int canvasHeight, ChildHost host) {
         for (int i = 0; i < options.size(); i++) {
-            Option opt = options.get(i);
             int iy = itemY(i);
             int iw = itemWidth(i);
             if (iw < 1) continue;
             int absBoxY = baseOffsetY + iy + (itemHeight - 12) / 2;
-            int optColor = opt.hasColor() ? opt.colorRgb() : accent;
-            WidgetSupport.registerRoundedBox(atlas, 12, 12, 0x132838, optColor, 0x1B364C, absBoxY);
-            WidgetSupport.registerRoundedBox(atlas, 12, 12, DialogTheme.SURFACE_RECESS,
-                DialogTheme.BORDER_STRONG, DialogTheme.SURFACE_ALT, absBoxY);
+            WidgetSupport.registerThemedBox(atlas, 12, 12, absBoxY);
             WidgetSupport.registerHitbox(atlas, iw, itemHeight, baseOffsetY + iy);
             WidgetSupport.bindIconYs(atlas, absBoxY + 2);
         }
@@ -177,11 +173,15 @@ public final class RadioWidget implements Widget {
     @Override
     public void renderBase(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
                            Map<String, Object> state, Player player, long tick, ChildHost host) {
+        ThemePalette theme = WidgetSupport.resolveTheme(state);
         String current = null;
         if (state != null) {
             Object rawCurrent = state.get(key);
             if (rawCurrent != null) current = String.valueOf(rawCurrent);
         }
+        int accent = accentSpec != null
+            ? WidgetSupport.resolveColor(accentSpec, theme, theme.primary()) : theme.primary();
+        boolean shadow = theme.textShadow();
         String resolvedOnChange = WidgetSupport.resolveText(onChange, state, player);
 
         for (int i = 0; i < options.size(); i++) {
@@ -191,15 +191,18 @@ public final class RadioWidget implements Widget {
             int iw = itemWidth(i);
             if (iw < 1) continue;
             boolean selected = current != null && current.equalsIgnoreCase(opt.id());
-            int optColor = opt.hasColor() ? opt.colorRgb() : accent;
+            int optColor = opt.colorSpec() != null
+                ? WidgetSupport.resolveColor(opt.colorSpec(), theme, accent) : accent;
             int boxY = iy + (itemHeight - 12) / 2;
 
             if (selected) {
-                WidgetSupport.drawRoundedBox(root, target, atlas, ix, boxY, 12, 12, 0x132838, optColor);
+                int fill = ThemePalette.blend(theme.recess(), optColor, theme.light() ? 0.16d : 0.22d);
+                int sheen = ThemePalette.blend(theme.recess(), optColor, theme.light() ? 0.20d : 0.22d);
+                WidgetSupport.drawThemedBox(root, target, atlas, ix, boxY, 12, 12, fill, optColor, sheen);
                 WidgetSupport.drawIconIfBound(root, target, atlas, "ico_dot", ix + 2, boxY + 2, optColor);
             } else {
-                WidgetSupport.drawRoundedBox(root, target, atlas, ix, boxY, 12, 12,
-                    DialogTheme.SURFACE_RECESS, DialogTheme.BORDER_STRONG);
+                WidgetSupport.drawThemedBox(root, target, atlas, ix, boxY, 12, 12,
+                    theme.recess(), theme.borderStrong(), theme.surfaceAlt());
             }
 
             String labelText = DialogFonts.truncate(
@@ -207,8 +210,8 @@ public final class RadioWidget implements Widget {
             int textY = iy + (itemHeight - 8) / 2;
             if (!labelText.isEmpty() && WidgetSupport.yInBounds(root, target, textY)) {
                 target.drawText(labelText, ix + 17, textY,
-                    selected ? DialogTheme.TEXT_PRIMARY : DialogTheme.TEXT_SECONDARY,
-                    false, true, PixelCanvas.Align.LEFT);
+                    selected ? theme.text() : theme.textSecondary(),
+                    false, shadow, PixelCanvas.Align.LEFT);
             }
 
             String action = WidgetSupport.combineActions("set_state:" + key + "=" + opt.id(), resolvedOnChange);

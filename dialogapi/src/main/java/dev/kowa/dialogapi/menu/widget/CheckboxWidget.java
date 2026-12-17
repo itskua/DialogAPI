@@ -1,6 +1,6 @@
 package dev.kowa.dialogapi.menu.widget;
 
-import dev.kowa.dialogapi.api.DialogTheme;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.DialogFonts;
@@ -16,23 +16,30 @@ public final class CheckboxWidget implements Widget {
     private final String key;
     private final YamlMenu.Val label;
     private final int x, y, width, height;
-    private final int color;
+    private final String colorSpec;
     private final YamlMenu.Val onChange;
     private final YamlMenu.Val tooltip;
     private final YamlMenu.Condition when;
 
     private CheckboxWidget(String key, YamlMenu.Val label, int x, int y, int width, int height,
-                           int color, YamlMenu.Val onChange, YamlMenu.Val tooltip, YamlMenu.Condition when) {
+                           String colorSpec, YamlMenu.Val onChange, YamlMenu.Val tooltip, YamlMenu.Condition when) {
         this.key = key;
         this.label = label;
         this.x = x;
         this.y = y;
         this.width = width;
         this.height = height;
-        this.color = color;
+        this.colorSpec = colorSpec;
         this.onChange = onChange;
         this.tooltip = tooltip;
         this.when = when;
+    }
+
+    private static String colorSpec(Map<?, ?> m, String key) {
+        Object v = m.get(key);
+        if (v == null) return null;
+        String s = String.valueOf(v).trim();
+        return s.isEmpty() ? null : s;
     }
 
     public static CheckboxWidget parse(Map<?, ?> m, int canvasHeight) {
@@ -48,7 +55,7 @@ public final class CheckboxWidget implements Widget {
         int y = WidgetSupport.num(m, "y", 0);
         int width = Math.max(1, WidgetSupport.num(m, "width", 140));
         int height = Math.max(12, WidgetSupport.num(m, "height", 16));
-        int color = WidgetSupport.color(m, "color", DialogTheme.ACCENT_CYAN);
+        String colorSpecRaw = colorSpec(m, "color");
 
         YamlMenu.Val onChange = m.get("on-change") == null
             ? null : WidgetSupport.valStr(WidgetSupport.str(m, "on-change", ""));
@@ -56,7 +63,7 @@ public final class CheckboxWidget implements Widget {
             ? null : WidgetSupport.valStr(WidgetSupport.str(m, "tooltip", ""));
         YamlMenu.Condition when = YamlMenu.Condition.parse(WidgetSupport.str(m, "when", null));
 
-        return new CheckboxWidget(key, label, x, y, width, height, color, onChange, tooltip, when);
+        return new CheckboxWidget(key, label, x, y, width, height, colorSpecRaw, onChange, tooltip, when);
     }
 
     @Override public YamlMenu.Condition when() { return when; }
@@ -64,9 +71,7 @@ public final class CheckboxWidget implements Widget {
     @Override
     public void contributeToAtlas(SpriteAtlas atlas, int baseOffsetY, int canvasWidth, int canvasHeight, ChildHost host) {
         int absBoxY = baseOffsetY + y + (height - 12) / 2;
-        WidgetSupport.registerRoundedBox(atlas, 12, 12, 0x132838, color, 0x1B364C, absBoxY);
-        WidgetSupport.registerRoundedBox(atlas, 12, 12, DialogTheme.SURFACE_RECESS,
-            DialogTheme.BORDER_STRONG, DialogTheme.SURFACE_ALT, absBoxY);
+        WidgetSupport.registerThemedBox(atlas, 12, 12, absBoxY);
         WidgetSupport.registerHitbox(atlas, width, height, baseOffsetY + y);
         WidgetSupport.bindIconYs(atlas, absBoxY + 2);
     }
@@ -74,15 +79,21 @@ public final class CheckboxWidget implements Widget {
     @Override
     public void renderBase(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
                            Map<String, Object> state, Player player, long tick, ChildHost host) {
+        ThemePalette theme = WidgetSupport.resolveTheme(state);
         boolean checked = state != null && WidgetSupport.isTruthy(state.get(key));
+        boolean shadow = theme.textShadow();
+        int color = colorSpec != null
+            ? WidgetSupport.resolveColor(colorSpec, theme, theme.primary()) : theme.primary();
         int boxY = y + (height - 12) / 2;
 
         if (checked) {
-            WidgetSupport.drawRoundedBox(root, target, atlas, x, boxY, 12, 12, 0x132838, color);
+            int fill = ThemePalette.blend(theme.recess(), color, theme.light() ? 0.16d : 0.22d);
+            int sheen = ThemePalette.blend(theme.recess(), color, theme.light() ? 0.20d : 0.22d);
+            WidgetSupport.drawThemedBox(root, target, atlas, x, boxY, 12, 12, fill, color, sheen);
             WidgetSupport.drawIconIfBound(root, target, atlas, "ico_check", x + 2, boxY + 2, color);
         } else {
-            WidgetSupport.drawRoundedBox(root, target, atlas, x, boxY, 12, 12,
-                DialogTheme.SURFACE_RECESS, DialogTheme.BORDER_STRONG);
+            WidgetSupport.drawThemedBox(root, target, atlas, x, boxY, 12, 12,
+                theme.recess(), theme.borderStrong(), theme.surfaceAlt());
         }
 
         if (label != null) {
@@ -91,8 +102,8 @@ public final class CheckboxWidget implements Widget {
             int textY = y + (height - 8) / 2;
             if (!labelText.isEmpty() && WidgetSupport.yInBounds(root, target, textY)) {
                 target.drawText(labelText, x + 17, textY,
-                    checked ? DialogTheme.TEXT_PRIMARY : DialogTheme.TEXT_SECONDARY,
-                    false, true, PixelCanvas.Align.LEFT);
+                    checked ? theme.text() : theme.textSecondary(),
+                    false, shadow, PixelCanvas.Align.LEFT);
             }
         }
 
