@@ -20,6 +20,11 @@ public interface DialogPlatform {
     /** Compiles a canvas into a Paper dialog using the platform's footer-button policy. */
     Dialog compileCanvas(PixelCanvas canvas, boolean hideFooter);
 
+    /** Compiles a canvas into a Paper dialog with pre-resolved child dialogs for dialog_list layouts. */
+    default Dialog compileCanvas(PixelCanvas canvas, boolean hideFooter, List<Dialog> resolvedChildDialogs) {
+        return compileCanvas(canvas, hideFooter);
+    }
+
     /** Shows a dialog to a player. */
     void showDialog(Player player, Dialog dialog);
 

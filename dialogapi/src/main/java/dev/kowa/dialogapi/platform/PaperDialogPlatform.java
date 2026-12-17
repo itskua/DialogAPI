@@ -1,12 +1,16 @@
 package dev.kowa.dialogapi.platform;
 
+import dev.kowa.dialogapi.api.DialogTheme;
 import dev.kowa.dialogapi.api.dialog.DialogButtonSpec;
 import dev.kowa.dialogapi.api.dialog.DialogInputSpec;
+import dev.kowa.dialogapi.api.dialog.DialogTypeSpec;
 import dev.kowa.dialogapi.api.dialog.ItemBodySpec;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.event.player.PlayerCustomClickEvent;
+import io.papermc.paper.registry.RegistryKey;
+import io.papermc.paper.registry.set.RegistrySet;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
@@ -35,6 +39,18 @@ public final class PaperDialogPlatform implements DialogPlatform {
 
     public static final PaperDialogPlatform INSTANCE = new PaperDialogPlatform();
 
+    /** Extra plain-message body width headroom beyond the canvas width in GUI pixels. */
+    public static final int PLAIN_MESSAGE_HEADROOM = DialogTheme.PLAIN_MESSAGE_PADDING;
+
+    /**
+     * Returns the safe DialogScreen plain-message body width for a canvas width: the canvas width
+     * plus {@link #PLAIN_MESSAGE_HEADROOM} GUI pixels (clamped to {@code [1, 1024]}), leaving margin
+     * for Minecraft's internal 8px FocusableTextWidget padding so wrapping and vertical drift cannot occur.
+     */
+    public static int plainMessageWidthFor(int canvasWidth) {
+        return Math.min(1024, Math.max(1, canvasWidth) + PLAIN_MESSAGE_HEADROOM);
+    }
+
     private static final BinaryTagHolder CLOSE_NBT = PixelCanvas.actionTag("close");
 
     private volatile ActionButton hiddenExit;
@@ -44,9 +60,20 @@ public final class PaperDialogPlatform implements DialogPlatform {
 
     @Override
     public Dialog compileCanvas(PixelCanvas canvas, boolean hideFooter) {
+        return compileCanvas(canvas, hideFooter, List.of());
+    }
+
+    @Override
+    public Dialog compileCanvas(PixelCanvas canvas, boolean hideFooter, List<Dialog> resolvedChildDialogs) {
         try {
+            DialogTypeSpec dialogType = canvas.dialogType();
+            boolean includePlainBody = dialogType instanceof DialogTypeSpec.Notice
+                || dialogType instanceof DialogTypeSpec.MultiAction
+                || canvas.hasVisualContent();
             List<DialogBody> bodies = new ArrayList<>();
-            bodies.add(DialogBody.plainMessage(canvas.compile(), Math.min(1024, canvas.width() + 32)));
+            if (includePlainBody) {
+                bodies.add(DialogBody.plainMessage(canvas.compile(), plainMessageWidthFor(canvas.width())));
+            }
             for (ItemBodySpec spec : canvas.itemBodies()) {
                 ItemDialogBody.Builder b = DialogBody.item(spec.item())
                     .showDecorations(spec.showDecorations())
@@ -96,36 +123,78 @@ public final class PaperDialogPlatform implements DialogPlatform {
                 }
             }
 
-            DialogBase.Builder baseBuilder = DialogBase.builder(Component.empty())
+            DialogBase.Builder baseBuilder = DialogBase.builder(canvas.title() == null ? Component.empty() : canvas.title())
                 .canCloseWithEscape(true)
                 .pause(false)
                 .afterAction(DialogBase.DialogAfterAction.NONE)
                 .body(bodies);
+            if (canvas.externalTitle() != null) baseBuilder.externalTitle(canvas.externalTitle());
             if (!inputs.isEmpty()) baseBuilder.inputs(inputs);
             DialogBase base = baseBuilder.build();
 
-            List<DialogButtonSpec> submitSpecs = canvas.submitButtons();
             DialogType type;
-            if (submitSpecs.isEmpty()) {
-                ActionButton exit = hideFooter ? hiddenExit() : visibleExit();
-                type = DialogType.notice(exit);
-            } else {
-                List<ActionButton> actionButtons = new ArrayList<>(submitSpecs.size());
-                for (DialogButtonSpec btn : submitSpecs) {
-                    ActionButton.Builder ab = ActionButton.builder(btn.label())
-                        .width(btn.width())
-                        .action(DialogAction.customClick(PixelCanvas.CLICK_ACTION_KEY, PixelCanvas.actionTag(btn.actionId())));
-                    if (btn.tooltip() != null) ab.tooltip(btn.tooltip());
-                    actionButtons.add(ab.build());
+            if (dialogType instanceof DialogTypeSpec.Confirmation conf) {
+                ActionButton yesBtn = actionButton(conf.yes());
+                ActionButton noBtn = actionButton(conf.no());
+                type = DialogType.confirmation(yesBtn, noBtn);
+            } else if (dialogType instanceof DialogTypeSpec.DialogList list) {
+                List<Dialog> allDialogs = new ArrayList<>();
+                if (resolvedChildDialogs != null) {
+                    for (Dialog dialog : resolvedChildDialogs) if (dialog != null) allDialogs.add(dialog);
                 }
-                if (actionButtons.size() == 1 && hideFooter) {
-                    type = DialogType.notice(actionButtons.get(0));
+                if (list.externalDialogs() != null) {
+                    for (Dialog dialog : list.externalDialogs()) if (dialog != null) allDialogs.add(dialog);
+                }
+                RegistrySet<Dialog> set = RegistrySet.valueSet(RegistryKey.DIALOG, allDialogs);
+                ActionButton exitBtn;
+                if (list.exitLabel() != null) exitBtn = customExit(list.exitLabel(), list.exitWidth());
+                else exitBtn = hideFooter ? hiddenExit() : visibleExit();
+                type = DialogType.dialogList(set)
+                    .columns(list.columns())
+                    .buttonWidth(list.buttonWidth())
+                    .exitAction(exitBtn)
+                    .build();
+            } else if (dialogType instanceof DialogTypeSpec.ServerLinks links) {
+                ActionButton exitBtn;
+                if (links.exitLabel() != null) exitBtn = customExit(links.exitLabel(), links.exitWidth());
+                else exitBtn = hideFooter ? hiddenExit() : visibleExit();
+                type = DialogType.serverLinks(exitBtn, links.columns(), links.buttonWidth());
+            } else if (dialogType instanceof DialogTypeSpec.MultiAction ma) {
+                List<DialogButtonSpec> submitSpecs = canvas.submitButtons();
+                if (submitSpecs.isEmpty()) {
+                    type = DialogType.notice(hideFooter ? hiddenExit() : visibleExit());
                 } else {
-                    MultiActionType.Builder mb = DialogType.multiAction(actionButtons)
-                        .columns(Math.min(actionButtons.size(), 4));
-                    if (!hideFooter) mb.exitAction(visibleExit());
-                    else mb.exitAction(null);
-                    type = mb.build();
+                    List<ActionButton> actionButtons = new ArrayList<>(submitSpecs.size());
+                    for (DialogButtonSpec btn : submitSpecs) actionButtons.add(actionButton(btn));
+                    int cols = ma.columns() > 0 ? ma.columns()
+                        : (canvas.submitColumns() > 0 ? canvas.submitColumns() : Math.min(actionButtons.size(), 4));
+                    ActionButton exitBtn;
+                    if (ma.exitLabel() != null) exitBtn = customExit(ma.exitLabel(), ma.exitWidth());
+                    else if (!hideFooter) exitBtn = visibleExit();
+                    else exitBtn = null;
+                    type = DialogType.multiAction(actionButtons)
+                        .columns(Math.max(1, cols))
+                        .exitAction(exitBtn)
+                        .build();
+                }
+            } else {
+                List<DialogButtonSpec> submitSpecs = canvas.submitButtons();
+                if (submitSpecs.isEmpty()) {
+                    ActionButton exit = hideFooter ? hiddenExit() : visibleExit();
+                    type = DialogType.notice(exit);
+                } else {
+                    List<ActionButton> actionButtons = new ArrayList<>(submitSpecs.size());
+                    for (DialogButtonSpec btn : submitSpecs) actionButtons.add(actionButton(btn));
+                    if (actionButtons.size() == 1 && hideFooter) {
+                        type = DialogType.notice(actionButtons.get(0));
+                    } else {
+                        int cols = canvas.submitColumns() > 0 ? canvas.submitColumns() : Math.min(actionButtons.size(), 4);
+                        MultiActionType.Builder mb = DialogType.multiAction(actionButtons)
+                            .columns(Math.max(1, cols));
+                        if (!hideFooter) mb.exitAction(visibleExit());
+                        else mb.exitAction(null);
+                        type = mb.build();
+                    }
                 }
             }
             return Dialog.create(f -> f.empty().base(base).type(type));
@@ -135,6 +204,21 @@ public final class PaperDialogPlatform implements DialogPlatform {
             if (ex instanceof Error err) throw err;
             throw new IllegalStateException(ex);
         }
+    }
+
+    private static ActionButton actionButton(DialogButtonSpec btn) {
+        ActionButton.Builder ab = ActionButton.builder(btn.label())
+            .width(btn.width())
+            .action(DialogAction.customClick(PixelCanvas.CLICK_ACTION_KEY, PixelCanvas.actionTag(btn.actionId())));
+        if (btn.tooltip() != null) ab.tooltip(btn.tooltip());
+        return ab.build();
+    }
+
+    private static ActionButton customExit(Component label, int width) {
+        return ActionButton.builder(label == null ? Component.empty() : label)
+            .width(width)
+            .action(DialogAction.customClick(PixelCanvas.CLICK_ACTION_KEY, CLOSE_NBT))
+            .build();
     }
 
     private ActionButton hiddenExit() {

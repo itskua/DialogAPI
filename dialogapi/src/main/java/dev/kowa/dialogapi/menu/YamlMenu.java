@@ -2,11 +2,14 @@ package dev.kowa.dialogapi.menu;
 
 import dev.kowa.dialogapi.animation.DialogAnimations;
 import dev.kowa.dialogapi.animation.DialogAnimations.LoopMode;
+import dev.kowa.dialogapi.api.DialogViewport;
 import dev.kowa.dialogapi.api.PlaceholderApiBridge;
 import dev.kowa.dialogapi.api.dialog.DialogButtonSpec;
 import dev.kowa.dialogapi.api.dialog.DialogInputSpec;
+import dev.kowa.dialogapi.api.dialog.DialogTypeSpec;
 import dev.kowa.dialogapi.api.dialog.ItemBodySpec;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
+import dev.kowa.dialogapi.menu.widget.*;
 import dev.kowa.dialogapi.pack.*;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
@@ -239,16 +242,28 @@ public final class YamlMenu {
             return true;
         }
 
+        private static boolean looksNumeric(String s) {
+            int len = s.length();
+            if (len == 0) return false;
+            int i = 0;
+            while (i < len && s.charAt(i) <= ' ') i++;
+            if (i >= len) return false;
+            char c = s.charAt(i);
+            return (c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.';
+        }
+
         private static Double toFiniteDouble(Object v) {
             if (v == null) return null;
             if (v instanceof Number n) {
                 double d = n.doubleValue();
                 return Double.isFinite(d) ? d : null;
             }
-            String s = String.valueOf(v).trim();
-            if (s.isEmpty()) return null;
+            String s = v instanceof String str ? str : String.valueOf(v);
+            if (!looksNumeric(s)) return null;
+            String trimmed = s.trim();
+            if (trimmed.isEmpty()) return null;
             try {
-                double d = Double.parseDouble(s);
+                double d = Double.parseDouble(trimmed);
                 return Double.isFinite(d) ? d : null;
             } catch (NumberFormatException ex) {
                 return null;
@@ -263,18 +278,28 @@ public final class YamlMenu {
         }
 
         private static boolean valuesEqual(Object lhs, Object rhs) {
+            if (lhs instanceof String ls && rhs instanceof String rs) {
+                if (!looksNumeric(ls) || !looksNumeric(rs)) return ls.equalsIgnoreCase(rs);
+            }
+            if (lhs instanceof Number ln && rhs instanceof Number rn) {
+                double a = ln.doubleValue(), b = rn.doubleValue();
+                if (Double.isFinite(a) && Double.isFinite(b)) return Double.compare(a, b) == 0;
+            }
             if (lhs instanceof Boolean b) {
                 String rs;
-                if (rhs instanceof Boolean rb) rs = rb ? "true" : "false";
+                if (rhs instanceof Boolean rb) return b.booleanValue() == rb.booleanValue();
                 else if (rhs instanceof String s) rs = s;
                 else if (rhs == null) rs = "";
                 else rs = String.valueOf(rhs);
-                if (!rs.equalsIgnoreCase("true") && !rs.equalsIgnoreCase("false")) return false;
-                return b.booleanValue() == Boolean.parseBoolean(rs.toLowerCase(Locale.ROOT));
+                if (rs.equalsIgnoreCase("true")) return b.booleanValue();
+                if (rs.equalsIgnoreCase("false")) return !b.booleanValue();
+                return false;
             }
             Double ld = toFiniteDouble(lhs);
-            Double rd = toFiniteDouble(rhs);
-            if (ld != null && rd != null) return Double.compare(ld, rd) == 0;
+            if (ld != null) {
+                Double rd = toFiniteDouble(rhs);
+                if (rd != null) return Double.compare(ld, rd) == 0;
+            }
             return valueToString(lhs).equalsIgnoreCase(valueToString(rhs));
         }
 
@@ -480,7 +505,61 @@ public final class YamlMenu {
     }
 
     /** Pre-parsed static/dynamic value binding eliminating runtime String/regex parsing on hot renders. */
-    public record Val(String raw, String key, boolean dyn, int intVal, boolean boolVal) {
+    public static final class Val {
+        private final String raw;
+        private final String key;
+        private final boolean dyn;
+        private final int intVal;
+        private final boolean boolVal;
+        private final boolean hasPapi;
+        private final String[] literals;
+        private final String[] keys;
+
+        public Val(String raw, String key, boolean dyn, int intVal, boolean boolVal) {
+            this.raw = raw;
+            this.key = key;
+            this.dyn = dyn;
+            this.intVal = intVal;
+            this.boolVal = boolVal;
+            this.hasPapi = raw != null && raw.indexOf('%') >= 0;
+            if (dyn && key == null && raw != null && raw.indexOf('{') >= 0) {
+                int len = raw.length();
+                ArrayList<String> lits = new ArrayList<>(4);
+                ArrayList<String> ks = new ArrayList<>(3);
+                StringBuilder lit = new StringBuilder(len);
+                int i = 0;
+                while (i < len) {
+                    if (raw.charAt(i) == '{') {
+                        int close = raw.indexOf('}', i + 1);
+                        if (close < 0) {
+                            lit.append(raw, i, len);
+                            i = len;
+                            break;
+                        }
+                        lits.add(lit.toString());
+                        lit.setLength(0);
+                        ks.add(raw.substring(i + 1, close));
+                        i = close + 1;
+                    } else {
+                        int next = raw.indexOf('{', i);
+                        if (next < 0) {
+                            lit.append(raw, i, len);
+                            i = len;
+                        } else {
+                            lit.append(raw, i, next);
+                            i = next;
+                        }
+                    }
+                }
+                lits.add(lit.toString());
+                this.literals = lits.toArray(new String[0]);
+                this.keys = ks.toArray(new String[0]);
+            } else {
+                this.literals = null;
+                this.keys = null;
+            }
+        }
+
         static Val of(String raw, int kind, int defInt, boolean defBool) {
             String k = (raw != null && raw.length() > 2 && raw.charAt(0) == '{' && raw.indexOf('}', 1) == raw.length() - 1 && raw.indexOf('{', 1) < 0)
                 ? raw.substring(1, raw.length() - 1) : null;
@@ -490,6 +569,14 @@ public final class YamlMenu {
             if (kind == 2) return new Val(raw, null, false, parseColor(raw, defInt, false), false);
             return new Val(raw, null, false, 0, raw == null || raw.isBlank() ? defBool : Boolean.parseBoolean(raw.trim()));
         }
+
+        public String raw() { return raw; }
+        public String key() { return key; }
+        public boolean dyn() { return dyn; }
+        public int intVal() { return intVal; }
+        public boolean boolVal() { return boolVal; }
+        public boolean hasPapi() { return hasPapi; }
+
         public int asInt(Map<String, Object> st) {
             if (!dyn) return intVal;
             if (key != null && st != null && st.get(key) instanceof Number n) return n.intValue();
@@ -509,7 +596,30 @@ public final class YamlMenu {
         public String asStr(Map<String, Object> st) {
             if (!dyn) return raw;
             if (key != null) { Object v = st == null ? null : st.get(key); return v == null ? "" : String.valueOf(v); }
-            return resolve(raw, st);
+            if (st == null) return raw == null ? "" : raw;
+            String[] lits = this.literals;
+            String[] ks = this.keys;
+            if (lits == null || ks == null) return resolve(raw, st);
+            int n = ks.length;
+            StringBuilder sb = new StringBuilder(raw.length() + 16);
+            for (int i = 0; i < n; i++) {
+                sb.append(lits[i]);
+                Object v = st.get(ks[i]);
+                if (v != null) sb.append(v);
+            }
+            sb.append(lits[n]);
+            return sb.toString();
+        }
+
+        @Override public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof Val other)) return false;
+            return dyn == other.dyn && intVal == other.intVal && boolVal == other.boolVal
+                && Objects.equals(raw, other.raw) && Objects.equals(key, other.key);
+        }
+        @Override public int hashCode() { return Objects.hash(raw, key, dyn, intVal, boolVal); }
+        @Override public String toString() {
+            return "Val[raw=" + raw + ", key=" + key + ", dyn=" + dyn + ", intVal=" + intVal + ", boolVal=" + boolVal + "]";
         }
     }
 
@@ -524,7 +634,7 @@ public final class YamlMenu {
             this(id, cached, displayHeight, false, null, 0, 0, 0, 0, 0, 0, false);
         }
     }
-    public sealed interface Element permits SpriteEl, TextEl, BarEl, HitboxEl, PlayerHeadEl, AtlasSpriteEl, SmoothBarEl, NineSliceEl, RepeatEl { Condition when(); }
+    public sealed interface Element permits SpriteEl, TextEl, BarEl, HitboxEl, PlayerHeadEl, AtlasSpriteEl, SmoothBarEl, NineSliceEl, RepeatEl, WidgetEl { Condition when(); }
     public record SpriteEl(Val sprite, Val x, Val y, Val tint, Condition when,
                            List<String> frames, int[] tintFrames, int frameTicks, LoopMode loop) implements Element {
         public SpriteEl {
@@ -586,6 +696,12 @@ public final class YamlMenu {
             if (columns < 1) throw new IllegalArgumentException("repeat columns must be >= 1: " + columns);
             elements = elements == null ? List.of() : List.copyOf(elements);
         }
+    }
+    public record WidgetEl(Widget widget) implements Element {
+        public WidgetEl {
+            if (widget == null) throw new IllegalArgumentException("Widget must not be null");
+        }
+        @Override public Condition when() { return widget.when(); }
     }
 
     private interface InputDef {
@@ -651,29 +767,67 @@ public final class YamlMenu {
         }
     }
 
+    private record DialogTypeDef(String type, Val title, Val externalTitle, int submitColumns,
+                                 Val exitLabel, int exitWidth, ButtonDef yes, ButtonDef no,
+                                 List<String> dialogs, int buttonWidth) {
+        void apply(PixelCanvas canvas, Map<String, Object> state, Player player) {
+            if (title != null) canvas.setTitle(componentOf(title, state, player));
+            if (externalTitle != null) canvas.setExternalTitle(componentOf(externalTitle, state, player));
+            if (submitColumns > 0) canvas.setSubmitColumns(submitColumns);
+            Component exit = exitLabel == null ? null : componentOf(exitLabel, state, player);
+            switch (type) {
+                case "multi_action" -> canvas.setDialogType(DialogTypeSpec.MultiAction.of(submitColumns, exit, exitWidth));
+                case "confirmation" -> canvas.setDialogType(new DialogTypeSpec.Confirmation(
+                    yes.build(state, player), no.build(state, player)));
+                case "dialog_list" -> canvas.setDialogType(new DialogTypeSpec.DialogList(
+                    dialogs, List.of(), submitColumns, buttonWidth, exit, exitWidth));
+                case "server_links" -> canvas.setDialogType(new DialogTypeSpec.ServerLinks(
+                    submitColumns, buttonWidth, exit, exitWidth));
+                default -> canvas.setDialogType(DialogTypeSpec.Notice.INSTANCE);
+            }
+        }
+    }
+
+    private record BreakpointPlan(int width, int height, boolean hideFooter, Element[] elements,
+                                  List<InputDef> inputDefs, List<ItemBodyDef> itemDefs, List<ButtonDef> buttonDefs,
+                                  DialogTypeDef dialogType) {}
+
     private final String id;
     private final int width, height;
     private final boolean hideFooter;
     private final int refreshTicks;
     private final String permission;
     private final boolean commandOpenable;
+    private final String command;
+    private final List<String> aliases;
+    private final String commandDescription;
     private final Map<String, Object> stateDefaults;
     private final List<InlineSprite> inlineSprites;
     private final Element[] elements;
     private final List<InputDef> inputDefs;
     private final List<ItemBodyDef> itemDefs;
     private final List<ButtonDef> buttonDefs;
+    private final Map<String, BreakpointPlan> breakpoints;
+    private final BreakpointPlan rootPlan;
 
     private YamlMenu(String id, int w, int h, boolean hideFooter, int refreshTicks, String permission, boolean commandOpenable,
+                     String command, List<String> aliases, String commandDescription,
                      Map<String, Object> def, List<InlineSprite> sp, Element[] els,
-                     List<InputDef> inputDefs, List<ItemBodyDef> itemDefs, List<ButtonDef> buttonDefs) {
+                     List<InputDef> inputDefs, List<ItemBodyDef> itemDefs, List<ButtonDef> buttonDefs,
+                     DialogTypeDef rootDialogType, Map<String, BreakpointPlan> breakpoints) {
         this.id = id; this.width = w; this.height = h; this.hideFooter = hideFooter; this.refreshTicks = refreshTicks;
         this.permission = permission; this.commandOpenable = commandOpenable;
+        this.command = command; this.aliases = aliases; this.commandDescription = commandDescription;
         this.stateDefaults = def; this.inlineSprites = sp; this.elements = els;
         this.inputDefs = inputDefs; this.itemDefs = itemDefs; this.buttonDefs = buttonDefs;
+        this.rootPlan = new BreakpointPlan(w, h, hideFooter, els, inputDefs, itemDefs, buttonDefs, rootDialogType);
+        this.breakpoints = breakpoints == null || breakpoints.isEmpty()
+            ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(breakpoints));
     }
 
     public String id() { return id; }
+    public int width() { return width; }
+    public int height() { return height; }
     public boolean hideFooter() { return hideFooter; }
     public int refreshTicks() { return refreshTicks; }
     public String permission() { return permission; }
@@ -681,7 +835,37 @@ public final class YamlMenu {
     public boolean isCommandOpenable() { return commandOpenable; }
     public boolean publicMenu() { return commandOpenable; }
     public boolean isPublic() { return commandOpenable; }
+    public String command() { return command; }
+    public List<String> aliases() { return aliases; }
+    public String commandDescription() { return commandDescription; }
     public Map<String, Object> stateDefaults() { return stateDefaults; }
+    public boolean hasBreakpoints() { return !breakpoints.isEmpty(); }
+    public Set<String> breakpointIds() { return breakpoints.keySet(); }
+    public String dialogType() { return rootPlan.dialogType().type(); }
+
+    private BreakpointPlan planFor(String viewportKey) {
+        if (!breakpoints.isEmpty()) {
+            BreakpointPlan plan = breakpoints.get(viewportKey);
+            if (plan == null) plan = breakpoints.get("compact");
+            if (plan != null) return plan;
+        }
+        return rootPlan;
+    }
+
+    public int widthFor(DialogViewport viewport) {
+        DialogViewport vp = viewport == null ? DialogViewport.defaultViewport() : viewport;
+        return planFor(vp.id()).width();
+    }
+
+    public int heightFor(DialogViewport viewport) {
+        DialogViewport vp = viewport == null ? DialogViewport.defaultViewport() : viewport;
+        return planFor(vp.id()).height();
+    }
+
+    public boolean hideFooterFor(DialogViewport viewport) {
+        DialogViewport vp = viewport == null ? DialogViewport.defaultViewport() : viewport;
+        return planFor(vp.id()).hideFooter();
+    }
 
     public static YamlMenu load(Path file) throws IOException {
         try (Reader r = Files.newBufferedReader(file)) { return load(r, file.getFileName().toString().replaceFirst("\\.ya?ml$", "").toLowerCase(Locale.ROOT)); }
@@ -689,9 +873,41 @@ public final class YamlMenu {
 
     public static YamlMenu load(Reader reader, String fallbackId) {
         YamlConfiguration cfg = YamlConfiguration.loadConfiguration(reader);
-        int mw = cfg.getInt("width", 680), mh = cfg.getInt("height", 340);
-        if (mw < 1 || mw > 992 || mh < 1 || mh > SpriteAtlas.MAX_CANVAS_HEIGHT) throw new IllegalArgumentException("Invalid menu size: " + mw + "x" + mh);
         String rawId = cfg.getString("id", fallbackId), id = (rawId == null || rawId.isBlank()) ? fallbackId : rawId;
+        String menuId = id.toLowerCase(Locale.ROOT);
+
+        Map<String, ConfigurationSection> breakpointSections = new LinkedHashMap<>();
+        ConfigurationSection bpRoot = cfg.getConfigurationSection("breakpoints");
+        if (bpRoot != null) {
+            for (String rawKey : bpRoot.getKeys(false)) {
+                if (rawKey == null) continue;
+                String bpKey = rawKey.trim().toLowerCase(Locale.ROOT);
+                if (bpKey.isEmpty()) continue;
+                ConfigurationSection bpSec = bpRoot.getConfigurationSection(rawKey);
+                if (bpSec == null) {
+                    throw new IllegalArgumentException("Breakpoint '" + rawKey + "' must be a YAML mapping");
+                }
+                breakpointSections.put(bpKey, bpSec);
+            }
+        }
+
+        int mw, mh;
+        Object rootWidthRaw = cfg.get("width");
+        Object rootHeightRaw = cfg.get("height");
+        if (breakpointSections.isEmpty()) {
+            mw = cfg.getInt("width", 680);
+            mh = cfg.getInt("height", 340);
+        } else {
+            String refKey = breakpointSections.containsKey("compact") ? "compact" : breakpointSections.keySet().iterator().next();
+            ConfigurationSection refSec = breakpointSections.get(refKey);
+            int refW = breakpointWidth(refKey, refSec);
+            int refH = breakpointHeight(refKey, refSec);
+            validateBreakpointSize(refKey, refW, refH);
+            mw = rootWidthRaw != null ? cfg.getInt("width", 680) : refW;
+            mh = rootHeightRaw != null ? cfg.getInt("height", 340) : refH;
+        }
+        if (mw < 1 || mw > 992 || mh < 1 || mh > SpriteAtlas.MAX_CANVAS_HEIGHT) throw new IllegalArgumentException("Invalid menu size: " + mw + "x" + mh);
+
         Map<String, Object> defaults = new LinkedHashMap<>();
         ConfigurationSection sec = cfg.getConfigurationSection("state-defaults");
         if (sec != null) for (String k : sec.getKeys(false)) defaults.put(k, sec.get(k));
@@ -753,11 +969,44 @@ public final class YamlMenu {
         Element[] elementArr = elems.toArray(Element[]::new);
         List<InputDef> inputDefs = List.copyOf(parseInputDefs(cfg));
         List<ItemBodyDef> itemDefs = List.copyOf(parseItemDefs(cfg));
-        List<ButtonDef> buttonDefs = List.copyOf(parseButtonDefs(cfg));
+        List<ButtonDef> submitDefs = List.copyOf(parseButtonDefs(cfg, "submit"));
+        List<ButtonDef> buttonsDefs = List.copyOf(parseButtonDefs(cfg, "buttons"));
+        List<ButtonDef> buttonDefs = concatButtonDefs(submitDefs, buttonsDefs);
+        DialogTypeDef rootDialogType = parseDialogTypeDef(cfg, null);
+
+        boolean rootHideFooter = cfg.getBoolean("hide-footer", true);
+        Map<String, BreakpointPlan> breakpoints = new LinkedHashMap<>();
+        for (Map.Entry<String, ConfigurationSection> entry : breakpointSections.entrySet()) {
+            String bpKey = entry.getKey();
+            ConfigurationSection bp = entry.getValue();
+            int bw = breakpointWidth(bpKey, bp);
+            int bh = breakpointHeight(bpKey, bp);
+            validateBreakpointSize(bpKey, bw, bh);
+            boolean bpHideFooter = bp.get("hide-footer") != null ? bp.getBoolean("hide-footer", rootHideFooter) : rootHideFooter;
+            List<Element> bpElems = parseElements(bp.getMapList("elements"), bh, 0);
+            Element[] bpElementArr = bpElems.toArray(Element[]::new);
+            List<InputDef> bpInputs = bp.contains("inputs") ? List.copyOf(parseInputDefs(bp)) : inputDefs;
+            List<ItemBodyDef> bpItems = bp.contains("items") ? List.copyOf(parseItemDefs(bp)) : itemDefs;
+            List<ButtonDef> bpButtons;
+            boolean hasSubmit = bp.contains("submit"), hasButtons = bp.contains("buttons");
+            if (hasSubmit || hasButtons) {
+                List<ButtonDef> bpSubmit = hasSubmit ? parseButtonDefs(bp, "submit") : submitDefs;
+                List<ButtonDef> bpButtonList = hasButtons ? parseButtonDefs(bp, "buttons") : buttonsDefs;
+                bpButtons = concatButtonDefs(bpSubmit, bpButtonList);
+            } else {
+                bpButtons = buttonDefs;
+            }
+            DialogTypeDef bpDialogType = parseDialogTypeDef(bp, cfg);
+            breakpoints.put(bpKey, new BreakpointPlan(bw, bh, bpHideFooter, bpElementArr, bpInputs, bpItems, bpButtons, bpDialogType));
+        }
+
         int rawRefresh = cfg.getInt("refresh-ticks", 0);
         int refresh = rawRefresh > 0 ? Math.max(5, rawRefresh) : 0;
         if (refresh == 0) {
             int minFrameTicks = minAnimatedFrameTicks(elementArr);
+            for (BreakpointPlan plan : breakpoints.values()) {
+                minFrameTicks = Math.min(minFrameTicks, minAnimatedFrameTicks(plan.elements()));
+            }
             if (minFrameTicks != Integer.MAX_VALUE) refresh = Math.max(5, minFrameTicks);
         }
         String rawPermission = cfg.getString("permission", null);
@@ -765,8 +1014,81 @@ public final class YamlMenu {
         boolean commandOpenable = true;
         if (cfg.contains("command-openable")) commandOpenable = cfg.getBoolean("command-openable", true);
         else if (cfg.contains("public")) commandOpenable = cfg.getBoolean("public", true);
-        return new YamlMenu(id.toLowerCase(Locale.ROOT), mw, mh, cfg.getBoolean("hide-footer", true), refresh,
-            permission, commandOpenable, defaults, sprites, elementArr, inputDefs, itemDefs, buttonDefs);
+        String command = normalizeCommandToken(cfg.getString("command", null));
+        List<String> aliases = parseAliases(cfg.get("aliases"), command);
+        String rawCommandDescription = cfg.getString("command-description", null);
+        String commandDescription = rawCommandDescription == null || rawCommandDescription.isBlank()
+            ? "Opens the " + menuId + " DialogAPI menu" : rawCommandDescription.trim();
+        return new YamlMenu(menuId, mw, mh, rootHideFooter, refresh,
+            permission, commandOpenable, command, aliases, commandDescription, defaults, sprites, elementArr,
+            inputDefs, itemDefs, buttonDefs, rootDialogType, breakpoints);
+    }
+
+    private static int breakpointWidth(String key, ConfigurationSection sec) {
+        int def = switch (key) {
+            case "compact" -> 348;
+            case "wide" -> 552;
+            default -> 680;
+        };
+        return sec.getInt("width", def);
+    }
+
+    private static int breakpointHeight(String key, ConfigurationSection sec) {
+        int def = switch (key) {
+            case "compact" -> 224;
+            case "wide" -> 288;
+            default -> 340;
+        };
+        return sec.getInt("height", def);
+    }
+
+    private static void validateBreakpointSize(String key, int w, int h) {
+        if (w < 1 || w > 992 || h < 1 || h > SpriteAtlas.MAX_CANVAS_HEIGHT) {
+            throw new IllegalArgumentException("Invalid breakpoint size for '" + key + "': " + w + "x" + h);
+        }
+    }
+
+    private static List<ButtonDef> concatButtonDefs(List<ButtonDef> first, List<ButtonDef> second) {
+        if (first.isEmpty()) return List.copyOf(second);
+        if (second.isEmpty()) return List.copyOf(first);
+        List<ButtonDef> out = new ArrayList<>(first.size() + second.size());
+        out.addAll(first);
+        out.addAll(second);
+        return List.copyOf(out);
+    }
+
+    private static String normalizeCommandToken(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim();
+        int i = 0;
+        while (i < s.length() && s.charAt(i) == '/') i++;
+        s = s.substring(i).trim();
+        if (s.isEmpty()) return null;
+        return s.toLowerCase(Locale.ROOT);
+    }
+
+    private static List<String> parseAliases(Object raw, String primary) {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        if (raw instanceof Collection<?> col) {
+            for (Object o : col) {
+                if (o != null) parseAliasText(String.valueOf(o), primary, out);
+            }
+        } else if (raw != null) {
+            parseAliasText(String.valueOf(raw), primary, out);
+        }
+        return List.copyOf(out);
+    }
+
+    private static void parseAliasText(String raw, String primary, Set<String> out) {
+        int start = 0;
+        int len = raw.length();
+        for (int i = 0; i <= len; i++) {
+            if (i == len || raw.charAt(i) == ',') {
+                String normalized = normalizeCommandToken(raw.substring(start, i));
+                if (normalized != null && !normalized.equals(primary)) out.add(normalized);
+                start = i + 1;
+            }
+        }
     }
 
     private static List<Element> parseElements(List<Map<?, ?>> list, int mh, int depth) {
@@ -894,6 +1216,34 @@ public final class YamlMenu {
                     elems.add(new RepeatEl(items, count, as, indexAs, columns, dx, dy, offsetX, offsetY,
                         offset, limit, c, childEls));
                 }
+                case "dropdown" -> elems.add(new WidgetEl(DropdownWidget.parse(m, mh)));
+                case "toggle" -> elems.add(new WidgetEl(ToggleWidget.parse(m, mh)));
+                case "stepper" -> elems.add(new WidgetEl(StepperWidget.parse(m, mh)));
+                case "segmented" -> elems.add(new WidgetEl(SegmentedWidget.parse(m, mh)));
+                case "checkbox" -> elems.add(new WidgetEl(CheckboxWidget.parse(m, mh)));
+                case "radio" -> elems.add(new WidgetEl(RadioWidget.parse(m, mh)));
+                case "tabs" -> elems.add(new WidgetEl(TabsWidget.parse(m, mh)));
+                case "accordion" -> {
+                    Object childRaw = m.get("elements");
+                    List<Map<?, ?>> childMaps = new ArrayList<>();
+                    if (childRaw instanceof List<?> childList) {
+                        for (Object o : childList) {
+                            if (o instanceof Map<?, ?> mm) childMaps.add(mm);
+                            else throw new IllegalArgumentException("accordion elements must be maps");
+                        }
+                    } else if (childRaw != null) {
+                        throw new IllegalArgumentException("accordion elements must be a list");
+                    }
+                    List<Element> childEls = parseElements(childMaps, mh, depth + 1);
+                    elems.add(new WidgetEl(AccordionWidget.parse(m, mh, childEls)));
+                }
+                case "pager" -> elems.add(new WidgetEl(PagerWidget.parse(m, mh)));
+                case "modal" -> elems.add(new WidgetEl(ModalWidget.parse(m, mh)));
+                case "toast" -> elems.add(new WidgetEl(ToastWidget.parse(m, mh)));
+                case "item_slot" -> elems.add(new WidgetEl(ItemSlotWidget.parseSlot(m, mh)));
+                case "item_grid" -> {
+                    for (ItemSlotWidget slot : ItemSlotWidget.parseGrid(m, mh)) elems.add(new WidgetEl(slot));
+                }
             }
         }
         return elems;
@@ -905,11 +1255,13 @@ public final class YamlMenu {
             if (el instanceof SpriteEl s && s.animated()) min = Math.min(min, s.frameTicks());
             else if (el instanceof TextEl t && t.animated()) min = Math.min(min, t.frameTicks());
             else if (el instanceof RepeatEl r) min = Math.min(min, minAnimatedFrameTicks(r.elements().toArray(Element[]::new)));
+            else if (el instanceof WidgetEl we && we.widget() instanceof AccordionWidget acc)
+                min = Math.min(min, minAnimatedFrameTicks(acc.children().toArray(Element[]::new)));
         }
         return min;
     }
 
-    private static List<InputDef> parseInputDefs(YamlConfiguration cfg) {
+    private static List<InputDef> parseInputDefs(ConfigurationSection cfg) {
         List<InputDef> defs = new ArrayList<>();
         for (Map<?, ?> m : cfg.getMapList("inputs")) {
             String type = str(m, "type", "").trim().toLowerCase(Locale.ROOT);
@@ -1021,7 +1373,7 @@ public final class YamlMenu {
         return defs;
     }
 
-    private static List<ItemBodyDef> parseItemDefs(YamlConfiguration cfg) {
+    private static List<ItemBodyDef> parseItemDefs(ConfigurationSection cfg) {
         List<ItemBodyDef> defs = new ArrayList<>();
         for (Map<?, ?> m : cfg.getMapList("items")) {
             String rawMaterial = str(m, "material", null);
@@ -1061,23 +1413,121 @@ public final class YamlMenu {
         return defs;
     }
 
-    private static List<ButtonDef> parseButtonDefs(YamlConfiguration cfg) {
+    private static List<ButtonDef> parseButtonDefs(ConfigurationSection cfg, String section) {
         List<ButtonDef> defs = new ArrayList<>();
-        for (String section : List.of("submit", "buttons")) {
-            for (Map<?, ?> m : cfg.getMapList(section)) {
-                Val label = Val.of(str(m, "label", "Submit"), 0, 0, false);
-                int width = num(m, "width", 150);
-                if (width < 1 || width > 1024) throw new IllegalArgumentException("DialogButtonSpec width must be in [1,1024]: " + width);
-                Val action = Val.of(str(m, "action", "submit"), 0, 0, false);
-                if (!action.dyn() && action.raw().trim().isEmpty()) {
-                    throw new IllegalArgumentException("DialogButtonSpec actionId must not be null or blank");
+        for (Map<?, ?> m : cfg.getMapList(section)) {
+            Val label = Val.of(str(m, "label", "Submit"), 0, 0, false);
+            int width = num(m, "width", 150);
+            if (width < 1 || width > 1024) throw new IllegalArgumentException("DialogButtonSpec width must be in [1,1024]: " + width);
+            Val action = Val.of(str(m, "action", "submit"), 0, 0, false);
+            if (!action.dyn() && action.raw().trim().isEmpty()) {
+                throw new IllegalArgumentException("DialogButtonSpec actionId must not be null or blank");
+            }
+            Val tooltip = m.get("tooltip") == null ? null : Val.of(str(m, "tooltip", ""), 0, 0, false);
+            Condition when = Condition.parse(str(m, "when", null));
+            defs.add(new ButtonDef(label, width, action, tooltip, when));
+        }
+        return List.copyOf(defs);
+    }
+
+    private static Object resolveDialogField(ConfigurationSection sec, ConfigurationSection fallback, String key) {
+        if (sec != null && sec.contains(key)) return sec.get(key);
+        if (fallback != null && fallback.contains(key)) return fallback.get(key);
+        return null;
+    }
+
+    private static String normalizeDialogType(Object raw) {
+        if (raw == null) return "notice";
+        String s = String.valueOf(raw).trim().toLowerCase(Locale.ROOT).replace('-', '_');
+        return switch (s) {
+            case "", "notice" -> "notice";
+            case "multi_action" -> "multi_action";
+            case "confirmation", "confirm" -> "confirmation";
+            case "dialog_list" -> "dialog_list";
+            case "server_links" -> "server_links";
+            default -> throw new IllegalArgumentException("Unknown dialog-type: " + raw);
+        };
+    }
+
+    private static int parseDialogInt(Object raw, int def, String field) {
+        if (raw == null) return def;
+        if (raw instanceof Number n) return n.intValue();
+        String s = String.valueOf(raw).trim();
+        if (s.isEmpty()) return def;
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Invalid " + field + ": " + raw);
+        }
+    }
+
+    private static List<String> parseDialogIds(Object raw) {
+        if (raw == null) return List.of();
+        List<String> out = new ArrayList<>();
+        if (raw instanceof Collection<?> col) {
+            for (Object o : col) {
+                if (o == null) continue;
+                String s = String.valueOf(o).trim();
+                if (!s.isEmpty()) out.add(s);
+            }
+        } else {
+            String s = String.valueOf(raw).trim();
+            if (!s.isEmpty()) {
+                for (String part : s.split(",")) {
+                    String p = part.trim();
+                    if (!p.isEmpty()) out.add(p);
                 }
-                Val tooltip = m.get("tooltip") == null ? null : Val.of(str(m, "tooltip", ""), 0, 0, false);
-                Condition when = Condition.parse(str(m, "when", null));
-                defs.add(new ButtonDef(label, width, action, tooltip, when));
             }
         }
-        return defs;
+        return List.copyOf(out);
+    }
+
+    private static ButtonDef parseDialogButton(Object raw, String defaultLabel) {
+        Map<?, ?> m = null;
+        if (raw instanceof ConfigurationSection cs) m = cs.getValues(false);
+        else if (raw instanceof Map<?, ?> map) m = map;
+        if (m == null) {
+            return new ButtonDef(Val.of(defaultLabel, 0, 0, false), 120, Val.of("close", 0, 0, false), null, null);
+        }
+        String label = str(m, "label", defaultLabel);
+        if (label == null || label.isBlank()) label = defaultLabel;
+        int width = num(m, "width", 120);
+        if (width < 1 || width > 1024) throw new IllegalArgumentException("Dialog button width must be in [1,1024]: " + width);
+        Val action = Val.of(str(m, "action", "close"), 0, 0, false);
+        if (!action.dyn() && action.raw().trim().isEmpty()) {
+            throw new IllegalArgumentException("Dialog actionId must not be null or blank");
+        }
+        Val tooltip = m.get("tooltip") == null ? null : Val.of(str(m, "tooltip", ""), 0, 0, false);
+        return new ButtonDef(Val.of(label, 0, 0, false), width, action, tooltip, null);
+    }
+
+    private static DialogTypeDef parseDialogTypeDef(ConfigurationSection sec, ConfigurationSection fallback) {
+        String type = normalizeDialogType(resolveDialogField(sec, fallback, "dialog-type"));
+        boolean columnsAlias = "multi_action".equals(type) || "dialog_list".equals(type) || "server_links".equals(type);
+        Object titleRaw = resolveDialogField(sec, fallback, "title");
+        Val title = titleRaw == null ? null : Val.of(String.valueOf(titleRaw), 0, 0, false);
+        Object externalTitleRaw = resolveDialogField(sec, fallback, "external-title");
+        Val externalTitle = externalTitleRaw == null ? null : Val.of(String.valueOf(externalTitleRaw), 0, 0, false);
+        int defaultColumns = "dialog_list".equals(type) || "server_links".equals(type) ? 2 : 0;
+        Object columnsRaw = resolveDialogField(sec, fallback, "submit-columns");
+        if (columnsRaw == null && columnsAlias) columnsRaw = resolveDialogField(sec, fallback, "columns");
+        int submitColumns = columnsRaw == null ? defaultColumns : parseDialogInt(columnsRaw, defaultColumns, "submit-columns");
+        if (submitColumns < 0) throw new IllegalArgumentException("Invalid submit-columns: " + submitColumns);
+        Object exitLabelRaw = resolveDialogField(sec, fallback, "exit-label");
+        Val exitLabel = exitLabelRaw == null ? null : Val.of(String.valueOf(exitLabelRaw), 0, 0, false);
+        int exitWidth = parseDialogInt(resolveDialogField(sec, fallback, "exit-width"), 90, "exit-width");
+        int buttonWidth = parseDialogInt(resolveDialogField(sec, fallback, "button-width"), 150, "button-width");
+        Object yesRaw = resolveDialogField(sec, fallback, "yes");
+        if (yesRaw == null) yesRaw = resolveDialogField(sec, fallback, "true");
+        if (yesRaw == null) yesRaw = resolveDialogField(sec, fallback, "confirm");
+        Object noRaw = resolveDialogField(sec, fallback, "no");
+        if (noRaw == null) noRaw = resolveDialogField(sec, fallback, "false");
+        if (noRaw == null) noRaw = resolveDialogField(sec, fallback, "cancel");
+        ButtonDef yes = parseDialogButton(yesRaw, "Yes");
+        ButtonDef no = parseDialogButton(noRaw, "No");
+        List<String> dialogs = parseDialogIds(resolveDialogField(sec, fallback, "dialogs"));
+        return new DialogTypeDef(type, title, externalTitle, submitColumns, exitLabel, exitWidth,
+            yes, no, dialogs, buttonWidth);
     }
 
     private static int parseInlineDisplayHeight(Map<?, ?> m, int baseHeight) {
@@ -1152,6 +1602,7 @@ public final class YamlMenu {
     }
 
     private static String applyPapi(String text, Player player) {
+        if (text == null || text.indexOf('%') < 0) return text;
         return PlaceholderApiBridge.resolve(player, text);
     }
 
@@ -1170,11 +1621,19 @@ public final class YamlMenu {
 
     private static Component parseMultilineComponent(String text) {
         if (text == null || text.isEmpty()) return null;
-        String normalized = text.replace("\r\n", "\n").replace('\r', '\n');
-        if (normalized.indexOf('\n') < 0) return Component.text(normalized);
-        String[] lines = normalized.split("\n", -1);
-        Component out = Component.text(lines[0]);
-        for (int i = 1; i < lines.length; i++) out = out.append(Component.newline()).append(Component.text(lines[i]));
+        String normalized = text.indexOf('\r') >= 0 ? text.replace("\r\n", "\n").replace('\r', '\n') : text;
+        int firstNl = normalized.indexOf('\n');
+        if (firstNl < 0) return Component.text(normalized);
+        Component out = Component.text(normalized.substring(0, firstNl));
+        int start = firstNl + 1;
+        int len = normalized.length();
+        while (true) {
+            int nl = normalized.indexOf('\n', start);
+            String line = nl < 0 ? normalized.substring(start) : normalized.substring(start, nl);
+            out = out.append(Component.newline()).append(Component.text(line));
+            if (nl < 0) break;
+            start = nl + 1;
+        }
         return out;
     }
 
@@ -1317,7 +1776,9 @@ public final class YamlMenu {
         for (InlineSprite sp : inlineSprites) {
             if (sp.id().isEmpty() || sp.nineSlice() || atlas.getOrNull(sp.id()) != null) continue;
             if (sp.displayHeight() > 0) atlas.registerStandaloneScaled(sp.id(), sp.cached(), sp.displayHeight());
-            else atlas.registerStandalone(sp.id(), sp.cached());
+            else if (sp.cached().image().getWidth() <= 24 && sp.cached().image().getHeight() <= 24) {
+                atlas.registerIcon(sp.id(), sp.cached().image());
+            } else atlas.registerStandalone(sp.id(), sp.cached());
         }
         for (InlineSprite sp : inlineSprites) {
             if (sp.id().isEmpty() || !sp.nineSlice()) continue;
@@ -1338,7 +1799,10 @@ public final class YamlMenu {
                 atlas.registerNineSlice(sp.id(), base, sp.borderL(), sp.borderT(), sp.borderR(), sp.borderB());
             }
         }
-        for (Element el : elements) contributeElement(atlas, el, 0);
+        for (Element el : elements) contributeElement(atlas, el, 0, 0, width, height);
+        for (BreakpointPlan plan : breakpoints.values()) {
+            for (Element el : plan.elements()) contributeElement(atlas, el, 0, 0, plan.width(), plan.height());
+        }
     }
 
     private static int clampInt(long value, int min, int max) {
@@ -1347,7 +1811,7 @@ public final class YamlMenu {
         return (int) value;
     }
 
-    private void contributeElement(SpriteAtlas atlas, Element el, int baseOffsetY) {
+    private void contributeElement(SpriteAtlas atlas, Element el, int baseOffsetX, int baseOffsetY, int planWidth, int planHeight) {
         if (el == null) return;
         int maxBound = SpriteAtlas.MAX_CANVAS_HEIGHT - 1;
         switch (el) {
@@ -1394,12 +1858,12 @@ public final class YamlMenu {
                         }
                     } else {
                         int minY = clampInt(rawY0, 0, maxBound);
-                        int maxY = clampInt((long) baseOffsetY + (long) height - 1L, 0, maxBound);
+                        int maxY = clampInt((long) baseOffsetY + (long) planHeight - 1L, 0, maxBound);
                         if (minY <= maxY) atlas.registerIconYRange(minY, maxY);
                     }
                 } else {
                     int minY = clampInt(baseOffsetY, 0, maxBound);
-                    int maxY = clampInt((long) baseOffsetY + (long) Math.max(0, height - 1), 0, maxBound);
+                    int maxY = clampInt((long) baseOffsetY + (long) Math.max(0, planHeight - 1), 0, maxBound);
                     if (minY <= maxY) atlas.registerIconYRange(minY, maxY);
                 }
             }
@@ -1413,11 +1877,11 @@ public final class YamlMenu {
                         maxY = Math.min((long) maxBound, y0 + (long) h - 1L);
                     } else {
                         minY = y0;
-                        maxY = Math.min((long) maxBound, (long) baseOffsetY + (long) height - 1L);
+                        maxY = Math.min((long) maxBound, (long) baseOffsetY + (long) planHeight - 1L);
                     }
                 } else {
                     minY = baseOffsetY;
-                    maxY = Math.min((long) maxBound, (long) baseOffsetY + (long) height - 1L);
+                    maxY = Math.min((long) maxBound, (long) baseOffsetY + (long) planHeight - 1L);
                 }
                 long clampedMin = Math.max(0L, minY);
                 long clampedMax = Math.min((long) maxBound, maxY);
@@ -1445,11 +1909,22 @@ public final class YamlMenu {
             case TextEl ignored -> {}
             case PlayerHeadEl ignored -> {}
             case AtlasSpriteEl ignored -> {}
-            case RepeatEl r -> contributeRepeat(atlas, r, baseOffsetY);
+            case RepeatEl r -> contributeRepeat(atlas, r, baseOffsetX, baseOffsetY, planWidth, planHeight);
+            case WidgetEl we -> we.widget().contributeToAtlas(atlas, baseOffsetX, baseOffsetY, planWidth, planHeight,
+                new Widget.ChildHost() {
+                    @Override public void contribute(SpriteAtlas childAtlas, Element child, int childOffsetY, int childPlanHeight) {
+                        contributeElement(childAtlas, child, baseOffsetX, childOffsetY, planWidth, childPlanHeight);
+                    }
+                    @Override public void contribute(SpriteAtlas childAtlas, Element child, int childOffsetX, int childOffsetY, int childPlanHeight) {
+                        contributeElement(childAtlas, child, childOffsetX, childOffsetY, planWidth, childPlanHeight);
+                    }
+                    @Override public void render(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas childAtlas,
+                                                 Map<String, Object> state, Player player, long tick, Element element) {}
+                });
         }
     }
 
-    private void contributeRepeat(SpriteAtlas atlas, RepeatEl r, int baseOffsetY) {
+    private void contributeRepeat(SpriteAtlas atlas, RepeatEl r, int baseOffsetX, int baseOffsetY, int planWidth, int planHeight) {
         int limit = -1;
         if (r.limit() != null && !r.limit().dyn() && r.limit().intVal() > 0) {
             limit = Math.min(r.limit().intVal(), MAX_REPEAT_ITEMS);
@@ -1471,15 +1946,19 @@ public final class YamlMenu {
             for (int row = 0; row < rows; row++) {
                 long rawShift = (long) baseOffsetY + (long) r.offsetY() + (long) row * (long) r.dy();
                 if (rawShift < -SpriteAtlas.MAX_CANVAS_HEIGHT || rawShift >= SpriteAtlas.MAX_CANVAS_HEIGHT) {
-                    if (r.dy() > 0 && rawShift >= height) break;
+                    if (r.dy() > 0 && rawShift >= planHeight) break;
                     continue;
                 }
                 int shiftY = (int) rawShift;
-                if (shiftY < 0 || shiftY >= height) {
-                    if (r.dy() > 0 && shiftY >= height) break;
+                if (shiftY < 0 || shiftY >= planHeight) {
+                    if (r.dy() > 0 && shiftY >= planHeight) break;
                     continue;
                 }
-                for (Element child : r.elements()) contributeElement(atlas, child, shiftY);
+                int colsInRow = Math.min(columns, slots - row * columns);
+                for (int col = 0; col < colsInRow; col++) {
+                    int shiftX = baseOffsetX + r.offsetX() + col * r.dx();
+                    for (Element child : r.elements()) contributeElement(atlas, child, shiftX, shiftY, planWidth, planHeight);
+                }
             }
         } else if (r.dy() > 0) {
             long startShift = (long) baseOffsetY + (long) r.offsetY();
@@ -1488,17 +1967,23 @@ public final class YamlMenu {
             for (int i = 0; i < maxRows; i++) {
                 long row = firstRow + i;
                 long rawShift = startShift + row * (long) r.dy();
-                if (rawShift >= height) break;
+                if (rawShift >= planHeight) break;
                 if (rawShift < 0) continue;
                 int shiftY = (int) rawShift;
-                if (shiftY < 0 || shiftY >= height) continue;
-                for (Element child : r.elements()) contributeElement(atlas, child, shiftY);
+                if (shiftY < 0 || shiftY >= planHeight) continue;
+                for (int col = 0; col < columns; col++) {
+                    int shiftX = baseOffsetX + r.offsetX() + col * r.dx();
+                    for (Element child : r.elements()) contributeElement(atlas, child, shiftX, shiftY, planWidth, planHeight);
+                }
             }
         } else {
             long rawShift = (long) baseOffsetY + (long) r.offsetY();
-            if (rawShift >= 0 && rawShift < height) {
+            if (rawShift >= 0 && rawShift < planHeight) {
                 int shiftY = (int) rawShift;
-                for (Element child : r.elements()) contributeElement(atlas, child, shiftY);
+                for (int col = 0; col < columns; col++) {
+                    int shiftX = baseOffsetX + r.offsetX() + col * r.dx();
+                    for (Element child : r.elements()) contributeElement(atlas, child, shiftX, shiftY, planWidth, planHeight);
+                }
             }
         }
     }
@@ -1507,26 +1992,137 @@ public final class YamlMenu {
         return render(atlas, state, null);
     }
 
+    private static String viewportKeyOf(Map<String, Object> state) {
+        Object raw = state == null ? null : state.get("viewport");
+        if (raw == null) return DialogViewport.defaultViewport().id();
+        if (raw instanceof DialogViewport vp) return vp.id();
+        String s = String.valueOf(raw).trim();
+        if (s.isEmpty()) return DialogViewport.defaultViewport().id();
+        return s.toLowerCase(Locale.ROOT);
+    }
+
     public PixelCanvas render(SpriteAtlas atlas, Map<String, Object> state, Player player) {
-        PixelCanvas c = new PixelCanvas(atlas, width, height);
-        long tick = state != null && state.get("tick") instanceof Number n ? n.longValue() : 0L;
+        String vpKey = viewportKeyOf(state);
+        BreakpointPlan plan = planFor(vpKey);
+        Map<String, Object> effectiveState = state != null && state.containsKey("viewport")
+            ? state : new ViewportStateOverlay(state, vpKey);
+        PixelCanvas c = new PixelCanvas(atlas, plan.width(), plan.height());
+        plan.dialogType().apply(c, effectiveState, player);
+        long tick = effectiveState.get("tick") instanceof Number n ? n.longValue() : 0L;
         PixelCanvas.SubCanvas rootView = c.subCanvas(0, 0);
-        for (Element el : elements) {
-            renderElement(c, rootView, atlas, state, player, tick, el);
+        RenderHost renderHost = new RenderHost();
+        for (Element el : plan.elements()) {
+            renderElement(c, rootView, atlas, effectiveState, player, tick, el, renderHost);
         }
-        for (InputDef def : inputDefs) {
-            if (def.when() != null && !def.when().test(state, player)) continue;
-            c.addInput(def.build(state, player));
+        List<PendingOverlay> overlays = renderHost.takeOverlays();
+        if (overlays != null && !overlays.isEmpty()) {
+            if (overlays.size() > 1) {
+                overlays.sort(Comparator.comparingInt(o -> o.widget().overlayPriority()));
+            }
+            for (PendingOverlay ov : overlays) {
+                ov.widget().renderOverlay(c, ov.target(), atlas, ov.state(), player, tick, renderHost);
+            }
         }
-        for (ItemBodyDef def : itemDefs) {
-            if (def.when() != null && !def.when().test(state, player)) continue;
-            c.addItemBody(def.build(state, player));
+        for (InputDef def : plan.inputDefs()) {
+            if (def.when() != null && !def.when().test(effectiveState, player)) continue;
+            c.addInput(def.build(effectiveState, player));
         }
-        for (ButtonDef def : buttonDefs) {
-            if (def.when() != null && !def.when().test(state, player)) continue;
-            c.addSubmitButton(def.build(state, player));
+        for (ItemBodyDef def : plan.itemDefs()) {
+            if (def.when() != null && !def.when().test(effectiveState, player)) continue;
+            c.addItemBody(def.build(effectiveState, player));
+        }
+        for (ButtonDef def : plan.buttonDefs()) {
+            if (def.when() != null && !def.when().test(effectiveState, player)) continue;
+            c.addSubmitButton(def.build(effectiveState, player));
         }
         return c;
+    }
+
+    /** Zero-copy state overlay injecting the resolved {@code viewport} key during YAML rendering. */
+    private static final class ViewportStateOverlay extends AbstractMap<String, Object> {
+        private final Map<String, Object> delegate;
+        private final String viewport;
+
+        ViewportStateOverlay(Map<String, Object> delegate, String viewport) {
+            this.delegate = delegate;
+            this.viewport = viewport;
+        }
+
+        @Override public Object get(Object key) {
+            if ("viewport".equals(key)) return viewport;
+            return delegate == null ? null : delegate.get(key);
+        }
+
+        @Override public boolean containsKey(Object key) {
+            if ("viewport".equals(key)) return true;
+            return delegate != null && delegate.containsKey(key);
+        }
+
+        @Override public int size() {
+            return (delegate == null ? 0 : delegate.size()) + 1;
+        }
+
+        @Override public Set<Map.Entry<String, Object>> entrySet() {
+            LinkedHashMap<String, Object> copy = new LinkedHashMap<>();
+            if (delegate != null) copy.putAll(delegate);
+            copy.put("viewport", viewport);
+            return Collections.unmodifiableMap(copy).entrySet();
+        }
+    }
+
+    /** Zero-copy repeat-slot scope resolving {@code as}, {@code index-as} and {@code as.sub} bindings on demand. */
+    private static final class RepeatScope extends AbstractMap<String, Object> {
+        private final Map<String, Object> parent;
+        private final String asKey;
+        private final Object itemVal;
+        private final String indexKey;
+        private final Object indexVal;
+        private final Map<?, ?> itemMap;
+
+        RepeatScope(Map<String, Object> parent, String asKey, Object itemVal, String indexKey, Object indexVal) {
+            this.parent = parent;
+            this.asKey = asKey;
+            this.itemVal = itemVal;
+            this.indexKey = indexKey;
+            this.indexVal = indexVal;
+            this.itemMap = itemVal instanceof Map<?, ?> m ? m : null;
+        }
+
+        @Override public Object get(Object key) {
+            if (key instanceof String sk) {
+                if (itemMap != null && sk.length() > asKey.length() && sk.charAt(asKey.length()) == '.'
+                    && sk.startsWith(asKey)) {
+                    String sub = sk.substring(asKey.length() + 1);
+                    if (itemMap.containsKey(sub)) return itemMap.get(sub);
+                }
+                if (indexKey.equals(sk)) return indexVal;
+                if (asKey.equals(sk)) return itemVal;
+            }
+            return parent == null ? null : parent.get(key);
+        }
+
+        @Override public boolean containsKey(Object key) {
+            if (key instanceof String sk) {
+                if (itemMap != null && sk.length() > asKey.length() && sk.charAt(asKey.length()) == '.'
+                    && sk.startsWith(asKey) && itemMap.containsKey(sk.substring(asKey.length() + 1))) return true;
+                if (indexKey.equals(sk) || asKey.equals(sk)) return true;
+            }
+            return parent != null && parent.containsKey(key);
+        }
+
+        @Override public Set<Map.Entry<String, Object>> entrySet() {
+            LinkedHashMap<String, Object> out = new LinkedHashMap<>();
+            if (parent != null) out.putAll(parent);
+            out.put(asKey, itemVal);
+            out.put(indexKey, indexVal);
+            if (itemMap != null) {
+                String prefix = asKey + ".";
+                for (Map.Entry<?, ?> entry : itemMap.entrySet()) {
+                    if (entry.getKey() != null) out.put(prefix + entry.getKey(), entry.getValue());
+                }
+            }
+            return Collections.unmodifiableMap(out).entrySet();
+        }
     }
 
     private static boolean yInBounds(PixelCanvas root, PixelCanvas.SubCanvas target, int y) {
@@ -1534,8 +2130,33 @@ public final class YamlMenu {
         return ty >= 0 && ty < root.height();
     }
 
+    private record PendingOverlay(Widget widget, PixelCanvas.SubCanvas target, Map<String, Object> state) {}
+
+    private final class RenderHost implements Widget.ChildHost {
+        private List<PendingOverlay> overlays;
+
+        void addOverlay(Widget widget, PixelCanvas.SubCanvas target, Map<String, Object> state) {
+            if (overlays == null) overlays = new ArrayList<>(2);
+            overlays.add(new PendingOverlay(widget, target, state));
+        }
+
+        List<PendingOverlay> takeOverlays() {
+            List<PendingOverlay> out = overlays;
+            overlays = null;
+            return out;
+        }
+
+        @Override public void contribute(SpriteAtlas atlas, Element element, int baseOffsetY, int planHeight) {}
+
+        @Override public void render(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
+                                     Map<String, Object> state, Player player, long tick, Element element) {
+            renderElement(root, target, atlas, state, player, tick, element, this);
+        }
+    }
+
     private void renderElement(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
-                               Map<String, Object> state, Player player, long tick, Element el) {
+                               Map<String, Object> state, Player player, long tick, Element el,
+                               Widget.ChildHost renderHost) {
         if (el == null) return;
         if (el.when() != null && !el.when().test(state, player)) return;
         switch (el) {
@@ -1649,12 +2270,18 @@ public final class YamlMenu {
                 if (!atlasStr.isEmpty()) target.drawAtlasSprite(Key.key(atlasStr), spriteKey, ax, ay);
                 else target.drawAtlasSprite(spriteKey, ax, ay);
             }
-            case RepeatEl r -> renderRepeat(root, target, atlas, state, player, tick, r);
+            case RepeatEl r -> renderRepeat(root, target, atlas, state, player, tick, r, renderHost);
+            case WidgetEl we -> {
+                Widget w = we.widget();
+                w.renderBase(root, target, atlas, state, player, tick, renderHost);
+                if (w.hasOverlay() && renderHost instanceof RenderHost rh) rh.addOverlay(w, target, state);
+            }
         }
     }
 
     private void renderRepeat(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
-                              Map<String, Object> state, Player player, long tick, RepeatEl r) {
+                              Map<String, Object> state, Player player, long tick, RepeatEl r,
+                              Widget.ChildHost renderHost) {
         Map<String, Object> safeState = state != null ? state : Map.of();
         int start = Math.max(0, r.offset() == null ? 0 : r.offset().asInt(safeState));
         int limitValue = r.limit() == null ? MAX_REPEAT_ITEMS : r.limit().asInt(safeState);
@@ -1683,17 +2310,10 @@ public final class YamlMenu {
             if (rawShiftY < Integer.MIN_VALUE || rawShiftY > Integer.MAX_VALUE) continue;
             int shiftX = (int) rawShiftX;
             int shiftY = (int) rawShiftY;
-            Map<String, Object> childState = new LinkedHashMap<>(safeState);
-            childState.put(r.as(), item);
-            childState.put(r.indexAs(), idx);
-            if (item instanceof Map<?, ?> map) {
-                for (Map.Entry<?, ?> entry : map.entrySet()) {
-                    if (entry.getKey() != null) childState.put(r.as() + "." + entry.getKey(), entry.getValue());
-                }
-            }
+            Map<String, Object> childState = new RepeatScope(safeState, r.as(), item, r.indexAs(), idx);
             PixelCanvas.SubCanvas childTarget = target.subCanvas(shiftX, shiftY);
             for (Element child : r.elements()) {
-                renderElement(root, childTarget, atlas, childState, player, tick, child);
+                renderElement(root, childTarget, atlas, childState, player, tick, child, renderHost);
             }
         }
     }
@@ -1717,9 +2337,14 @@ public final class YamlMenu {
 
     private static void appendCommaSplit(String raw, List<Object> out) {
         if (raw == null || raw.isEmpty()) return;
-        for (String part : raw.split(",", -1)) {
-            String trimmed = part.trim();
-            if (!trimmed.isEmpty()) out.add(trimmed);
+        int len = raw.length();
+        int start = 0;
+        for (int i = 0; i <= len; i++) {
+            if (i == len || raw.charAt(i) == ',') {
+                String trimmed = raw.substring(start, i).trim();
+                if (!trimmed.isEmpty()) out.add(trimmed);
+                start = i + 1;
+            }
         }
     }
 
@@ -1749,7 +2374,12 @@ public final class YamlMenu {
 
     public static String resolve(String expr, Map<String, Object> st) {
         if (expr == null || st == null || expr.indexOf('{') < 0) return expr == null ? "" : expr;
-        StringBuilder sb = new StringBuilder(expr.length() + 16);
+        int len = expr.length();
+        if (len > 2 && expr.charAt(0) == '{' && expr.indexOf('}', 1) == len - 1 && expr.indexOf('{', 1) < 0) {
+            Object v = st.get(expr.substring(1, len - 1));
+            return v == null ? "" : String.valueOf(v);
+        }
+        StringBuilder sb = new StringBuilder(len + 16);
         for (int i = 0; i < expr.length(); ) {
             int o = expr.indexOf('{', i);
             if (o < 0) { sb.append(expr, i, expr.length()); break; }

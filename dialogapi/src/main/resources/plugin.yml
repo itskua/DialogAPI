@@ -7,8 +7,8 @@ softdepend: [Nexo, PlaceholderAPI]
 description: Reusable ultra-fast Paper 1.21.11-26.4 Dialog UI Engine, declarative YAML menus, and unified multi-version resource pack host.
 commands:
   dialogapi:
-    description: Manage DialogAPI menus, resource packs, and performance metrics
-    usage: /dialogapi <open|list|reload|pack|perf>
+    description: Manage DialogAPI menus, resource packs, viewport layout, and performance metrics
+    usage: /dialogapi <open|view|debug|list|reload|pack|perf>
     aliases: [dapi]
     permission: dialogapi.use
 permissions:

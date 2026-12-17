@@ -34,6 +34,8 @@ public final class PixelCanvas {
     private static final ConcurrentHashMap<String, ClickEvent> CLICK_CACHE = new ConcurrentHashMap<>(128);
     private static final ConcurrentHashMap<Integer, TextColor> COLOR_CACHE = new ConcurrentHashMap<>(256);
     private static final ConcurrentHashMap<Long, Style> COLOR_Y_STYLE_CACHE = new ConcurrentHashMap<>(512);
+    private static final ConcurrentHashMap<Long, Style> TEXT_STYLE_CACHE = new ConcurrentHashMap<>(256);
+    private static final int MAX_TEXT_STYLE_CACHE = 4096;
     static { for (int y = 0; y < SpriteAtlas.MAX_CANVAS_HEIGHT; y++) PLAIN_Y_STYLES[y] = Style.style().font(SpriteAtlas.spriteFontKey(y)).build(); }
 
     public record SpriteDraw(SpriteAtlas.Sprite sprite, int x, int y, int tintRgb) {}
@@ -90,6 +92,12 @@ public final class PixelCanvas {
     private final List<DialogInputSpec> inputs = new ArrayList<>(8);
     private final List<ItemBodySpec> itemBodies = new ArrayList<>(4);
     private final List<DialogButtonSpec> submitButtons = new ArrayList<>(4);
+    private DialogTypeSpec dialogType = DialogTypeSpec.Notice.INSTANCE;
+    private Component title = Component.empty();
+    private Component externalTitle = null;
+    private int submitColumns = 0;
+    private boolean debugWireframe = false;
+    private Component cachedCompiled;
 
     public PixelCanvas(SpriteAtlas atlas, int width, int height) {
         if (atlas == null || width <= 0 || width > 992 || height <= 0 || height > SpriteAtlas.MAX_CANVAS_HEIGHT) throw new IllegalArgumentException("Invalid canvas size");
@@ -105,6 +113,7 @@ public final class PixelCanvas {
         checkY(y);
         if (s == null || !atlas.isBoundAtY(s, y)) throw new IllegalArgumentException("Unbound sprite at y=" + y);
         spriteDraws.add(new SpriteDraw(s, x, y, tintRgb & 0xFFFFFF));
+        cachedCompiled = null;
     }
 
     public void drawBar(int x, int y, int filled, int rgb) { drawBar(x, y, filled, 10, rgb); }
@@ -268,12 +277,12 @@ public final class PixelCanvas {
 
     public void drawText(String text, int x, int y, int rgb, boolean bold, boolean shadow, Align align) {
         checkY(y); String norm = DialogFonts.normalizeText(text);
-        if (!norm.isEmpty()) textDraws.add(new TextDraw(norm, alignX(x, DialogFonts.measure(norm, bold), align), y, rgb & 0xFFFFFF, false, bold, shadow));
+        if (!norm.isEmpty()) { textDraws.add(new TextDraw(norm, alignX(x, DialogFonts.measure(norm, bold), align), y, rgb & 0xFFFFFF, false, bold, shadow)); cachedCompiled = null; }
     }
 
     public void drawMicro(String text, int x, int y, int rgb, boolean shadow, Align align) {
         checkY(y); String norm = DialogFonts.normalizeMicroText(text);
-        if (!norm.isEmpty()) textDraws.add(new TextDraw(norm, alignX(x, DialogFonts.measureMicro(norm), align), y, rgb & 0xFFFFFF, true, false, shadow));
+        if (!norm.isEmpty()) { textDraws.add(new TextDraw(norm, alignX(x, DialogFonts.measureMicro(norm), align), y, rgb & 0xFFFFFF, true, false, shadow)); cachedCompiled = null; }
     }
 
     /** Wraps ASCII text to {@code maxWidth} and draws up to {@code maxLines} lines; returns lines drawn. */
@@ -374,6 +383,7 @@ public final class PixelCanvas {
     private void addObject(ObjectContents contents, int x, int y, String sigTag) {
         ObjectComponent component = Component.object(contents);
         objectDraws.add(new ObjectDraw(component, x, y, sigTag));
+        cachedCompiled = null;
     }
 
     private static String playerHeadSigTag(Player player, PlayerProfile profile, boolean hat, PlayerHeadObjectContents contents) {
@@ -414,6 +424,7 @@ public final class PixelCanvas {
         hitRegions.add(new HitRegion(s, actionId, x, y, s.width(), s.height(), tooltip));
         HoverEvent<?> hover = tooltip != null ? HoverEvent.showText(tooltip) : null;
         hitEntries.add(new HitEntry(s, new HitClick.Custom(actionId), hover, x, y, s.width(), s.height(), hoverTag(hover)));
+        cachedCompiled = null;
     }
 
     public void addItemHitbox(SpriteAtlas.Sprite s, int x, int y, String actionId, ItemStack hoverItem) {
@@ -424,6 +435,7 @@ public final class PixelCanvas {
         HoverEvent<HoverEvent.ShowItem> hover = itemHoverEvent(hoverItem);
         hitRegions.add(new HitRegion(s, actionId, x, y, s.width(), s.height(), null));
         hitEntries.add(new HitEntry(s, new HitClick.Custom(actionId), hover, x, y, s.width(), s.height(), hoverTag(hover)));
+        cachedCompiled = null;
     }
 
     public void addUrlHitbox(SpriteAtlas.Sprite s, int x, int y, String url, Component tooltip) {
@@ -432,6 +444,7 @@ public final class PixelCanvas {
         HitClick click = new HitClick.OpenUrl(url);
         HoverEvent<?> hover = tooltip != null ? HoverEvent.showText(tooltip) : null;
         hitEntries.add(new HitEntry(s, click, hover, x, y, s.width(), s.height(), hoverTag(hover)));
+        cachedCompiled = null;
     }
 
     public void addCopyHitbox(SpriteAtlas.Sprite s, int x, int y, String copyText, Component tooltip) {
@@ -440,6 +453,7 @@ public final class PixelCanvas {
         HitClick click = new HitClick.CopyToClipboard(copyText);
         HoverEvent<?> hover = tooltip != null ? HoverEvent.showText(tooltip) : null;
         hitEntries.add(new HitEntry(s, click, hover, x, y, s.width(), s.height(), hoverTag(hover)));
+        cachedCompiled = null;
     }
 
     public void addSuggestHitbox(SpriteAtlas.Sprite s, int x, int y, String command, Component tooltip) {
@@ -448,12 +462,14 @@ public final class PixelCanvas {
         HitClick click = new HitClick.SuggestCommand(command);
         HoverEvent<?> hover = tooltip != null ? HoverEvent.showText(tooltip) : null;
         hitEntries.add(new HitEntry(s, click, hover, x, y, s.width(), s.height(), hoverTag(hover)));
+        cachedCompiled = null;
     }
 
     public void addHitbox(SpriteAtlas.Sprite s, int x, int y, HitClick click, HoverEvent<?> hover) {
         checkY(y);
         if (s == null || click == null || !atlas.isBoundAtY(s, y)) throw new IllegalArgumentException("Unbound hitbox at y=" + y);
         hitEntries.add(new HitEntry(s, click, hover, x, y, s.width(), s.height(), hoverTag(hover)));
+        cachedCompiled = null;
     }
 
     public PixelCanvas addInput(DialogInputSpec input) {
@@ -462,24 +478,146 @@ public final class PixelCanvas {
             if (existing.key().equals(input.key())) throw new IllegalArgumentException("Duplicate input key: " + input.key());
         }
         inputs.add(input);
+        cachedCompiled = null;
         return this;
     }
 
     public PixelCanvas addItemBody(ItemBodySpec itemBody) {
         if (itemBody == null) throw new IllegalArgumentException("Item body must not be null");
         itemBodies.add(itemBody);
+        cachedCompiled = null;
         return this;
     }
 
     public PixelCanvas addSubmitButton(DialogButtonSpec button) {
         if (button == null) throw new IllegalArgumentException("Submit button must not be null");
         submitButtons.add(button);
+        cachedCompiled = null;
         return this;
     }
 
     public List<DialogInputSpec> inputs() { return List.copyOf(inputs); }
     public List<ItemBodySpec> itemBodies() { return List.copyOf(itemBodies); }
     public List<DialogButtonSpec> submitButtons() { return List.copyOf(submitButtons); }
+
+    public PixelCanvas setDialogType(DialogTypeSpec type) {
+        this.dialogType = type == null ? DialogTypeSpec.Notice.INSTANCE : type;
+        cachedCompiled = null;
+        return this;
+    }
+
+    public DialogTypeSpec dialogType() { return dialogType; }
+
+    public PixelCanvas setTitle(Component title) {
+        this.title = title == null ? Component.empty() : title;
+        cachedCompiled = null;
+        return this;
+    }
+
+    public Component title() { return title; }
+
+    public PixelCanvas setExternalTitle(Component externalTitle) {
+        this.externalTitle = externalTitle;
+        cachedCompiled = null;
+        return this;
+    }
+
+    public Component externalTitle() { return externalTitle; }
+
+    public PixelCanvas setSubmitColumns(int columns) {
+        if (columns < 0) throw new IllegalArgumentException("Submit columns must be >= 0: " + columns);
+        this.submitColumns = columns;
+        cachedCompiled = null;
+        return this;
+    }
+
+    public int submitColumns() { return submitColumns; }
+
+    public PixelCanvas setDebugWireframe(boolean enabled) {
+        if (this.debugWireframe != enabled) {
+            this.debugWireframe = enabled;
+            cachedCompiled = null;
+        }
+        return this;
+    }
+
+    public boolean isDebugWireframe() { return debugWireframe; }
+
+    public boolean hasVisualContent() {
+        return !spriteDraws.isEmpty() || !textDraws.isEmpty() || !hitEntries.isEmpty() || !objectDraws.isEmpty();
+    }
+
+    public List<SpriteDraw> spriteDraws() { return List.copyOf(spriteDraws); }
+    public List<TextDraw> textDraws() { return List.copyOf(textDraws); }
+    public List<HitRegion> hitRegions() { return List.copyOf(hitRegions); }
+
+    /** Draws a solid tinted rectangle using the built-in smooth strip pixel sprites. */
+    public void drawSolidRect(int x, int y, int w, int h, int rgb) {
+        checkY(y);
+        if (w <= 0 || h <= 0) return;
+        drawSolidStripRect(x, y, w, h, rgb);
+        cachedCompiled = null;
+    }
+
+    /** Draws a crisp 1px tinted perimeter around the rectangle without ever throwing on unbound rows. */
+    public void drawBoxOutline(int x, int y, int w, int h, int rgb) {
+        if (w <= 0 || h <= 0) return;
+        SpriteAtlas.Sprite px1 = atlas.getOrNull("px_1");
+        if (px1 == null) return;
+        int color = rgb & 0xFFFFFF;
+        drawOutlineRow(x, y, w, color, px1);
+        if (h > 1) drawOutlineRow(x, y + h - 1, w, color, px1);
+        int startY = Math.max(0, y + 1);
+        int endY = Math.min(height - 1, y + h - 2);
+        for (int cy = startY; cy <= endY; cy++) {
+            if (!atlas.isBoundAtY(px1, cy)) continue;
+            drawSolidStripRect(x, cy, 1, 1, color);
+            if (w > 1) drawSolidStripRect(x + w - 1, cy, 1, 1, color);
+        }
+        cachedCompiled = null;
+    }
+
+    private void drawOutlineRow(int x, int y, int w, int rgb, SpriteAtlas.Sprite px1) {
+        if (y < 0 || y >= height) return;
+        if (!atlas.isBoundAtY(px1, y)) return;
+        if (hasRowStripSprites(w)) {
+            drawSolidStripRect(x, y, w, 1, rgb);
+        } else {
+            for (int i = 0; i < w; i++) drawSprite(px1, x + i, y, rgb);
+        }
+    }
+
+    private boolean hasRowStripSprites(int w) {
+        if (atlas.getOrNull("px_1") == null) return false;
+        if (w >= 2 && atlas.getOrNull("px_2x1") == null) return false;
+        if (w >= 4 && atlas.getOrNull("px_4x1") == null) return false;
+        if (w >= 8 && atlas.getOrNull("px_8x1") == null) return false;
+        if (w >= 16 && atlas.getOrNull("px_16x1") == null) return false;
+        return true;
+    }
+
+    /** Removes any text and object draws intersecting the rectangle (for overlay occlusion). */
+    public void occludeRegion(int rx, int ry, int rw, int rh) {
+        if (rw <= 0 || rh <= 0) return;
+        textDraws.removeIf(td -> {
+            int tw = td.micro() ? DialogFonts.measureMicro(td.text()) : DialogFonts.measure(td.text(), td.bold());
+            int th = td.micro() ? 6 : 8;
+            return intersects(rx, ry, rw, rh, td.x(), td.y(), tw, th);
+        });
+        objectDraws.removeIf(od -> intersects(rx, ry, rw, rh, od.x(), od.y(), OBJECT_ADVANCE, OBJECT_ADVANCE));
+        cachedCompiled = null;
+    }
+
+    private static boolean intersects(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh) {
+        return bx < ax + aw && bx + bw > ax && by < ay + ah && by + bh > ay;
+    }
+
+    /** Clears all registered hitboxes and hit regions. */
+    public void clearHitboxes() {
+        hitEntries.clear();
+        hitRegions.clear();
+        cachedCompiled = null;
+    }
 
     public static String validateHttpUrl(String url) {
         if (url == null) throw new IllegalArgumentException("URL must not be null");
@@ -547,9 +685,13 @@ public final class PixelCanvas {
     }
 
     public Set<String> allowedActions() {
-        Set<String> out = new HashSet<>(hitEntries.size() + submitButtons.size() + 2); out.add("close");
+        Set<String> out = new HashSet<>(hitEntries.size() + submitButtons.size() + 4); out.add("close");
         for (HitEntry entry : hitEntries) if (entry.click() instanceof HitClick.Custom custom) out.add(custom.actionId());
         for (DialogButtonSpec button : submitButtons) out.add(button.actionId());
+        if (dialogType instanceof DialogTypeSpec.Confirmation conf) {
+            out.add(conf.yes().actionId());
+            out.add(conf.no().actionId());
+        }
         return Set.copyOf(out);
     }
 
@@ -617,12 +759,25 @@ public final class PixelCanvas {
         return built;
     }
 
-    private static String clickTag(HitClick click) {
-        if (click instanceof HitClick.Custom custom) return "custom:" + custom.actionId();
-        if (click instanceof HitClick.OpenUrl url) return "url:" + url.url();
-        if (click instanceof HitClick.CopyToClipboard copy) return "copy:" + copy.text();
-        if (click instanceof HitClick.SuggestCommand suggest) return "suggest:" + suggest.command();
-        return "none";
+    private static long textStyleKey(boolean micro, boolean bold, boolean shadow, int shift, int rgb) {
+        long key = (micro ? 1L : 0L) | (bold ? 2L : 0L) | (shadow ? 4L : 0L)
+            | (((long) shift & 0x3FL) << 3)
+            | (((long) (rgb & 0xFFFFFF)) << 16);
+        if ((rgb & 0xFFFFFF) == 0xFFFFFF) key |= 1L << 40;
+        return key;
+    }
+
+    private static Style cachedTextStyle(long key, Key font, TextColor color, ShadowColor shadow, boolean bold) {
+        Style cached = TEXT_STYLE_CACHE.get(key);
+        if (cached != null) return cached;
+        if (TEXT_STYLE_CACHE.size() >= MAX_TEXT_STYLE_CACHE) TEXT_STYLE_CACHE.clear();
+        Style.Builder sb = Style.style().font(font);
+        if (color != null) sb.color(color);
+        if (shadow != null) sb.shadowColor(shadow);
+        if (bold) sb.decoration(TextDecoration.BOLD, true);
+        Style built = sb.build();
+        TEXT_STYLE_CACHE.put(key, built);
+        return built;
     }
 
     private static String itemTag(ItemStack item) {
@@ -668,6 +823,27 @@ public final class PixelCanvas {
         long h1 = 0xcbf29ce484222325L;
         long h2 = 0x9e3779b97f4a7c15L;
         h1 = mix1(h1, width); h2 = mix2(h2, height);
+        if (dialogType instanceof DialogTypeSpec.Notice) {
+            h1 = mix1(h1, 0x4E4F5449L); h2 = mix2(h2, 0x4E4F5449L);
+        } else {
+            String dialogTypeKey = String.valueOf(dialogType);
+            h1 = mixString1(h1, dialogTypeKey); h2 = mixString2(h2, dialogTypeKey);
+        }
+        if (title == null || title.equals(Component.empty())) {
+            h1 = mix1(h1, 0x5449544CL); h2 = mix2(h2, 0x5449544CL);
+        } else {
+            String titleKey = title.toString();
+            h1 = mixString1(h1, titleKey); h2 = mixString2(h2, titleKey);
+        }
+        if (externalTitle == null) {
+            h1 = mix1(h1, 0x4558544CL); h2 = mix2(h2, 0x4558544CL);
+        } else {
+            String externalTitleKey = externalTitle.toString();
+            h1 = mixString1(h1, externalTitleKey); h2 = mixString2(h2, externalTitleKey);
+        }
+        h1 = mix1(h1, submitColumns); h2 = mix2(h2, submitColumns);
+        int debugFlag = debugWireframe ? 1 : 0;
+        h1 = mix1(h1, debugFlag); h2 = mix2(h2, debugFlag);
         h1 = mix1(h1, spriteDraws.size()); h2 = mix2(h2, textDraws.size());
         h1 = mix1(h1, hitEntries.size());
         for (int i = 0, n = spriteDraws.size(); i < n; i++) {
@@ -702,8 +878,16 @@ public final class PixelCanvas {
                 ^ (((long) (entry.y() & 0xFFFF)) << 16) ^ (entry.w() ^ (entry.h() << 8));
             h1 = mix1(h1, packed);
             h2 = mix2(h2, packed);
-            String click = clickTag(entry.click());
-            h1 = mixString1(h1, click); h2 = mixString2(h2, click);
+            HitClick click = entry.click();
+            int clickType;
+            String clickValue;
+            if (click instanceof HitClick.Custom custom) { clickType = 1; clickValue = custom.actionId(); }
+            else if (click instanceof HitClick.OpenUrl url) { clickType = 2; clickValue = url.url(); }
+            else if (click instanceof HitClick.CopyToClipboard copy) { clickType = 3; clickValue = copy.text(); }
+            else if (click instanceof HitClick.SuggestCommand suggest) { clickType = 4; clickValue = suggest.command(); }
+            else { clickType = 0; clickValue = null; }
+            h1 = mix1(h1, clickType); h2 = mix2(h2, clickType);
+            h1 = mixString1(h1, clickValue); h2 = mixString2(h2, clickValue);
             String hover = entry.hoverTag();
             h1 = mixString1(h1, hover); h2 = mixString2(h2, hover);
         }
@@ -799,7 +983,85 @@ public final class PixelCanvas {
         return (z ^ (z >>> 30)) * 0xbf58476d1ce4e5b9L;
     }
 
+    private static final int[] DEBUG_WIREFRAME_COLORS = {0x4CC9F0, 0xE8A855, 0x52D17B, 0xE879F9, 0xE06C75};
+
+    private void emitDebugWireframe(Line[] lines, Line line0) {
+        SpriteAtlas.Sprite px1 = atlas.getOrNull("px_1");
+        if (px1 == null) return;
+        for (int i = 0; i < hitEntries.size(); i++) {
+            HitEntry entry = hitEntries.get(i);
+            int color = DEBUG_WIREFRAME_COLORS[i % DEBUG_WIREFRAME_COLORS.length];
+            emitDebugStrip(line0, entry.x(), entry.y(), entry.w(), 1, color, px1);
+            if (entry.h() > 1) emitDebugStrip(line0, entry.x(), entry.y() + entry.h() - 1, entry.w(), 1, color, px1);
+            if (entry.h() > 2) {
+                emitDebugStrip(line0, entry.x(), entry.y() + 1, 1, entry.h() - 2, color, px1);
+                if (entry.w() > 1) emitDebugStrip(line0, entry.x() + entry.w() - 1, entry.y() + 1, 1, entry.h() - 2, color, px1);
+            }
+            if (entry.y() + 2 < height && entry.w() >= 18 && entry.h() >= 10) {
+                String rawTag = entry.x() + "," + entry.y() + " " + entry.w() + "x" + entry.h();
+                String tag = DialogFonts.truncateMicro(rawTag, entry.w() - 4);
+                if (!tag.isEmpty()) emitDebugTag(lines, entry.x() + 2, entry.y() + 2, tag, color);
+            }
+        }
+    }
+
+    private void emitDebugStrip(Line line0, int rx, int ry, int rw, int rh, int rgb, SpriteAtlas.Sprite px1) {
+        if (rw <= 0 || rh <= 0) return;
+        int color = rgb & 0xFFFFFF;
+        int startY = Math.max(0, ry);
+        int endY = Math.min(height, ry + rh);
+        for (int cy = startY; cy < endY; cy++) {
+            if (!atlas.isBoundAtY(px1, cy)) continue;
+            Key font = SpriteAtlas.spriteFontKey(cy);
+            TextColor col = cachedColor(color);
+            int curX = rx, remW = rw;
+            while (remW > 0) {
+                int sw = pickGreedy(remW, SMOOTH_STRIP_WIDTHS);
+                String id = sw == 1 ? "px_1" : "px_" + sw + "x1";
+                SpriteAtlas.Sprite sp = atlas.getOrNull(id);
+                if (sp != null) {
+                    if (atlas.isBoundAtY(sp, cy)) line0.emit(sp.glyph(), sp.advance(), curX, font, cy, col, null, null, null, false);
+                } else {
+                    for (int k = 0; k < sw; k++) {
+                        if (atlas.isBoundAtY(px1, cy)) line0.emit(px1.glyph(), px1.advance(), curX + k, font, cy, col, null, null, null, false);
+                    }
+                }
+                curX += sw;
+                remW -= sw;
+            }
+        }
+    }
+
+    private void emitDebugTag(Line[] lines, int x, int y, String tag, int rgb) {
+        if (y < 0 || y >= height) return;
+        int color = rgb & 0xFFFFFF;
+        int idx = y / DialogFonts.LINE_HEIGHT;
+        int shift = y % DialogFonts.LINE_HEIGHT;
+        Line line = lines[idx];
+        if (line == null) lines[idx] = line = new Line();
+        Key font = DialogFonts.microKey(shift);
+        TextColor col = cachedColor(color);
+        ShadowColor sh = DEFAULT_SHADOW;
+        long styleKey = textStyleKey(true, false, true, shift, color);
+        StringBuilder enc = new StringBuilder(tag.length() + 4);
+        int adv = 0;
+        for (int j = 0, len = tag.length(); j < len; j++) {
+            char ch = tag.charAt(j);
+            if (ch == ' ') {
+                enc.append(DialogFonts.space(DialogFonts.MICRO_SPACE));
+                adv += DialogFonts.MICRO_SPACE;
+            } else {
+                enc.append(ch);
+                adv += DialogFonts.microCharAdvance(ch);
+            }
+        }
+        if (adv <= 0) return;
+        line.emit(enc.toString(), adv, x, font, -1, col, null, null, sh, false, styleKey);
+    }
+
     public Component compile() {
+        Component cached = cachedCompiled;
+        if (cached != null) return cached;
         int lastLine = Math.max(0, (height - 1) / DialogFonts.LINE_HEIGHT);
         Line[] lines = new Line[lastLine + 1];
         Line line0 = lines[0] = new Line();
@@ -820,6 +1082,7 @@ public final class PixelCanvas {
             Line line = lines[idx]; if (line == null) lines[idx] = line = new Line();
             Key font = td.micro() ? DialogFonts.microKey(shift) : DialogFonts.textKey(shift);
             ShadowColor sh = td.shadow() ? DEFAULT_SHADOW : null; TextColor col = cachedColor(td.colorRgb()); String s = td.text();
+            long styleKey = textStyleKey(td.micro(), td.bold(), td.shadow(), shift, td.colorRgb());
             if (!td.bold()) {
                 enc.setLength(0); int adv = 0;
                 for (int j = 0, len = s.length(); j < len; j++) {
@@ -827,20 +1090,24 @@ public final class PixelCanvas {
                     if (ch == ' ') { enc.append(DialogFonts.space(sp)); adv += sp; }
                     else { enc.append(ch); adv += td.micro() ? DialogFonts.microCharAdvance(ch) : DialogFonts.charWidth(ch, false); }
                 }
-                line.emit(enc.toString(), adv, curX, font, -1, col, null, null, sh, false);
+                line.emit(enc.toString(), adv, curX, font, -1, col, null, null, sh, false, styleKey);
             } else for (int st = 0, len = s.length(); st < len; ) {
                 if (s.charAt(st) == ' ') { curX += sp; st++; continue; }
                 int end = st; while (end < len && s.charAt(end) != ' ') end++;
                 String w = s.substring(st, end); int adv = DialogFonts.measure(w, true);
-                line.emit(w, adv, curX, font, -1, col, null, null, sh, true); curX += adv; st = end;
+                line.emit(w, adv, curX, font, -1, col, null, null, sh, true, styleKey); curX += adv; st = end;
             }
         }
+
+        if (debugWireframe) emitDebugWireframe(lines, line0);
 
         if (lines[lastLine] == null) lines[lastLine] = new Line(); lines[lastLine].used = true;
         TextComponent.Builder root = Component.text().color(NamedTextColor.WHITE).shadowColor(ShadowColor.none())
             .decoration(TextDecoration.ITALIC, false).decoration(TextDecoration.BOLD, false);
         for (int i = 0; i <= lastLine; i++) { if (i > 0) root.append(Component.newline()); if (lines[i] != null && lines[i].used) root.append(lines[i].finish(width)); }
-        return root.build();
+        Component built = root.build();
+        cachedCompiled = built;
+        return built;
     }
 
     /** Translation view over a root {@link PixelCanvas}; all coordinates are offset by {@code (offsetX, offsetY)}. */
@@ -896,6 +1163,16 @@ public final class PixelCanvas {
         public void drawMarker(String spriteId, int centerX, int centerY, int tintRgb) {
             root.drawMarker(spriteId, offsetX + centerX, offsetY + centerY, tintRgb);
         }
+        public void drawSolidRect(int x, int y, int width, int height, int rgb) {
+            root.drawSolidRect(offsetX + x, offsetY + y, width, height, rgb);
+        }
+        public void drawBoxOutline(int x, int y, int width, int height, int rgb) {
+            root.drawBoxOutline(offsetX + x, offsetY + y, width, height, rgb);
+        }
+        public void occludeRegion(int x, int y, int width, int height) {
+            root.occludeRegion(offsetX + x, offsetY + y, width, height);
+        }
+        public void clearHitboxes() { root.clearHitboxes(); }
         public void drawPlayerHead(Player player, int x, int y, boolean hat) { root.drawPlayerHead(player, offsetX + x, offsetY + y, hat); }
         public void drawPlayerHead(UUID uuid, int x, int y, boolean hat) { root.drawPlayerHead(uuid, offsetX + x, offsetY + y, hat); }
         public void drawPlayerHead(String playerName, int x, int y, boolean hat) { root.drawPlayerHead(playerName, offsetX + x, offsetY + y, hat); }
@@ -926,9 +1203,13 @@ public final class PixelCanvas {
         private final StringBuilder run = new StringBuilder(32);
         private Key font; private int plainY = -1; private TextColor color;
         private ClickEvent click; private HoverEvent<?> hover; private ShadowColor shadow;
-        private boolean bold, used; private int cursor;
+        private boolean bold, used; private int cursor; private long textStyleKey = -1L;
 
         void emit(String chars, int adv, int x, Key f, int yIdx, TextColor c, ClickEvent ck, HoverEvent<?> hv, ShadowColor sh, boolean b) {
+            emit(chars, adv, x, f, yIdx, c, ck, hv, sh, b, -1L);
+        }
+
+        void emit(String chars, int adv, int x, Key f, int yIdx, TextColor c, ClickEvent ck, HoverEvent<?> hv, ShadowColor sh, boolean b, long styleKey) {
             used = true;
             if (!run.isEmpty() && b == bold && f == font && Objects.equals(c, color) && ck == click && Objects.equals(hv, hover) && sh == shadow) {
                 int dx = x - cursor;
@@ -936,7 +1217,7 @@ public final class PixelCanvas {
                 if (!bold && click == null && hover == null) { run.append(DialogFonts.space(dx)).append(chars); cursor = x + adv; return; }
             }
             moveTo(x); flush();
-            font = f; plainY = yIdx; color = c; click = ck; hover = hv; shadow = sh; bold = b;
+            font = f; plainY = yIdx; color = c; click = ck; hover = hv; shadow = sh; bold = b; textStyleKey = styleKey;
             run.append(chars); cursor += adv;
         }
 
@@ -957,7 +1238,9 @@ public final class PixelCanvas {
         private void flush() {
             if (run.isEmpty()) return;
             Style style;
-            if (plainY >= 0 && shadow == null && !bold && click == null && hover == null) {
+            if (click == null && hover == null && plainY < 0 && textStyleKey != -1L) {
+                style = cachedTextStyle(textStyleKey, font, color, shadow, bold);
+            } else if (plainY >= 0 && shadow == null && !bold && click == null && hover == null) {
                 style = color == null ? PLAIN_Y_STYLES[plainY] : cachedColoredYStyle(plainY, color.value(), font, color);
             } else {
                 Style.Builder sb = Style.style().font(font);
@@ -966,7 +1249,7 @@ public final class PixelCanvas {
                 style = sb.build();
             }
             out.append(Component.text(run.toString(), style));
-            run.setLength(0); font = null; plainY = -1; color = null; click = null; hover = null; shadow = null; bold = false;
+            run.setLength(0); font = null; plainY = -1; color = null; click = null; hover = null; shadow = null; bold = false; textStyleKey = -1L;
         }
 
         Component finish(int w) { moveTo(w); flush(); return out.build(); }
