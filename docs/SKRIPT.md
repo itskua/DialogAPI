@@ -4,19 +4,19 @@ DialogAPI-Skript is the Skript addon for DialogAPI. It lives in `addons/DialogAP
 
 The repository ships one universal Java 21 JAR for the addon:
 
-- `DialogAPI-Skript-1.0.0.jar` for Paper 1.21.11 through 26.4 on Java 21 or newer
+- `DialogAPI-Skript-2.0.0.jar` for Paper 1.21.11 through 26.4 on Java 21 or newer
 
 ## Requirements
 
 | Requirement | Version |
 | --- | --- |
-| DialogAPI | Same version universal JAR (`DialogAPI-1.0.0.jar`) |
+| DialogAPI | Same version universal JAR (`DialogAPI-2.0.0.jar`) |
 | Skript | 2.17+ (tested with 2.17.2) |
 | Server | Paper 1.21.11 through 26.4 on Java 21 or newer |
 
 Skript 2.17.2 supports Paper 1.21.5 through 26.3. On Paper 26.4, use a newer Skript build that supports 26.4; Skript 2.17.2 itself fails to enable on Paper 26.4 before any addon loads.
 
-Install `DialogAPI-1.0.0.jar`, `DialogAPI-Skript-1.0.0.jar`, and the Skript JAR in `plugins/`. `plugin.yml` declares `depend: [DialogAPI, Skript]`, so Paper enables both before DialogAPI-Skript.
+Install `DialogAPI-2.0.0.jar`, `DialogAPI-Skript-2.0.0.jar`, and the Skript JAR in `plugins/`. `plugin.yml` declares `depend: [DialogAPI, Skript]`, so Paper enables both before DialogAPI-Skript.
 
 ## Quick start
 

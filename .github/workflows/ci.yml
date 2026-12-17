@@ -116,9 +116,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          MOD_VERSION=$(sed -n 's/^mod\.version=//p' gradle.properties | tr -d '\r' | head -n 1)
+          if [ -z "${MOD_VERSION}" ]; then
+            echo "Could not read mod.version from gradle.properties" >&2
+            exit 1
+          fi
           python3 .github/scripts/generate_release_notes.py \
             --repo "${GITHUB_REPOSITORY:-itskua/DialogAPI}" \
-            --tag v1.0.0 \
+            --tag "v${MOD_VERSION}" \
             --dist-dir dist \
             --output /tmp/release-notes-check.md \
             --no-api \

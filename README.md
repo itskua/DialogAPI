@@ -33,10 +33,10 @@ Read the full documentation at [itskua.gitbook.io/dialogapi-docs](https://itskua
 ```text
 server/
 └── plugins/
-    ├── DialogAPI-1.0.0.jar               # Core Plugin (Required) — Paper 1.21.11-26.4, Java 21+
-    ├── DialogAPI-Skript-1.0.0.jar        # Official Addon (Optional) — requires DialogAPI + Skript 2.17+
-    ├── Oathbound-1.0.0.jar               # Official Addon (Optional) — requires DialogAPI
-    ├── Wayfinder-1.0.0.jar               # Official Addon (Optional) — requires DialogAPI
+    ├── DialogAPI-2.0.0.jar               # Core Plugin (Required) — Paper 1.21.11-26.4, Java 21+
+    ├── DialogAPI-Skript-2.0.0.jar        # Official Addon (Optional) — requires DialogAPI + Skript 2.17+
+    ├── Oathbound-2.0.0.jar               # Official Addon (Optional) — requires DialogAPI
+    ├── Wayfinder-2.0.0.jar               # Official Addon (Optional) — requires DialogAPI
     ├── DialogAPI/
     │   ├── config.yml                    # Pack hosting, HTTP bind and URL, shaders, cache, click rate limit
     │   ├── menus/
@@ -64,12 +64,12 @@ Oathbound loads its six class definitions from [`addons/oathbound/src/main/resou
 
    `testAll` runs the Paper 1.21.11 / JDK 21 test suite, `testPaper26All` runs the suite on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled universal Java 21 JAR, and `verifyAbi` checks class file major version `65` and resolves external references against Paper 26.3 / Adventure 5.2.0. The `stageDist` task copies four universal JARs into `dist/`:
 
-   - `dist/DialogAPI-1.0.0.jar` — Core Plugin (Required)
-   - `dist/addons/DialogAPI-Skript-1.0.0.jar` — Official Addon (Optional, requires DialogAPI + Skript 2.17+)
-   - `dist/addons/Oathbound-1.0.0.jar` — Official Addon (Optional, requires DialogAPI)
-   - `dist/addons/Wayfinder-1.0.0.jar` — Official Addon (Optional, requires DialogAPI)
+   - `dist/DialogAPI-2.0.0.jar` — Core Plugin (Required)
+   - `dist/addons/DialogAPI-Skript-2.0.0.jar` — Official Addon (Optional, requires DialogAPI + Skript 2.17+)
+   - `dist/addons/Oathbound-2.0.0.jar` — Official Addon (Optional, requires DialogAPI)
+   - `dist/addons/Wayfinder-2.0.0.jar` — Official Addon (Optional, requires DialogAPI)
 
-   The version comes from `mod.version=1.0.0` in `gradle.properties`. Each universal JAR runs on Paper 1.21.11 through 26.4 with Java 21 or newer. Copy `DialogAPI-1.0.0.jar` and any optional addons you want into your server's `plugins/` folder. The core module also publishes `dev.kowa.dialogapi:dialogapi:1.0.0` to the local Maven repository with `./gradlew :dialogapi:publishToMavenLocal`.
+   The version comes from `mod.version=2.0.0` in `gradle.properties`. Each universal JAR runs on Paper 1.21.11 through 26.4 with Java 21 or newer. Copy `DialogAPI-2.0.0.jar` and any optional addons you want into your server's `plugins/` folder. The core module also publishes `dev.kowa.dialogapi:dialogapi:2.0.0` to the local Maven repository with `./gradlew :dialogapi:publishToMavenLocal`.
 
 2. Start the server once:
    - If Nexo 1.30+ is installed, keep `pack.hosting: auto` in `plugins/DialogAPI/config.yml`. DialogAPI merges its pack into Nexo and leaves the built-in HTTP server off.

@@ -16,7 +16,7 @@ This guide covers requirements, building DialogAPI, DialogAPI-Skript, Oathbound,
 
 ## Building from source
 
-The repository is a Gradle 9.9.4 multi-project build using shared convention plugins in `build-logic/` and the dependency versions in `gradle/libs.versions.toml`. The core plugin lives in `dialogapi/`, and the official addons live under `addons/DialogAPI-Skript/`, `addons/oathbound/`, and `addons/wayfinder/`. The root `gradle.properties` sets `mod.version=1.0.0`.
+The repository is a Gradle 9.9.4 multi-project build using shared convention plugins in `build-logic/` and the dependency versions in `gradle/libs.versions.toml`. The core plugin lives in `dialogapi/`, and the official addons live under `addons/DialogAPI-Skript/`, `addons/oathbound/`, and `addons/wayfinder/`. The root `gradle.properties` sets `mod.version=2.0.0`.
 
 ```bash
 git clone https://github.com/itskua/DialogAPI.git
@@ -31,7 +31,7 @@ cd DialogAPI
 
 Gradle compiles every module with the Java 21 toolchain and runs `testPaper26All` and `verifyAbi` with the Java 25 toolchain; the Foojay resolver downloads missing toolchains. Dependencies resolve from `https://repo.papermc.io/repository/maven-public/`, `https://repo.nexomc.com/releases` (Nexo `1.30.0`), and `https://repo.skriptlang.org/releases` (Skript `2.17.2`). The version catalog declares `paper-api` `1.21.11-R0.1-SNAPSHOT` and `26.3.build.277-stable`.
 
-The core module configures `maven-publish` with sources and javadoc JARs and POM metadata for `dev.kowa.dialogapi:dialogapi:1.0.0`. Install it into the local Maven repository with:
+The core module configures `maven-publish` with sources and javadoc JARs and POM metadata for `dev.kowa.dialogapi:dialogapi:2.0.0`. Install it into the local Maven repository with:
 
 ```bash
 ./gradlew :dialogapi:publishToMavenLocal
@@ -43,17 +43,17 @@ Each plugin ships one universal JAR that runs on Paper 1.21.11 through 26.4 on J
 
 | Artifact | Class | Requirements |
 | --- | --- | --- |
-| `dist/DialogAPI-1.0.0.jar` | Core Plugin (Required) | Paper 1.21.11 through 26.4, Java 21+ |
-| `dist/addons/DialogAPI-Skript-1.0.0.jar` | Official Addon (Optional) | DialogAPI + Skript 2.17+ |
-| `dist/addons/Oathbound-1.0.0.jar` | Official Addon (Optional) | DialogAPI |
-| `dist/addons/Wayfinder-1.0.0.jar` | Official Addon (Optional) | DialogAPI |
+| `dist/DialogAPI-2.0.0.jar` | Core Plugin (Required) | Paper 1.21.11 through 26.4, Java 21+ |
+| `dist/addons/DialogAPI-Skript-2.0.0.jar` | Official Addon (Optional) | DialogAPI + Skript 2.17+ |
+| `dist/addons/Oathbound-2.0.0.jar` | Official Addon (Optional) | DialogAPI |
+| `dist/addons/Wayfinder-2.0.0.jar` | Official Addon (Optional) | DialogAPI |
 
 ## Server installation
 
-1. Copy `DialogAPI-1.0.0.jar` into your server's `plugins/` folder.
-2. Copy `DialogAPI-Skript-1.0.0.jar` and a Skript 2.17+ JAR (tested with `Skript-2.17.2.jar`) into `plugins/` if you want script-authored menus. DialogAPI-Skript declares `depend: [DialogAPI, Skript]`.
-3. Copy `Oathbound-1.0.0.jar` into `plugins/` if you want the survival class chooser. Oathbound declares `depend: [DialogAPI]`, so Paper enables DialogAPI first.
-4. Copy `Wayfinder-1.0.0.jar` into `plugins/` if you want the separate live interactive world map and radar companion plugin.
+1. Copy `DialogAPI-2.0.0.jar` into your server's `plugins/` folder.
+2. Copy `DialogAPI-Skript-2.0.0.jar` and a Skript 2.17+ JAR (tested with `Skript-2.17.2.jar`) into `plugins/` if you want script-authored menus. DialogAPI-Skript declares `depend: [DialogAPI, Skript]`.
+3. Copy `Oathbound-2.0.0.jar` into `plugins/` if you want the survival class chooser. Oathbound declares `depend: [DialogAPI]`, so Paper enables DialogAPI first.
+4. Copy `Wayfinder-2.0.0.jar` into `plugins/` if you want the separate live interactive world map and radar companion plugin.
 5. Start the server once to generate the default configs, starter menus, and resource pack.
 
 ### Startup lifecycle and generated files
@@ -72,11 +72,11 @@ After first boot with Oathbound installed, the `plugins/` tree looks like this:
 
 ```text
 plugins/
-├── DialogAPI-1.0.0.jar
-├── DialogAPI-Skript-1.0.0.jar
+├── DialogAPI-2.0.0.jar
+├── DialogAPI-Skript-2.0.0.jar
 ├── Skript-2.17.2.jar
-├── Oathbound-1.0.0.jar
-├── Wayfinder-1.0.0.jar
+├── Oathbound-2.0.0.jar
+├── Wayfinder-2.0.0.jar
 ├── DialogAPI/
 │   ├── config.yml
 │   ├── menus/

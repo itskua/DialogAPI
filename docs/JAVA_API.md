@@ -28,7 +28,7 @@ dependencies {
 
 `addons/oathbound/build.gradle.kts`, `addons/wayfinder/build.gradle.kts`, and `addons/DialogAPI-Skript/build.gradle.kts` use that pattern.
 
-The core module group is `dev.kowa.dialogapi`, and its Maven coordinates are `dev.kowa.dialogapi:dialogapi:<mod.version>`, for example `dev.kowa.dialogapi:dialogapi:1.0.0`. `:dialogapi` configures `maven-publish` with sources and javadoc JARs and POM metadata; install it into the local Maven repository with `./gradlew :dialogapi:publishToMavenLocal`. The JAR filename is `DialogAPI-1.0.0.jar`.
+The core module group is `dev.kowa.dialogapi`, and its Maven coordinates are `dev.kowa.dialogapi:dialogapi:<mod.version>`, for example `dev.kowa.dialogapi:dialogapi:2.0.0`. `:dialogapi` configures `maven-publish` with sources and javadoc JARs and POM metadata; install it into the local Maven repository with `./gradlew :dialogapi:publishToMavenLocal`. The JAR filename is `DialogAPI-2.0.0.jar`.
 
 External consumers can depend on the local publication while compiling against Paper 1.21.11 on Java 21:
 
@@ -48,7 +48,7 @@ java {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
-    compileOnly("dev.kowa.dialogapi:dialogapi:1.0.0")
+    compileOnly("dev.kowa.dialogapi:dialogapi:2.0.0")
 }
 ```
 
