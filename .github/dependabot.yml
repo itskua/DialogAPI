@@ -1,15 +1,18 @@
 version: 2
 updates:
   - package-ecosystem: gradle
-    directories:
-      - /
-      - /build-logic
+    directory: /
     schedule:
       interval: weekly
       day: monday
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    groups:
+      junit:
+        patterns:
+          - "org.junit.jupiter:*"
+          - "org.junit.platform:*"
     ignore:
       - dependency-name: io.papermc.paper:paper-api
 
