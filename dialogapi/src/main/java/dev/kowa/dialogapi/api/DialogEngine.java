@@ -10,6 +10,7 @@ import dev.kowa.dialogapi.platform.PaperDialogPlatform;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.event.player.PlayerCustomClickEvent;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -92,6 +93,14 @@ public final class DialogEngine {
         public AssetRegistrar animatedStrip(String idPrefix, Class<?> anchor, String resourcePath, int frameW, int frameH) { atlas.registerAnimatedStrip(idPrefix, PackIO.loadResourcePng(anchor, resourcePath).image(), frameW, frameH); return this; }
         public AssetRegistrar standalone(String id, BufferedImage img, int... ys) { atlas.registerStandalone(id, img, null, ys); return this; }
         public AssetRegistrar standalonePng(Class<?> anchor, String path, String id, int... ys) { atlas.registerStandalone(id, PackIO.loadResourcePng(anchor, path), ys); return this; }
+        public AssetRegistrar standaloneScaled(String id, BufferedImage img, int displayHeight, int... ys) { atlas.registerStandaloneScaled(id, img, null, displayHeight, ys); return this; }
+        public AssetRegistrar standaloneScaled(String id, BufferedImage img, double scale, int... ys) { atlas.registerStandaloneScaled(id, img, null, scale, ys); return this; }
+        public AssetRegistrar standalonePngScaled(Class<?> anchor, String path, String id, int displayHeight, int... ys) { atlas.registerStandaloneScaled(id, PackIO.loadResourcePng(anchor, path), displayHeight, ys); return this; }
+        public AssetRegistrar standalonePngScaled(Class<?> anchor, String path, String id, double scale, int... ys) { PackIO.CachedPng c = PackIO.loadResourcePng(anchor, path); atlas.registerStandaloneScaled(id, c.image(), c.rawPng(), scale, ys); return this; }
+        public AssetRegistrar nineSlice(String id, BufferedImage src, int borderL, int borderT, int borderR, int borderB) { atlas.registerNineSlice(id, src, borderL, borderT, borderR, borderB); return this; }
+        public AssetRegistrar nineSlice(String id, Class<?> anchor, String path, int borderL, int borderT, int borderR, int borderB) { atlas.registerNineSlice(id, PackIO.loadResourcePng(anchor, path).image(), borderL, borderT, borderR, borderB); return this; }
+        public AssetRegistrar nineSliceBox(String id, BufferedImage src, int w, int h, int l, int t, int r, int b, int... ys) { atlas.registerStandalone(id, PackIO.nineSlice(src, w, h, l, t, r, b), null, ys); return this; }
+        public AssetRegistrar nineSliceBox(String id, Class<?> anchor, String path, int w, int h, int l, int t, int r, int b, int... ys) { return nineSliceBox(id, PackIO.loadResourcePng(anchor, path).image(), w, h, l, t, r, b, ys); }
         public AssetRegistrar hitbox(String id, int w, int h, int... ys) { atlas.registerHitbox(id, w, h, ys); return this; }
         public AssetRegistrar bars(int... ys) { atlas.registerBars(ys); return this; }
         public AssetRegistrar iconYs(int... ys) { atlas.registerIconYs(ys); return this; }
@@ -108,16 +117,23 @@ public final class DialogEngine {
 
     private record PackHostRegistration(Plugin owner, PackHostFactory factory) {}
     private record ActionRegistration(String prefix, String key, ActionHandler handler, Plugin owner) {}
+    private record PlaceholderRegistration(String key, PlaceholderProvider provider, Plugin owner) {}
+    private record HistoryEntry(String menuId, Map<String, Object> state, boolean live, int refreshTicks, Set<String> pinnedKeys) {}
 
     private static Map<String, Object> copyStateDefaults(Map<String, Object> defaults) {
         return defaults == null || defaults.isEmpty() ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(defaults));
     }
-    private record ActiveSession(String menuId, Map<String, Object> state, Set<String> allowedActions, Player player, List<DialogInputSpec> inputSpecs) {
+    private record ActiveSession(String menuId, Map<String, Object> state, Set<String> allowedActions, Player player,
+                                 List<DialogInputSpec> inputSpecs, Set<String> pinnedKeys) {
         ActiveSession {
             inputSpecs = inputSpecs == null ? List.of() : List.copyOf(inputSpecs);
+            pinnedKeys = pinnedKeys == null ? Set.of() : Set.copyOf(pinnedKeys);
+        }
+        ActiveSession(String menuId, Map<String, Object> state, Set<String> allowedActions, Player player, List<DialogInputSpec> inputSpecs) {
+            this(menuId, state, allowedActions, player, inputSpecs, Set.of());
         }
         ActiveSession(String menuId, Map<String, Object> state, Set<String> allowedActions, Player player) {
-            this(menuId, state, allowedActions, player, List.of());
+            this(menuId, state, allowedActions, player, List.of(), Set.of());
         }
     }
 
@@ -220,7 +236,9 @@ public final class DialogEngine {
     private final Map<String, Plugin> prewarmerOwners = new ConcurrentHashMap<>();
     private final Map<String, PackHostRegistration> packHostFactories = Collections.synchronizedMap(new LinkedHashMap<>());
     private final Map<String, ActionRegistration> actionHandlers = Collections.synchronizedMap(new LinkedHashMap<>());
+    private final Map<String, PlaceholderRegistration> placeholders = Collections.synchronizedMap(new LinkedHashMap<>());
     private final Map<UUID, ActiveSession> sessions = new ConcurrentHashMap<>();
+    private final Map<UUID, Deque<HistoryEntry>> navHistory = new ConcurrentHashMap<>();
     private final Map<UUID, LiveRefreshTracker> liveSessions = new ConcurrentHashMap<>();
     private final Map<UUID, Boolean> packLoaded = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastClickNanos = new ConcurrentHashMap<>();
@@ -231,6 +249,8 @@ public final class DialogEngine {
     private final AtomicLong cacheHits = new AtomicLong(), cacheMisses = new AtomicLong(), packGeneration = new AtomicLong();
     private final AtomicLong liveTickClock = new AtomicLong();
     private final Set<UUID> refreshingLive = ConcurrentHashMap.newKeySet();
+
+    public static final int MAX_HISTORY_DEPTH = 16;
 
     private volatile ResourcePackBuilder.BuiltPack builtPack;
     private volatile Path stagedZipPath;
@@ -398,7 +418,7 @@ public final class DialogEngine {
         cancelLiveTask();
         liveSessions.clear();
         if (packHost != null) packHost.stop();
-        sessions.clear(); packLoaded.clear(); lastClickNanos.clear(); biomeCaches.clear();
+        sessions.clear(); navHistory.clear(); packLoaded.clear(); lastClickNanos.clear(); biomeCaches.clear();
         pinnedCache.clear(); dialogCache.clear(); liveDialogCache.clear();
     }
     public void registerAssets(String ns, Consumer<AssetRegistrar> c) { registerAssets(null, ns, c); }
@@ -566,7 +586,36 @@ public final class DialogEngine {
             }
         }
         for (String id : actionIds) if (unregisterActionType(id)) removed++;
+        List<String> placeholderIds = new ArrayList<>();
+        synchronized (placeholders) {
+            for (Map.Entry<String, PlaceholderRegistration> e : placeholders.entrySet()) {
+                if (Objects.equals(owner, e.getValue().owner())) placeholderIds.add(e.getKey());
+            }
+        }
+        for (String id : placeholderIds) if (unregisterPlaceholder(id)) removed++;
         return removed;
+    }
+
+    public void registerPlaceholder(String key, PlaceholderProvider provider) {
+        registerPlaceholder(null, key, provider);
+    }
+
+    public void registerPlaceholder(Plugin owner, String key, PlaceholderProvider provider) {
+        if (key == null || key.isBlank()) throw new IllegalArgumentException("Placeholder key must not be null or blank");
+        if (provider == null) throw new IllegalArgumentException("PlaceholderProvider must not be null");
+        String normalized = key.trim();
+        placeholders.put(normalized, new PlaceholderRegistration(normalized, provider, owner));
+    }
+
+    public boolean unregisterPlaceholder(String key) {
+        if (key == null || key.isBlank()) return false;
+        return placeholders.remove(key.trim()) != null;
+    }
+
+    public Set<String> placeholderKeys() {
+        synchronized (placeholders) {
+            return Collections.unmodifiableSet(new LinkedHashSet<>(placeholders.keySet()));
+        }
     }
 
     public void registerActionType(Plugin owner, String prefix, ActionHandler handler) {
@@ -596,6 +645,7 @@ public final class DialogEngine {
 
     private void registerBuiltInActionTypes() {
         registerActionType("close", (ctx, arg) -> { ctx.engine().close(ctx.player()); return ActionHandler.ActionResult.STOP; });
+        registerActionType("back", (ctx, arg) -> { ctx.engine().popMenu(ctx.player()); return ActionHandler.ActionResult.STOP; });
         registerActionType("noop", (ctx, arg) -> ActionHandler.ActionResult.CONTINUE);
         registerActionType("open_menu", (ctx, arg) -> {
             String resolved = YamlMenu.resolve(arg, resolveScope(ctx));
@@ -607,6 +657,13 @@ public final class DialogEngine {
             if (!resolved.isEmpty()) ctx.engine().open(ctx.player(), resolved);
             return ActionHandler.ActionResult.STOP;
         });
+        ActionHandler pushMenuHandler = (ctx, arg) -> {
+            String resolved = resolveWithPapi(ctx, arg).trim();
+            if (!resolved.isEmpty()) ctx.engine().pushMenu(ctx.player(), resolved);
+            return ActionHandler.ActionResult.STOP;
+        };
+        registerActionType("push_menu", pushMenuHandler);
+        registerActionType("push", pushMenuHandler);
         registerActionType("set_state", (ctx, arg) -> {
             int eq = arg.indexOf('=');
             if (eq > 0) {
@@ -651,26 +708,91 @@ public final class DialogEngine {
             return ActionHandler.ActionResult.CONTINUE;
         });
         registerActionType("sound", (ctx, arg) -> {
-            String resolved = YamlMenu.resolve(arg, resolveScope(ctx)).trim();
+            String resolved = resolveWithPapi(ctx, arg).trim();
             if (!resolved.isEmpty()) {
                 try {
-                    String[] parts = resolved.split("\\s+");
-                    float volume = parts.length > 1 ? parseFloatOr(parts[1], 1f) : 1f;
-                    float pitch = parts.length > 2 ? parseFloatOr(parts[2], 1f) : 1f;
-                    ctx.player().playSound(ctx.player().getLocation(), parts[0], volume, pitch);
+                    String key;
+                    float volume = 1f, pitch = 1f;
+                    if (containsWhitespace(resolved)) {
+                        String[] parts = resolved.split("\\s+");
+                        key = parts[0];
+                        if (parts.length > 1) volume = parseFloatOr(parts[1], 1f);
+                        if (parts.length > 2) pitch = parseFloatOr(parts[2], 1f);
+                    } else {
+                        String[] segs = resolved.split(":", -1);
+                        int cut = segs.length;
+                        List<Float> nums = new ArrayList<>(2);
+                        while (cut > 1 && nums.size() < 2) {
+                            Float parsed = tryParseFloat(segs[cut - 1]);
+                            if (parsed == null) break;
+                            nums.add(parsed);
+                            cut--;
+                        }
+                        key = String.join(":", java.util.Arrays.copyOf(segs, cut));
+                        if (nums.size() >= 2) {
+                            pitch = nums.get(0);
+                            volume = nums.get(1);
+                        } else if (nums.size() == 1) {
+                            volume = nums.get(0);
+                        }
+                    }
+                    if (!key.isEmpty()) {
+                        volume = clampFloat(volume, 0.0f, 2.0f);
+                        pitch = clampFloat(pitch, 0.5f, 2.0f);
+                        ctx.player().playSound(ctx.player().getLocation(), key, volume, pitch);
+                    }
                 } catch (Throwable ignored) {}
             }
             return ActionHandler.ActionResult.CONTINUE;
         });
         ActionHandler message = (ctx, arg) -> {
-            String resolved = YamlMenu.resolve(arg, resolveScope(ctx));
+            String resolved = resolveWithPapi(ctx, arg);
             if (!resolved.isEmpty()) {
-                try { ctx.player().sendMessage(Component.text(resolved)); } catch (Throwable ignored) {}
+                try { ctx.player().sendMessage(parseMiniMessage(resolved)); } catch (Throwable ignored) {}
             }
             return ActionHandler.ActionResult.CONTINUE;
         };
         registerActionType("msg", message);
         registerActionType("message", message);
+        registerActionType("actionbar", (ctx, arg) -> {
+            String resolved = resolveWithPapi(ctx, arg);
+            if (!resolved.isEmpty()) {
+                try { ctx.player().sendActionBar(parseMiniMessage(resolved)); } catch (Throwable ignored) {}
+            }
+            return ActionHandler.ActionResult.CONTINUE;
+        });
+    }
+
+    private static String resolveWithPapi(ClickContext ctx, String arg) {
+        String resolved = YamlMenu.resolve(arg, resolveScope(ctx));
+        return PlaceholderApiBridge.resolve(ctx.player(), resolved);
+    }
+
+    private static Component parseMiniMessage(String resolved) {
+        try { return MiniMessage.miniMessage().deserialize(resolved); }
+        catch (Throwable ignored) { return Component.text(resolved); }
+    }
+
+    private static boolean containsWhitespace(String s) {
+        for (int i = 0; i < s.length(); i++) if (Character.isWhitespace(s.charAt(i))) return true;
+        return false;
+    }
+
+    private static Float tryParseFloat(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim();
+        if (s.isEmpty()) return null;
+        try {
+            float f = Float.parseFloat(s);
+            return Float.isFinite(f) ? f : null;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static float clampFloat(float value, float min, float max) {
+        if (!Float.isFinite(value)) return min;
+        return value < min ? min : (value > max ? max : value);
     }
 
     private static Map<String, Object> resolveScope(ClickContext ctx) {
@@ -684,7 +806,10 @@ public final class DialogEngine {
     }
 
     private static float parseFloatOr(String raw, float def) {
-        try { return Float.parseFloat(raw); } catch (Exception ignored) { return def; }
+        try {
+            float f = Float.parseFloat(raw);
+            return Float.isFinite(f) ? f : def;
+        } catch (Exception ignored) { return def; }
     }
 
     private ActionRegistration findActionHandler(String act) {
@@ -840,8 +965,97 @@ public final class DialogEngine {
         openLive(player, menuId, initialState, 0);
     }
 
+    public void pushMenu(Player p, String menuId) {
+        pushMenu(p, menuId, null);
+    }
+
+    public void pushMenu(Player p, String menuId, Map<String, Object> state) {
+        if (p == null) throw new IllegalArgumentException("Player must not be null");
+        String id = normalizeId(menuId, "menu id");
+        if (yamlMenus.get(id) == null && menus.get(id) == null) {
+            throw new IllegalArgumentException("Unknown DialogAPI menu: " + menuId);
+        }
+        UUID uid = p.getUniqueId();
+        ActiveSession current = sessions.get(uid);
+        if (current != null) {
+            LiveRefreshTracker tracker = liveSessions.get(uid);
+            HistoryEntry entry = new HistoryEntry(current.menuId(), new LinkedHashMap<>(current.state()),
+                tracker != null, tracker != null ? tracker.refreshTicks() : 0, current.pinnedKeys());
+            Deque<HistoryEntry> deque = navHistory.computeIfAbsent(uid, k -> new ArrayDeque<>());
+            synchronized (deque) {
+                while (deque.size() >= MAX_HISTORY_DEPTH) deque.pollFirst();
+                deque.addLast(entry);
+            }
+        }
+        open(p, menuId, state);
+    }
+
+    public boolean popMenu(Player p) {
+        if (p == null) return false;
+        UUID uid = p.getUniqueId();
+        Deque<HistoryEntry> deque = navHistory.get(uid);
+        HistoryEntry entry = null;
+        while (deque != null) {
+            synchronized (deque) {
+                entry = deque.pollLast();
+                if (deque.isEmpty()) navHistory.remove(uid, deque);
+            }
+            if (entry == null) break;
+            if (yamlMenus.get(entry.menuId()) != null || menus.get(entry.menuId()) != null) break;
+            entry = null;
+        }
+        if (entry == null) {
+            close(p);
+            return false;
+        }
+        YamlMenu yaml = yamlMenus.get(entry.menuId());
+        RegisteredMenu reg = menus.get(entry.menuId());
+        if (entry.live()) {
+            openInternal(p, entry.menuId(), yaml, reg, entry.state(), normalizeRefreshTicks(entry.refreshTicks()), true, entry.pinnedKeys());
+        } else {
+            int refreshTicks = reg != null && reg.refreshTicks() > 0 ? reg.refreshTicks() : (yaml != null ? yaml.refreshTicks() : 0);
+            openInternal(p, entry.menuId(), yaml, reg, entry.state(), refreshTicks > 0 ? normalizeRefreshTicks(refreshTicks) : 0, refreshTicks > 0, entry.pinnedKeys());
+        }
+        return true;
+    }
+
+    public void clearHistory(Player p) {
+        if (p != null) navHistory.remove(p.getUniqueId());
+    }
+
+    public int historyDepth(Player p) {
+        if (p == null) return 0;
+        Deque<HistoryEntry> deque = navHistory.get(p.getUniqueId());
+        if (deque == null) return 0;
+        synchronized (deque) {
+            return deque.size();
+        }
+    }
+
+    private void applyCustomPlaceholders(Player player, Map<String, Object> state, Set<String> pinnedKeys) {
+        List<PlaceholderRegistration> snapshot;
+        synchronized (placeholders) {
+            if (placeholders.isEmpty()) return;
+            snapshot = new ArrayList<>(placeholders.values());
+        }
+        Map<String, Object> view = Collections.unmodifiableMap(state);
+        for (PlaceholderRegistration reg : snapshot) {
+            if (pinnedKeys != null && pinnedKeys.contains(reg.key())) continue;
+            try {
+                Object value = reg.provider().resolve(player, reg.key(), view);
+                if (value != null) state.put(reg.key(), value);
+            } catch (Throwable ignored) {}
+        }
+    }
+
     private void openInternal(Player player, String id, YamlMenu yaml, RegisteredMenu reg,
                               Map<String, Object> initialState, int refreshTicks, boolean live) {
+        Set<String> pinnedKeys = initialState == null || initialState.isEmpty() ? Set.of() : Set.copyOf(initialState.keySet());
+        openInternal(player, id, yaml, reg, initialState, refreshTicks, live, pinnedKeys);
+    }
+
+    private void openInternal(Player player, String id, YamlMenu yaml, RegisteredMenu reg,
+                              Map<String, Object> initialState, int refreshTicks, boolean live, Set<String> pinnedKeys) {
         Map<String, Object> state = new LinkedHashMap<>();
         if (yaml != null) state.putAll(yaml.stateDefaults());
         if (reg != null) state.putAll(reg.stateDefaults());
@@ -849,6 +1063,8 @@ public final class DialogEngine {
         if (live) state.putAll(buildLivePlaceholders(player, 0L, biomeCache));
         try { state.put("player", player.getName()); } catch (Throwable ignored) { state.put("player", ""); }
         if (initialState != null) state.putAll(initialState);
+        Set<String> safePinned = pinnedKeys == null || pinnedKeys.isEmpty() ? Set.of() : Set.copyOf(pinnedKeys);
+        applyCustomPlaceholders(player, state, safePinned);
         if (!fireEvent(new DialogOpenEvent(player, id, state, this))) return;
         boolean loaded = hasPackLoaded(player);
         SpriteAtlas atlas = atlas();
@@ -864,7 +1080,7 @@ public final class DialogEngine {
             allowed = view.allowedActions();
             signature = "fallback:" + String.valueOf(dialog);
         } else {
-            PixelCanvas canvas = javaRendered ? reg.renderer().render(ctx) : (yaml != null ? yaml.render(atlas, state) : null);
+            PixelCanvas canvas = javaRendered ? reg.renderer().render(ctx) : (yaml != null ? yaml.render(atlas, state, player) : null);
             if (canvas == null) throw new IllegalArgumentException("Unknown DialogAPI menu: " + id);
             allowed = canvas.allowedActions();
             inputSpecs = canvas.inputs();
@@ -874,7 +1090,7 @@ public final class DialogEngine {
         }
         UUID uid = player.getUniqueId();
         biomeCaches.put(uid, biomeCache);
-        sessions.put(uid, new ActiveSession(id, state, allowed, player, inputSpecs));
+        sessions.put(uid, new ActiveSession(id, state, allowed, player, inputSpecs, safePinned));
         if (live && refreshTicks > 0) {
             LiveRefreshTracker tracker = new LiveRefreshTracker(refreshTicks, liveTickClock.get() + refreshTicks, signature);
             liveSessions.put(uid, tracker);
@@ -926,6 +1142,7 @@ public final class DialogEngine {
         boolean javaRendered = reg != null && reg.renderer() != null;
         BiomeCache biomeCache = biomeCaches.computeIfAbsent(uid, k -> new BiomeCache());
         state.putAll(buildLivePlaceholders(player, frameTick, biomeCache));
+        applyCustomPlaceholders(player, state, session.pinnedKeys());
         boolean loaded = hasPackLoaded(player);
         SpriteAtlas atlas = atlas();
         MenuContext ctx = new MenuContext(player, id, state, atlas, loaded, frameTick);
@@ -933,7 +1150,7 @@ public final class DialogEngine {
             FallbackView view = reg.fallback().renderFallbackView(ctx);
             Dialog dialog = view.dialog();
             String signature = "fallback:" + String.valueOf(dialog);
-            sessions.put(uid, new ActiveSession(id, state, view.allowedActions(), player, List.of()));
+            sessions.put(uid, new ActiveSession(id, state, view.allowedActions(), player, List.of(), session.pinnedKeys()));
             if (tracker.shouldEmit(signature)) {
                 platform.showDialog(player, dialog);
             }
@@ -943,7 +1160,7 @@ public final class DialogEngine {
             close(player);
             return false;
         }
-        PixelCanvas canvas = javaRendered ? reg.renderer().render(ctx) : yaml.render(atlas, state);
+        PixelCanvas canvas = javaRendered ? reg.renderer().render(ctx) : yaml.render(atlas, state, player);
         if (canvas == null) {
             close(player);
             return false;
@@ -953,7 +1170,7 @@ public final class DialogEngine {
         Set<String> allowed = canvas.allowedActions();
         boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
         Dialog dialog = compileOrReuseLiveDialog(canvas, signature, hide);
-        sessions.put(uid, new ActiveSession(id, state, allowed, player, canvas.inputs()));
+        sessions.put(uid, new ActiveSession(id, state, allowed, player, canvas.inputs(), session.pinnedKeys()));
         platform.showDialog(player, dialog);
         return true;
     }
@@ -1010,6 +1227,7 @@ public final class DialogEngine {
         UUID uid = p.getUniqueId();
         ActiveSession prev = sessions.remove(uid);
         liveSessions.remove(uid);
+        navHistory.remove(uid);
         biomeCaches.remove(uid);
         stopLiveTaskIfEmpty();
         if (prev != null) {
@@ -1225,6 +1443,7 @@ public final class DialogEngine {
         }
         boolean loaded = hasPackLoaded(p);
         SpriteAtlas atlas = atlas();
+        applyCustomPlaceholders(p, session.state(), session.pinnedKeys());
         MenuContext ctx = new MenuContext(p, id, session.state(), atlas, loaded, 0L);
         Dialog dialog;
         Set<String> allowed;
@@ -1235,7 +1454,7 @@ public final class DialogEngine {
             dialog = view.dialog();
             allowed = view.allowedActions();
         } else {
-            PixelCanvas canvas = javaRendered ? reg.renderer().render(ctx) : (yaml != null ? yaml.render(atlas, session.state()) : null);
+            PixelCanvas canvas = javaRendered ? reg.renderer().render(ctx) : (yaml != null ? yaml.render(atlas, session.state(), p) : null);
             if (canvas == null) {
                 close(p);
                 return false;
@@ -1245,7 +1464,7 @@ public final class DialogEngine {
             boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
             dialog = compileCanvas(canvas, hide);
         }
-        sessions.put(uid, new ActiveSession(id, session.state(), allowed, p, inputSpecs));
+        sessions.put(uid, new ActiveSession(id, session.state(), allowed, p, inputSpecs, session.pinnedKeys()));
         platform.showDialog(p, dialog);
         return true;
     }

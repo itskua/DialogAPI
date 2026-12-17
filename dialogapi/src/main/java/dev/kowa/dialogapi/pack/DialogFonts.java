@@ -164,4 +164,43 @@ public final class DialogFonts {
 
     public static int microCharAdvance(char c) { char n = normalizeMicro(c); return n == 0 ? 0 : (n < 128 ? MICRO_ADV[n] : (n == '\u00b7' ? 2 : (n == '\u2605' || n == '\u2606' ? 6 : 4))); }
     public static int measureMicro(String text) { if (text == null) return 0; int w = 0; for (int i = 0; i < text.length(); i++) w += microCharAdvance(text.charAt(i)); return w; }
+
+    public static String truncateMicro(String text, int maxWidth) {
+        if (maxWidth <= 0) return "";
+        String s = normalizeMicroText(text);
+        if (measureMicro(s) <= maxWidth) return s;
+        int ell = measureMicro(".."), limit = ell <= maxWidth ? maxWidth - ell : maxWidth, w = 0;
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            int cw = microCharAdvance(s.charAt(i));
+            if (w + cw > limit) break;
+            sb.append(s.charAt(i));
+            w += cw;
+        }
+        return ell <= maxWidth ? sb.append("..").toString() : sb.toString();
+    }
+
+    public static List<String> wrapMicro(String text, int maxWidth) {
+        if (maxWidth <= 0) throw new IllegalArgumentException("maxWidth must be > 0: " + maxWidth);
+        if (text == null) return List.of();
+        List<String> lines = new ArrayList<>();
+        for (String raw : text.split("\n", -1)) {
+            String p = normalizeMicroText(raw).trim();
+            if (p.isEmpty()) { lines.add(""); continue; }
+            StringBuilder cur = new StringBuilder(); int curW = 0;
+            for (String word : p.split(" +")) {
+                int ww = measureMicro(word);
+                if (!cur.isEmpty() && curW + MICRO_SPACE + ww <= maxWidth) { cur.append(' ').append(word); curW += MICRO_SPACE + ww; continue; }
+                if (!cur.isEmpty()) { lines.add(cur.toString()); cur.setLength(0); curW = 0; }
+                if (ww <= maxWidth) { cur.append(word); curW = ww; continue; }
+                for (int i = 0; i < word.length(); i++) {
+                    char ch = word.charAt(i); int cw = microCharAdvance(ch);
+                    if (!cur.isEmpty() && curW + cw > maxWidth) { lines.add(cur.toString()); cur.setLength(0); curW = 0; }
+                    cur.append(ch); curW += cw;
+                }
+            }
+            if (!cur.isEmpty()) lines.add(cur.toString());
+        }
+        return lines;
+    }
 }

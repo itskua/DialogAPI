@@ -141,4 +141,55 @@ public final class PackIO {
     public static void blit(BufferedImage dst, BufferedImage src, int ox, int oy) {
         for (int y = 0; y < src.getHeight(); y++) for (int x = 0; x < src.getWidth(); x++) { int argb = src.getRGB(x, y); if ((argb >>> 24) != 0) dst.setRGB(ox + x, oy + y, argb); }
     }
+
+    /** Scales a source panel to {@code targetW x targetH} using 9-slice corners (1:1), tiled edges, and a tiled center. */
+    public static BufferedImage nineSlice(BufferedImage src, int targetW, int targetH,
+                                          int borderL, int borderT, int borderR, int borderB) {
+        if (src == null) throw new IllegalArgumentException("nineSlice source must not be null");
+        if (targetW < 1 || targetH < 1) throw new IllegalArgumentException("nineSlice target must be >= 1: " + targetW + "x" + targetH);
+        if (borderL < 0 || borderT < 0 || borderR < 0 || borderB < 0)
+            throw new IllegalArgumentException("nineSlice borders must be >= 0");
+        int sw = src.getWidth(), sh = src.getHeight();
+        if (sw < 1 || sh < 1) throw new IllegalArgumentException("nineSlice source must be at least 1x1");
+        if ((long) borderL + (long) borderR > sw || (long) borderT + (long) borderB > sh)
+            throw new IllegalArgumentException("nineSlice borders exceed source size");
+        BufferedImage out = new BufferedImage(targetW, targetH, BufferedImage.TYPE_INT_ARGB);
+        int dl = Math.min(borderL, targetW), dr = Math.min(borderR, targetW - dl);
+        int dt = Math.min(borderT, targetH), db = Math.min(borderB, targetH - dt);
+        int midDstW = targetW - dl - dr, midDstH = targetH - dt - db;
+        int srcMidW = sw - borderL - borderR, srcMidH = sh - borderT - borderB;
+
+        copyBox(src, out, 0, 0, dl, dt, 0, 0);
+        copyBox(src, out, sw - dr, 0, dr, dt, targetW - dr, 0);
+        copyBox(src, out, 0, sh - db, dl, db, 0, targetH - db);
+        copyBox(src, out, sw - dr, sh - db, dr, db, targetW - dr, targetH - db);
+
+        if (midDstW > 0 && dt > 0 && srcMidW > 0) {
+            for (int dy = 0; dy < dt; dy++) for (int dx = 0; dx < midDstW; dx++)
+                out.setRGB(dl + dx, dy, src.getRGB(borderL + (dx % srcMidW), dy));
+        }
+        if (midDstW > 0 && db > 0 && srcMidW > 0) {
+            for (int dy = 0; dy < db; dy++) for (int dx = 0; dx < midDstW; dx++)
+                out.setRGB(dl + dx, targetH - db + dy, src.getRGB(borderL + (dx % srcMidW), sh - db + dy));
+        }
+        if (midDstH > 0 && dl > 0 && srcMidH > 0) {
+            for (int dy = 0; dy < midDstH; dy++) for (int dx = 0; dx < dl; dx++)
+                out.setRGB(dx, dt + dy, src.getRGB(dx, borderT + (dy % srcMidH)));
+        }
+        if (midDstH > 0 && dr > 0 && srcMidH > 0) {
+            for (int dy = 0; dy < midDstH; dy++) for (int dx = 0; dx < dr; dx++)
+                out.setRGB(targetW - dr + dx, dt + dy, src.getRGB(sw - dr + dx, borderT + (dy % srcMidH)));
+        }
+        if (midDstW > 0 && midDstH > 0 && srcMidW > 0 && srcMidH > 0) {
+            for (int dy = 0; dy < midDstH; dy++) for (int dx = 0; dx < midDstW; dx++)
+                out.setRGB(dl + dx, dt + dy, src.getRGB(borderL + (dx % srcMidW), borderT + (dy % srcMidH)));
+        }
+        return out;
+    }
+
+    private static void copyBox(BufferedImage src, BufferedImage dst, int sx, int sy, int w, int h, int dx, int dy) {
+        if (w <= 0 || h <= 0) return;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+            dst.setRGB(dx + x, dy + y, src.getRGB(sx + x, sy + y));
+    }
 }

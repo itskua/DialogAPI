@@ -3,7 +3,7 @@ version: '${pluginVersion}'
 main: dev.kowa.dialogapi.DialogApiPlugin
 api-version: '${apiVersion}'
 authors: [kowa]
-softdepend: [Nexo]
+softdepend: [Nexo, PlaceholderAPI]
 description: Reusable ultra-fast Paper 1.21.11-26.4 Dialog UI Engine, declarative YAML menus, and unified multi-version resource pack host.
 commands:
   dialogapi:

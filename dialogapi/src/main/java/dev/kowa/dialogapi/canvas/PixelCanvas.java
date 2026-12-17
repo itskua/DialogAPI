@@ -115,6 +115,102 @@ public final class PixelCanvas {
         if (c > 0) drawSprite("bar_" + c, x, y, rgb);
     }
 
+    private static final int[] SMOOTH_STRIP_HEIGHTS = {8, 6, 4, 2, 1};
+    private static final int[] SMOOTH_STRIP_WIDTHS = {16, 8, 4, 2, 1};
+
+    private static int pickGreedy(int value, int[] sizes) {
+        for (int s : sizes) if (s <= value) return s;
+        return 1;
+    }
+
+    private void drawSolidStripRect(int rx, int ry, int rw, int rh, int rgb) {
+        if (rw <= 0 || rh <= 0) return;
+        int color = rgb & 0xFFFFFF;
+        int curY = ry, remH = rh;
+        while (remH > 0) {
+            if (curY >= height) break;
+            int sh = pickGreedy(remH, SMOOTH_STRIP_HEIGHTS);
+            int curX = rx, remW = rw;
+            while (remW > 0) {
+                int sw = pickGreedy(remW, SMOOTH_STRIP_WIDTHS);
+                String id = sw == sh ? "px_" + sw : "px_" + sw + "x" + sh;
+                drawSprite(id, curX, curY, color);
+                curX += sw;
+                remW -= sw;
+            }
+            curY += sh;
+            remH -= sh;
+        }
+    }
+
+    /** Draws a tintable arbitrary-width progress bar using the built-in smooth strip icons. */
+    public void drawSmoothBar(int x, int y, int width, int height, double progress, int fillRgb, int bgRgb) {
+        checkY(y);
+        if (width < 1) throw new IllegalArgumentException("Smooth bar width must be >= 1: " + width);
+        if (height < 1) throw new IllegalArgumentException("Smooth bar height must be >= 1: " + height);
+        double p = Double.isNaN(progress) ? 0.0d : Math.clamp(progress, 0.0d, 1.0d);
+        int fillW = Math.clamp((int) Math.round(width * p), 0, width);
+        if (fillW > 0) drawSolidStripRect(x, y, fillW, height, fillRgb);
+        if (bgRgb >= 0 && fillW < width) drawSolidStripRect(x + fillW, y, width - fillW, height, bgRgb);
+        if (fillW == 0 && bgRgb < 0) {
+            SpriteAtlas.Sprite base = atlas.get("px_1");
+            if (!atlas.isBoundAtY(base, y)) throw new IllegalArgumentException("Unbound sprite at y=" + y);
+        }
+    }
+
+    private void drawNineSliceTiled(SpriteAtlas.Sprite s, int startX, int startY, int span, boolean horizontal, int tintRgb) {
+        if (s == null || span <= 0) return;
+        int step = Math.max(1, horizontal ? s.width() : s.height());
+        int maxDelta = Math.max(0, span - step);
+        for (int off = 0; off < span; off += step) {
+            int pos = Math.min(off, maxDelta);
+            int px = horizontal ? startX + pos : startX;
+            int py = horizontal ? startY : startY + pos;
+            if (py < 0 || py >= height) continue;
+            drawSprite(s, px, py, tintRgb);
+        }
+    }
+
+    private void drawNineSlicePiece(SpriteAtlas.Sprite s, int px, int py, int tintRgb) {
+        if (s == null) return;
+        if (py < 0 || py >= height) return;
+        drawSprite(s, px, py, tintRgb);
+    }
+
+    /** Draws a registered 9-slice panel stretched to {@code width x height}. */
+    public void drawNineSlice(String nineSliceId, int x, int y, int width, int height, int tintRgb) {
+        checkY(y);
+        if (width < 1 || height < 1) throw new IllegalArgumentException("Nine-slice size must be >= 1: " + width + "x" + height);
+        SpriteAtlas.NineSlice ns = atlas.getNineSlice(nineSliceId);
+        int bl = ns.borderL(), br = ns.borderR(), bt = ns.borderT(), bb = ns.borderB();
+        int innerX = x + bl, innerY = y + bt, innerW = width - bl - br, innerH = height - bt - bb;
+        if (innerW > 0 && innerH > 0 && ns.c() != null) {
+            SpriteAtlas.Sprite c = ns.c();
+            int cw = Math.max(1, c.width()), ch = Math.max(1, c.height());
+            int maxOffX = Math.max(0, innerW - cw), maxOffY = Math.max(0, innerH - ch);
+            for (int oy = 0; oy < innerH; oy += ch) {
+                int py = innerY + Math.min(oy, maxOffY);
+                if (py < 0 || py >= this.height) continue;
+                for (int ox = 0; ox < innerW; ox += cw) {
+                    int px = innerX + Math.min(ox, maxOffX);
+                    drawSprite(c, px, py, tintRgb);
+                }
+            }
+        }
+        if (innerW > 0) {
+            drawNineSliceTiled(ns.t(), innerX, y, innerW, true, tintRgb);
+            drawNineSliceTiled(ns.b(), innerX, y + height - bb, innerW, true, tintRgb);
+        }
+        if (innerH > 0) {
+            drawNineSliceTiled(ns.l(), x, innerY, innerH, false, tintRgb);
+            drawNineSliceTiled(ns.r(), x + width - br, innerY, innerH, false, tintRgb);
+        }
+        drawNineSlicePiece(ns.tl(), x, y, tintRgb);
+        drawNineSlicePiece(ns.tr(), x + width - br, y, tintRgb);
+        drawNineSlicePiece(ns.bl(), x, y + height - bb, tintRgb);
+        drawNineSlicePiece(ns.br(), x + width - br, y + height - bb, tintRgb);
+    }
+
     /**
      * Draws a colored tile grid using built-in {@code px_4}/{@code px_6}/{@code px_8} sprites.
      * Negative color entries are transparent sentinels; rows outside the canvas are skipped.
@@ -179,6 +275,46 @@ public final class PixelCanvas {
         checkY(y); String norm = DialogFonts.normalizeMicroText(text);
         if (!norm.isEmpty()) textDraws.add(new TextDraw(norm, alignX(x, DialogFonts.measureMicro(norm), align), y, rgb & 0xFFFFFF, true, false, shadow));
     }
+
+    /** Wraps ASCII text to {@code maxWidth} and draws up to {@code maxLines} lines; returns lines drawn. */
+    public int drawWrappedText(String text, int x, int y, int maxWidth, int lineHeight, int maxLines,
+                               int rgb, boolean bold, boolean shadow, Align align) {
+        if (maxWidth <= 0) throw new IllegalArgumentException("maxWidth must be > 0: " + maxWidth);
+        if (lineHeight <= 0) throw new IllegalArgumentException("lineHeight must be > 0: " + lineHeight);
+        if (text == null || text.isEmpty() || maxLines <= 0) return 0;
+        if (y < 0) throw new IllegalArgumentException("Y out of canvas bounds: " + y);
+        if (y >= height) return 0;
+        List<String> lines = DialogFonts.wrap(text, maxWidth, bold);
+        int drawn = 0;
+        for (int i = 0; i < lines.size() && i < maxLines; i++) {
+            long lyLong = (long) y + (long) i * (long) lineHeight;
+            if (lyLong >= height) break;
+            drawText(lines.get(i), x, (int) lyLong, rgb, bold, shadow, align);
+            drawn++;
+        }
+        return drawn;
+    }
+
+    /** Wraps micro small-caps text to {@code maxWidth} and draws up to {@code maxLines} lines; returns lines drawn. */
+    public int drawWrappedMicro(String text, int x, int y, int maxWidth, int lineHeight, int maxLines,
+                                int rgb, boolean shadow, Align align) {
+        if (maxWidth <= 0) throw new IllegalArgumentException("maxWidth must be > 0: " + maxWidth);
+        if (lineHeight <= 0) throw new IllegalArgumentException("lineHeight must be > 0: " + lineHeight);
+        if (text == null || text.isEmpty() || maxLines <= 0) return 0;
+        if (y < 0) throw new IllegalArgumentException("Y out of canvas bounds: " + y);
+        if (y >= height) return 0;
+        List<String> lines = DialogFonts.wrapMicro(text, maxWidth);
+        int drawn = 0;
+        for (int i = 0; i < lines.size() && i < maxLines; i++) {
+            long lyLong = (long) y + (long) i * (long) lineHeight;
+            if (lyLong >= height) break;
+            drawMicro(lines.get(i), x, (int) lyLong, rgb, shadow, align);
+            drawn++;
+        }
+        return drawn;
+    }
+
+    public SubCanvas subCanvas(int offsetX, int offsetY) { return new SubCanvas(this, offsetX, offsetY); }
 
     public void drawPlayerHead(Player player, int x, int y, boolean hat) {
         checkY(y);
@@ -705,6 +841,84 @@ public final class PixelCanvas {
             .decoration(TextDecoration.ITALIC, false).decoration(TextDecoration.BOLD, false);
         for (int i = 0; i <= lastLine; i++) { if (i > 0) root.append(Component.newline()); if (lines[i] != null && lines[i].used) root.append(lines[i].finish(width)); }
         return root.build();
+    }
+
+    /** Translation view over a root {@link PixelCanvas}; all coordinates are offset by {@code (offsetX, offsetY)}. */
+    public static final class SubCanvas {
+        private final PixelCanvas root;
+        private final int offsetX, offsetY;
+
+        public SubCanvas(PixelCanvas root, int offsetX, int offsetY) {
+            if (root == null) throw new IllegalArgumentException("SubCanvas root must not be null");
+            this.root = root;
+            this.offsetX = offsetX;
+            this.offsetY = offsetY;
+        }
+
+        public PixelCanvas root() { return root; }
+        public int offsetX() { return offsetX; }
+        public int offsetY() { return offsetY; }
+        public int width() { return root.width(); }
+        public int height() { return root.height(); }
+
+        public SubCanvas subCanvas(int dx, int dy) { return new SubCanvas(root, offsetX + dx, offsetY + dy); }
+
+        public void drawSprite(String id, int x, int y, int tintRgb) { root.drawSprite(id, offsetX + x, offsetY + y, tintRgb); }
+        public void drawSprite(SpriteAtlas.Sprite s, int x, int y, int tintRgb) { root.drawSprite(s, offsetX + x, offsetY + y, tintRgb); }
+        public void drawBar(int x, int y, int filled, int rgb) { root.drawBar(offsetX + x, offsetY + y, filled, rgb); }
+        public void drawBar(int x, int y, int filled, int total, int rgb) { root.drawBar(offsetX + x, offsetY + y, filled, total, rgb); }
+        public void drawSmoothBar(int x, int y, int width, int height, double progress, int fillRgb, int bgRgb) {
+            root.drawSmoothBar(offsetX + x, offsetY + y, width, height, progress, fillRgb, bgRgb);
+        }
+        public void drawNineSlice(String nineSliceId, int x, int y, int width, int height, int tintRgb) {
+            root.drawNineSlice(nineSliceId, offsetX + x, offsetY + y, width, height, tintRgb);
+        }
+        public void drawText(String text, int x, int y, int rgb, boolean bold, boolean shadow, Align align) {
+            root.drawText(text, offsetX + x, offsetY + y, rgb, bold, shadow, align);
+        }
+        public void drawMicro(String text, int x, int y, int rgb, boolean shadow, Align align) {
+            root.drawMicro(text, offsetX + x, offsetY + y, rgb, shadow, align);
+        }
+        public int drawWrappedText(String text, int x, int y, int maxWidth, int lineHeight, int maxLines,
+                                   int rgb, boolean bold, boolean shadow, Align align) {
+            return root.drawWrappedText(text, offsetX + x, offsetY + y, maxWidth, lineHeight, maxLines, rgb, bold, shadow, align);
+        }
+        public int drawWrappedMicro(String text, int x, int y, int maxWidth, int lineHeight, int maxLines,
+                                    int rgb, boolean shadow, Align align) {
+            return root.drawWrappedMicro(text, offsetX + x, offsetY + y, maxWidth, lineHeight, maxLines, rgb, shadow, align);
+        }
+        public void drawTileGrid(int x, int y, int cols, int rows, int tileSize, int[] colors) {
+            root.drawTileGrid(offsetX + x, offsetY + y, cols, rows, tileSize, colors);
+        }
+        public void drawDashedLine(int x0, int y0, int x1, int y1, int dotSize, int stepPx, int rgb) {
+            root.drawDashedLine(offsetX + x0, offsetY + y0, offsetX + x1, offsetY + y1, dotSize, stepPx, rgb);
+        }
+        public void drawMarker(String spriteId, int centerX, int centerY, int tintRgb) {
+            root.drawMarker(spriteId, offsetX + centerX, offsetY + centerY, tintRgb);
+        }
+        public void drawPlayerHead(Player player, int x, int y, boolean hat) { root.drawPlayerHead(player, offsetX + x, offsetY + y, hat); }
+        public void drawPlayerHead(UUID uuid, int x, int y, boolean hat) { root.drawPlayerHead(uuid, offsetX + x, offsetY + y, hat); }
+        public void drawPlayerHead(String playerName, int x, int y, boolean hat) { root.drawPlayerHead(playerName, offsetX + x, offsetY + y, hat); }
+        public void drawAtlasSprite(Key atlas, Key sprite, int x, int y) { root.drawAtlasSprite(atlas, sprite, offsetX + x, offsetY + y); }
+        public void drawAtlasSprite(Key sprite, int x, int y) { root.drawAtlasSprite(sprite, offsetX + x, offsetY + y); }
+        public void addHitbox(SpriteAtlas.Sprite s, int x, int y, String actionId, Component tooltip) {
+            root.addHitbox(s, offsetX + x, offsetY + y, actionId, tooltip);
+        }
+        public void addHitbox(SpriteAtlas.Sprite s, int x, int y, HitClick click, HoverEvent<?> hover) {
+            root.addHitbox(s, offsetX + x, offsetY + y, click, hover);
+        }
+        public void addItemHitbox(SpriteAtlas.Sprite s, int x, int y, String actionId, ItemStack hoverItem) {
+            root.addItemHitbox(s, offsetX + x, offsetY + y, actionId, hoverItem);
+        }
+        public void addUrlHitbox(SpriteAtlas.Sprite s, int x, int y, String url, Component tooltip) {
+            root.addUrlHitbox(s, offsetX + x, offsetY + y, url, tooltip);
+        }
+        public void addCopyHitbox(SpriteAtlas.Sprite s, int x, int y, String copyText, Component tooltip) {
+            root.addCopyHitbox(s, offsetX + x, offsetY + y, copyText, tooltip);
+        }
+        public void addSuggestHitbox(SpriteAtlas.Sprite s, int x, int y, String command, Component tooltip) {
+            root.addSuggestHitbox(s, offsetX + x, offsetY + y, command, tooltip);
+        }
     }
 
     private static final class Line {

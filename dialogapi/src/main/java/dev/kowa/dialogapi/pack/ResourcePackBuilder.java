@@ -108,6 +108,7 @@ public final class ResourcePackBuilder {
         atlas.registerIcon("ico_target", pixelArt(new String[]{
             "...##...", "...##...", ".#....#.", "#..##..#", "#..##..#", ".#....#.", "...##...", "...##..."
         }));
+        atlas.registerSmoothBarIcons();
     }
 
     private static BufferedImage pixelArt(String[] rows) {
