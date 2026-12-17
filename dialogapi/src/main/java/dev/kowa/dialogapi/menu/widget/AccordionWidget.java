@@ -1,6 +1,6 @@
 package dev.kowa.dialogapi.menu.widget;
 
-import dev.kowa.dialogapi.api.DialogTheme;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.DialogFonts;
@@ -24,13 +24,13 @@ public final class AccordionWidget implements Widget {
     private final int width;
     private final int headerHeight;
     private final int bodyHeight;
-    private final int accent;
+    private final String accentSpec;
     private final YamlMenu.Val onChange;
     private final YamlMenu.Condition when;
     private final List<YamlMenu.Element> children;
 
     private AccordionWidget(String key, YamlMenu.Val title, YamlMenu.Val subtitle, int x, int y, int width,
-                            int headerHeight, int bodyHeight, int accent, YamlMenu.Val onChange,
+                            int headerHeight, int bodyHeight, String accentSpec, YamlMenu.Val onChange,
                             YamlMenu.Condition when, List<YamlMenu.Element> children) {
         this.key = key;
         this.title = title;
@@ -40,7 +40,7 @@ public final class AccordionWidget implements Widget {
         this.width = width;
         this.headerHeight = headerHeight;
         this.bodyHeight = bodyHeight;
-        this.accent = accent;
+        this.accentSpec = accentSpec;
         this.onChange = onChange;
         this.when = when;
         this.children = children == null ? List.of() : List.copyOf(children);
@@ -61,12 +61,13 @@ public final class AccordionWidget implements Widget {
         int width = Math.max(16, WidgetSupport.num(m, "width", 320));
         int headerHeight = Math.max(16, WidgetSupport.num(m, "header-height", 20));
         int bodyHeight = Math.max(16, WidgetSupport.num(m, "body-height", 56));
-        int accent = WidgetSupport.color(m, "accent", DialogTheme.ACCENT_CYAN);
+        Object accentRaw = m.get("accent");
+        String accentSpec = accentRaw == null ? null : String.valueOf(accentRaw);
         Object onChangeRaw = m.get("on-change");
         YamlMenu.Val onChange = onChangeRaw == null ? null : WidgetSupport.valStr(String.valueOf(onChangeRaw));
         YamlMenu.Condition when = YamlMenu.Condition.parse(WidgetSupport.str(m, "when", null));
         return new AccordionWidget(key, title, subtitle, x, y, width, headerHeight, bodyHeight,
-            accent, onChange, when, children);
+            accentSpec, onChange, when, children);
     }
 
     /** Exposes pre-compiled child elements so menu animation planning can inspect animated children. */
@@ -95,14 +96,10 @@ public final class AccordionWidget implements Widget {
     public void contributeToAtlas(SpriteAtlas atlas, int baseOffsetX, int baseOffsetY,
                                   int canvasWidth, int canvasHeight, ChildHost host) {
         int absHeaderY = baseOffsetY + y;
-        WidgetSupport.registerRoundedBox(atlas, width, headerHeight,
-            DialogTheme.SURFACE_ELEVATED, DialogTheme.BORDER_STRONG, DialogTheme.SHEEN, absHeaderY);
-        WidgetSupport.registerRoundedBox(atlas, width, headerHeight,
-            0x132232, accent, DialogTheme.SHEEN, absHeaderY);
+        WidgetSupport.registerThemedBox(atlas, width, headerHeight, absHeaderY);
         WidgetSupport.registerHitbox(atlas, width, headerHeight, absHeaderY);
         WidgetSupport.bindIconYs(atlas, absHeaderY + (headerHeight - 8) / 2);
-        WidgetSupport.registerRoundedBox(atlas, width, bodyHeight,
-            DialogTheme.SURFACE_RECESS, DialogTheme.BORDER, DialogTheme.SHEEN, absHeaderY + headerHeight);
+        WidgetSupport.registerThemedBox(atlas, width, bodyHeight, absHeaderY + headerHeight);
         int childBaseX = baseOffsetX + x;
         int childBaseY = baseOffsetY + y + headerHeight;
         for (YamlMenu.Element child : children) {
@@ -114,22 +111,25 @@ public final class AccordionWidget implements Widget {
     public void renderBase(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
                            Map<String, Object> state, Player player, long tick, ChildHost host) {
         if (when != null && !when.test(state, player)) return;
+        ThemePalette theme = WidgetSupport.resolveTheme(state);
+        int accentRgb = WidgetSupport.resolveColor(accentSpec, theme, theme.borderActive());
+        boolean shadow = theme.textShadow();
         boolean expanded = WidgetSupport.isTruthy(state == null ? null : state.get(key));
-        WidgetSupport.drawRoundedBox(root, target, atlas, x, y, width, headerHeight,
-            expanded ? 0x132232 : DialogTheme.SURFACE_ELEVATED,
-            expanded ? accent : DialogTheme.BORDER_STRONG);
+        WidgetSupport.drawThemedBox(root, target, atlas, x, y, width, headerHeight,
+            expanded ? theme.elevated() : theme.surface(),
+            expanded ? accentRgb : theme.border(), theme.sheen());
 
         int iconY = y + (headerHeight - 8) / 2;
         WidgetSupport.drawIconIfBound(root, target, atlas,
             expanded ? "ico_chev_down" : "ico_chev_right",
-            x + 6, iconY, expanded ? accent : DialogTheme.TEXT_MUTED);
+            x + 6, iconY, expanded ? accentRgb : theme.textMuted());
 
         String indicator = expanded ? "OPEN" : "CLOSED";
         int indicatorY = y + (headerHeight - 6) / 2;
-        int indicatorColor = expanded ? accent : DialogTheme.TEXT_DIM;
+        int indicatorColor = expanded ? accentRgb : theme.textDim();
         int indicatorW = DialogFonts.measureMicro(indicator);
         if (WidgetSupport.yInBounds(root, target, indicatorY)) {
-            target.drawMicro(indicator, x + width - 8, indicatorY, indicatorColor, true, PixelCanvas.Align.RIGHT);
+            target.drawMicro(indicator, x + width - 8, indicatorY, indicatorColor, shadow, PixelCanvas.Align.RIGHT);
         }
 
         String titleText = WidgetSupport.resolveText(title, state, player);
@@ -145,22 +145,22 @@ public final class AccordionWidget implements Widget {
         if (titleMaxW > 0 && WidgetSupport.yInBounds(root, target, titleY)) {
             String fittedTitle = DialogFonts.truncate(titleText, titleMaxW, true);
             if (!fittedTitle.isEmpty()) {
-                target.drawText(fittedTitle, x + 18, titleY, DialogTheme.TEXT_PRIMARY, true, true, PixelCanvas.Align.LEFT);
+                target.drawText(fittedTitle, x + 18, titleY, theme.text(), true, shadow, PixelCanvas.Align.LEFT);
             }
         }
         if (subW > 0 && WidgetSupport.yInBounds(root, target, indicatorY)) {
             String fittedSub = DialogFonts.truncateMicro(subText, subW);
             if (!fittedSub.isEmpty()) {
                 target.drawMicro(fittedSub, x + width - 8 - indicatorW - 6, indicatorY,
-                    DialogTheme.TEXT_MUTED, true, PixelCanvas.Align.RIGHT);
+                    theme.textMuted(), shadow, PixelCanvas.Align.RIGHT);
             }
         }
 
         WidgetSupport.addHitbox(root, target, atlas, x, y, width, headerHeight, toggleAction(state, player), null);
 
         if (expanded) {
-            WidgetSupport.drawRoundedBox(root, target, atlas, x, y + headerHeight, width, bodyHeight,
-                DialogTheme.SURFACE_RECESS, DialogTheme.BORDER);
+            WidgetSupport.drawThemedBox(root, target, atlas, x, y + headerHeight, width, bodyHeight,
+                theme.surfaceAlt(), theme.border(), theme.sheen());
             PixelCanvas.SubCanvas bodyTarget = target.subCanvas(x, y + headerHeight);
             for (YamlMenu.Element child : children) {
                 host.render(root, bodyTarget, atlas, state, player, tick, child);

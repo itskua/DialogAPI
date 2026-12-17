@@ -1,6 +1,6 @@
 package dev.kowa.dialogapi.menu.widget;
 
-import dev.kowa.dialogapi.api.DialogTheme;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.DialogFonts;
@@ -67,9 +67,7 @@ public final class ToastWidget implements Widget {
     @Override
     public void contributeToAtlas(SpriteAtlas atlas, int baseOffsetY, int canvasWidth, int canvasHeight, ChildHost host) {
         int absY = baseOffsetY + y;
-        WidgetSupport.TonePalette palette = WidgetSupport.tonePalette(tone);
-        WidgetSupport.registerRoundedBox(atlas, width, height,
-            palette.fill(), palette.accent(), palette.sheen(), absY);
+        WidgetSupport.registerThemedBox(atlas, width, height, absY);
         WidgetSupport.bindIconYs(atlas, absY + (height - 8) / 2);
         if (dismissAction != null) {
             WidgetSupport.registerHitbox(atlas, 16, 16, absY + (height - 16) / 2);
@@ -80,9 +78,11 @@ public final class ToastWidget implements Widget {
     public void renderBase(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
                            Map<String, Object> state, Player player, long tick, ChildHost host) {
         if (when != null && !when.test(state, player)) return;
-        WidgetSupport.TonePalette palette = WidgetSupport.tonePalette(tone);
-        WidgetSupport.drawRoundedBox(root, target, atlas, x, y, width, height,
-            palette.fill(), palette.accent());
+        ThemePalette theme = WidgetSupport.resolveTheme(state);
+        WidgetSupport.TonePalette palette = WidgetSupport.tonePalette(theme, tone);
+        boolean shadow = theme.textShadow();
+        WidgetSupport.drawThemedBox(root, target, atlas, x, y, width, height,
+            palette.fill(), palette.border(), palette.sheen());
 
         int iconY = y + (height - 8) / 2;
         WidgetSupport.drawIconIfBound(root, target, atlas, toneIcon(), x + 6, iconY, palette.accent());
@@ -94,13 +94,13 @@ public final class ToastWidget implements Widget {
             String message = WidgetSupport.resolveText(text, state, player);
             String fitted = DialogFonts.truncate(message, maxW, false);
             if (!fitted.isEmpty()) {
-                target.drawText(fitted, x + 18, textY, palette.text(), false, true, PixelCanvas.Align.LEFT);
+                target.drawText(fitted, x + 18, textY, palette.text(), false, shadow, PixelCanvas.Align.LEFT);
             }
         }
 
         if (dismissAction != null) {
             WidgetSupport.drawIconIfBound(root, target, atlas, "ico_close", x + width - 14, iconY,
-                DialogTheme.TEXT_MUTED);
+                theme.textMuted());
             String action = WidgetSupport.resolveText(dismissAction, state, player).trim();
             if (action.isEmpty()) action = "noop";
             WidgetSupport.addHitbox(root, target, atlas, x + width - 16, y + (height - 16) / 2,

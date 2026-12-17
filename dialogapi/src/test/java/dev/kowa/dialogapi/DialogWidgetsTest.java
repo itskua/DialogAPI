@@ -911,8 +911,8 @@ class DialogWidgetsTest {
                 "Tone icon " + icons[i] + " for " + flags[i]);
             assertTrue(signatures.add(canvas.fastSignature()), "Each toast tone must produce a distinct visual signature");
             canvas.spriteDraws().stream()
-                .filter(d -> d.sprite().id().startsWith("wb_200x20_"))
-                .forEach(d -> boxIds.add(d.sprite().id()));
+                .filter(d -> d.sprite().id().equals("wt_b_200x20"))
+                .forEach(d -> boxIds.add(String.format("%06x", d.tintRgb() & 0xFFFFFF)));
             if (i == 0) {
                 // Dismiss hitbox at x=10+200-16=194, y=10+(20-16)/2=12, 16x16.
                 assertEquals("set_state:dismissed=1", canvas.hitTest(194, 12), "Dismiss button top-left");
@@ -922,7 +922,7 @@ class DialogWidgetsTest {
                 assertTrue(canvas.hitRegions().isEmpty(), "Toasts without dismiss-action emit no hitboxes");
             }
         }
-        assertEquals(4, boxIds.size(), "All four tone palettes must use distinct box sprites: " + boxIds);
+        assertEquals(4, boxIds.size(), "All four tone palettes must render distinct themed border tints: " + boxIds);
 
         // Dismiss button click fires dismiss-action and condition hides the toast.
         fx.engine.open(fx.player, "toast_flow", Map.of("show_info", true));
@@ -999,14 +999,14 @@ class DialogWidgetsTest {
             assertEquals(actions[i], canvas.hitTest(xs[i] + 35, 45), "Compact slot " + i + " bottom-right");
         }
         canvas.spriteDraws().stream()
-            .filter(d -> d.y() == 10 && d.sprite().id().startsWith("wb_36x36_"))
-            .forEach(d -> boxSpriteIds.add(d.sprite().id()));
+            .filter(d -> d.y() == 10 && d.sprite().id().equals("wt_b_36x36"))
+            .forEach(d -> boxSpriteIds.add(String.format("%06x", d.tintRgb() & 0xFFFFFF)));
         assertTrue(boxSpriteIds.containsAll(Set.of(
-            "wb_36x36_0d1017_8c96b2",
-            "wb_36x36_0d1017_52d17b",
-            "wb_36x36_0d1017_4cc9f0",
-            "wb_36x36_0d1017_b77cff",
-            "wb_36x36_0d1017_e8a855")), "All five rarity borders must render distinct box sprites: " + boxSpriteIds);
+            "2f3952",
+            "52d17b",
+            "4cc9f0",
+            "b987f5",
+            "e8a855")), "All five rarity borders must render distinct themed border tints: " + boxSpriteIds);
 
         // Compact square overlays + wide RPG card text.
         List<String> texts = texts(canvas);
@@ -1089,14 +1089,16 @@ class DialogWidgetsTest {
             ResourcePackBuilder.Options.defaults(), null, List.of(duplicate::contributeToAtlas), Map.of());
         PixelCanvas dupCanvas = duplicate.render(dupBuilt.atlas(), Map.of());
         assertCanvasInvariants(dupCanvas);
-        long wbCount = dupBuilt.atlas().allSprites().keySet().stream().filter(k -> k.startsWith("wb_")).count();
+        long wtFillCount = dupBuilt.atlas().allSprites().keySet().stream().filter(k -> k.equals("wt_f_36x36")).count();
+        long wtBorderCount = dupBuilt.atlas().allSprites().keySet().stream().filter(k -> k.equals("wt_b_36x36")).count();
         long hitCount = dupBuilt.atlas().allSprites().keySet().stream().filter(k -> k.startsWith("hit_36x36")).count();
-        assertEquals(1, wbCount, "Identical widget boxes must share one content-addressed sprite");
+        assertEquals(1, wtFillCount, "Identical widget boxes must share one tintable fill mask");
+        assertEquals(1, wtBorderCount, "Identical widget boxes must share one tintable border mask");
         assertEquals(1, hitCount, "Identical widget hitboxes must share one transparent hitbox sprite");
         List<String> guiPngs = zipEntries(dupBuilt.zipBytes()).keySet().stream()
             .filter(n -> n.startsWith("assets/dialogapi/textures/gui/") && n.endsWith(".png")).toList();
         assertTrue(!guiPngs.isEmpty() && guiPngs.size() <= 2,
-            "Deduplicated box + hitbox must write at most 2 GUI PNGs (or 1 height-packed sheet): " + guiPngs);
+            "Deduplicated tintable masks + hitbox must auto-pack into at most 2 GUI PNGs (or 1 height-packed sheet): " + guiPngs);
         assertEquals(singleBuilt.fileCount() + 1, dupBuilt.fileCount(),
             "Duplicate widget at a second Y only adds a single Y-font binding JSON, no extra sprite files");
     }

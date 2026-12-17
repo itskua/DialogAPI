@@ -1,6 +1,6 @@
 package dev.kowa.dialogapi.menu.widget;
 
-import dev.kowa.dialogapi.api.DialogTheme;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.DialogFonts;
@@ -113,13 +113,10 @@ public final class ModalWidget implements Widget {
     public void contributeToAtlas(SpriteAtlas atlas, int baseOffsetY, int canvasWidth, int canvasHeight, ChildHost host) {
         int[] b = bounds(canvasWidth, canvasHeight);
         int mx = b[0], my = b[1], mw = b[2], mh = b[3];
-        WidgetSupport.TonePalette palette = WidgetSupport.tonePalette(tone);
-        WidgetSupport.registerRoundedBox(atlas, mw, mh,
-            DialogTheme.SURFACE_ALT, palette.border(), DialogTheme.SHEEN, my);
+        WidgetSupport.registerThemedBox(atlas, mw, mh, my);
         int headerW = Math.max(0, mw - 8);
         if (headerW > 0) {
-            WidgetSupport.registerRoundedBox(atlas, headerW, 20,
-                palette.fill(), palette.border(), palette.sheen(), my + 4);
+            WidgetSupport.registerThemedBox(atlas, headerW, 20, my + 4);
         }
         WidgetSupport.bindIconYs(atlas, my + 10);
 
@@ -128,10 +125,7 @@ public final class ModalWidget implements Widget {
         int btnH = 20;
         int btnY = my + mh - btnH - 10;
         if (btnW > 0) {
-            WidgetSupport.registerRoundedBox(atlas, btnW, btnH,
-                DialogTheme.SURFACE_ELEVATED, DialogTheme.BORDER_STRONG, DialogTheme.SHEEN, btnY);
-            WidgetSupport.registerRoundedBox(atlas, btnW, btnH,
-                palette.fill(), palette.accent(), palette.sheen(), btnY);
+            WidgetSupport.registerThemedBox(atlas, btnW, btnH, btnY);
             WidgetSupport.registerHitbox(atlas, btnW, btnH, btnY);
         }
         WidgetSupport.registerBackdropHitboxes(atlas, canvasWidth, canvasHeight, mx, my, mw, mh);
@@ -147,6 +141,9 @@ public final class ModalWidget implements Widget {
     public void renderOverlay(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
                               Map<String, Object> state, Player player, long tick, ChildHost host) {
         if (when != null && !when.test(state, player)) return;
+        ThemePalette theme = WidgetSupport.resolveTheme(state);
+        WidgetSupport.TonePalette palette = WidgetSupport.tonePalette(theme, tone);
+        boolean shadow = theme.textShadow();
         int canvasW = root.width();
         int canvasH = root.height();
         int[] b = bounds(canvasW, canvasH);
@@ -161,13 +158,12 @@ public final class ModalWidget implements Widget {
         String confirmAct = nonBlankNoop(WidgetSupport.resolveText(confirmAction, state, player));
         WidgetSupport.emitBackdropHitboxes(root, atlas, mx, my, mw, mh, cancelAct, null);
 
-        WidgetSupport.TonePalette palette = WidgetSupport.tonePalette(tone);
-        WidgetSupport.drawRoundedBox(root, view, atlas, mx, my, mw, mh,
-            DialogTheme.SURFACE_ALT, palette.border());
+        WidgetSupport.drawThemedBox(root, view, atlas, mx, my, mw, mh,
+            theme.elevated(), palette.border(), theme.sheen());
         int headerW = Math.max(0, mw - 8);
         if (headerW > 0) {
-            WidgetSupport.drawRoundedBox(root, view, atlas, mx + 4, my + 4, headerW, 20,
-                palette.fill(), palette.border());
+            WidgetSupport.drawThemedBox(root, view, atlas, mx + 4, my + 4, headerW, 20,
+                palette.fill(), palette.border(), palette.sheen());
         }
         WidgetSupport.drawIconIfBound(root, view, atlas, toneIcon(), mx + 12, my + 10, palette.accent());
 
@@ -176,7 +172,7 @@ public final class ModalWidget implements Widget {
         if (titleMaxW > 0 && WidgetSupport.yInBounds(root, view, my + 10)) {
             String fittedTitle = DialogFonts.truncate(titleText, titleMaxW, true);
             if (!fittedTitle.isEmpty()) {
-                root.drawText(fittedTitle, mx + 28, my + 10, DialogTheme.TEXT_PRIMARY, true, true, PixelCanvas.Align.LEFT);
+                root.drawText(fittedTitle, mx + 28, my + 10, theme.text(), true, shadow, PixelCanvas.Align.LEFT);
             }
         }
 
@@ -187,7 +183,7 @@ public final class ModalWidget implements Widget {
             int maxLines = Math.max(1, (mh - 68) / 10);
             if (messageW > 0 && messageY >= 0 && messageY < root.height()) {
                 root.drawWrappedText(messageText, mx + 12, messageY, messageW, 10, maxLines,
-                    DialogTheme.TEXT_SECONDARY, false, true, PixelCanvas.Align.LEFT);
+                    theme.textSecondary(), false, shadow, PixelCanvas.Align.LEFT);
             }
         }
 
@@ -198,10 +194,10 @@ public final class ModalWidget implements Widget {
         if (btnW > 0) {
             int cancelX = mx + 12;
             int confirmX = cancelX + btnW + btnGap;
-            WidgetSupport.drawRoundedBox(root, view, atlas, cancelX, btnY, btnW, btnH,
-                DialogTheme.SURFACE_ELEVATED, DialogTheme.BORDER_STRONG);
-            WidgetSupport.drawRoundedBox(root, view, atlas, confirmX, btnY, btnW, btnH,
-                palette.fill(), palette.accent());
+            WidgetSupport.drawThemedBox(root, view, atlas, cancelX, btnY, btnW, btnH,
+                theme.surfaceAlt(), theme.borderStrong(), theme.sheen());
+            WidgetSupport.drawThemedBox(root, view, atlas, confirmX, btnY, btnW, btnH,
+                palette.accent(), palette.accent());
 
             int labelY = btnY + (btnH - 8) / 2;
             int labelMaxW = Math.max(0, btnW - 6);
@@ -210,13 +206,13 @@ public final class ModalWidget implements Widget {
                     WidgetSupport.resolveText(cancelLabel, state, player), labelMaxW, false);
                 if (!cancelText.isEmpty()) {
                     root.drawText(cancelText, cancelX + btnW / 2, labelY,
-                        DialogTheme.TEXT_SECONDARY, false, true, PixelCanvas.Align.CENTER);
+                        theme.textSecondary(), false, shadow, PixelCanvas.Align.CENTER);
                 }
                 String confirmText = DialogFonts.truncate(
                     WidgetSupport.resolveText(confirmLabel, state, player), labelMaxW, true);
                 if (!confirmText.isEmpty()) {
                     root.drawText(confirmText, confirmX + btnW / 2, labelY,
-                        DialogTheme.TEXT_PRIMARY, true, true, PixelCanvas.Align.CENTER);
+                        theme.onAccent(), true, false, PixelCanvas.Align.CENTER);
                 }
             }
 

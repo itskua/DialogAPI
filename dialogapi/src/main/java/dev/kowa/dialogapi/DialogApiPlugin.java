@@ -3,6 +3,7 @@ package dev.kowa.dialogapi;
 import dev.kowa.dialogapi.api.DialogEngine;
 import dev.kowa.dialogapi.api.DialogPackStatusEvent;
 import dev.kowa.dialogapi.api.DialogViewport;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import io.papermc.paper.connection.PlayerGameConnection;
 import io.papermc.paper.dialog.DialogResponseView;
@@ -87,7 +88,7 @@ public final class DialogApiPlugin extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         DialogEngine eng = engineForCommands();
         if (eng == null) { sender.sendMessage(Component.text("[DialogAPI] Engine is not initialized.", NamedTextColor.RED)); return true; }
-        if (args.length == 0) { sender.sendMessage(Component.text("Usage: /dialogapi <open|view|debug|list|reload|pack|perf>", NamedTextColor.GRAY)); return true; }
+        if (args.length == 0) { sender.sendMessage(Component.text("Usage: /dialogapi <open|view|theme|debug|list|reload|pack|perf>", NamedTextColor.GRAY)); return true; }
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "view" -> {
                 if (args.length < 2) {
@@ -110,6 +111,44 @@ public final class DialogApiPlugin extends JavaPlugin implements Listener {
                 }
                 eng.setViewport(p, vp);
                 sender.sendMessage(Component.text("Viewport set to " + vp.id() + " (" + vp.safeWidth() + "px).", NamedTextColor.GREEN));
+            }
+            case "theme" -> {
+                if (args.length == 1) {
+                    String available = String.join(", ", eng.themes().ids());
+                    if (sender instanceof Player p) {
+                        ThemePalette current = eng.theme(p);
+                        sender.sendMessage(Component.text("[DialogAPI] Current theme: " + current.id() + " (" + current.displayName() + "). Available: " + available, NamedTextColor.GRAY));
+                    } else {
+                        sender.sendMessage(Component.text("[DialogAPI] Available themes: " + available + ". Usage: /dialogapi theme <id|list|reset> [player]", NamedTextColor.GRAY));
+                    }
+                    return true;
+                }
+                String sub = args[1].trim();
+                String lowerSub = sub.toLowerCase(Locale.ROOT);
+                if ("list".equals(lowerSub)) {
+                    List<String> entries = new ArrayList<>();
+                    for (ThemePalette palette : eng.themes().all()) entries.add(palette.id() + " (" + palette.displayName() + ")");
+                    sender.sendMessage(Component.text("[DialogAPI] Themes (" + entries.size() + "): " + String.join(", ", entries), NamedTextColor.GRAY));
+                    return true;
+                }
+                if ("reset".equals(lowerSub)) {
+                    if (args.length >= 3 && !admin(sender)) return true;
+                    Player target = resolveDebugTarget(sender, args.length >= 3 ? args[2] : null);
+                    if (target == null) { sender.sendMessage(Component.text("Player not found.", NamedTextColor.RED)); return true; }
+                    eng.resetTheme(target);
+                    sender.sendMessage(Component.text("[DialogAPI] Reset theme to default for " + target.getName() + " (" + eng.theme(target).id() + ").", NamedTextColor.GREEN));
+                    return true;
+                }
+                if (args.length >= 3 && !admin(sender)) return true;
+                Player target = resolveDebugTarget(sender, args.length >= 3 ? args[2] : null);
+                if (target == null) { sender.sendMessage(Component.text("Player not found.", NamedTextColor.RED)); return true; }
+                if (!eng.setTheme(target, sub)) {
+                    sender.sendMessage(Component.text("[DialogAPI] Unknown theme '" + sub + "'. Valid themes: " + String.join(", ", eng.themes().ids()), NamedTextColor.RED));
+                    return true;
+                }
+                ThemePalette applied = eng.themes().getOrNull(sub);
+                sender.sendMessage(Component.text("[DialogAPI] Theme set to " + (applied != null ? applied.id() + " (" + applied.displayName() + ")" : sub) + " for " + target.getName() + ".", NamedTextColor.GREEN));
+                return true;
             }
             case "debug" -> {
                 if (!admin(sender)) return true;
@@ -181,19 +220,29 @@ public final class DialogApiPlugin extends JavaPlugin implements Listener {
                         info.hostSummary(), info.fileCount(), info.zipBytes() / 1024.0, eng.cachedDialogCount(),
                         (h + m) == 0 ? 100.0 : (h * 100.0 / (h + m)), h, m, eng.menuIds().size(), eng.atlas().allSprites().size(), eng.activeSessionCount()), NamedTextColor.GRAY)));
             }
-            default -> sender.sendMessage(Component.text("Usage: /dialogapi <open|view|debug|list|reload|pack|perf>", NamedTextColor.GRAY));
+            default -> sender.sendMessage(Component.text("Usage: /dialogapi <open|view|theme|debug|list|reload|pack|perf>", NamedTextColor.GRAY));
         }
         return true;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender s, Command c, String a, String[] args) {
-        if (args.length == 1) return (s.hasPermission("dialogapi.admin") ? List.of("open", "view", "debug", "list", "reload", "pack", "perf") : List.of("open", "view", "list", "pack"))
+        if (args.length == 1) return (s.hasPermission("dialogapi.admin") ? List.of("open", "view", "theme", "debug", "list", "reload", "pack", "perf") : List.of("open", "view", "theme", "list", "pack"))
             .stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (args.length == 2 && "view".equalsIgnoreCase(args[0])) {
             return filterByPrefix(List.of("compact", "wide"), args[1]);
         }
         DialogEngine eng = engineForCommands();
+        if (args.length == 2 && "theme".equalsIgnoreCase(args[0])) {
+            List<String> options = new ArrayList<>();
+            options.add("list");
+            options.add("reset");
+            if (eng != null) options.addAll(eng.themes().ids());
+            return filterByPrefix(options, args[1]);
+        }
+        if (args.length == 3 && "theme".equalsIgnoreCase(args[0]) && s.hasPermission("dialogapi.admin")) {
+            return filterByPrefix(onlinePlayerNames(), args[2]);
+        }
         if (args.length == 2 && "debug".equalsIgnoreCase(args[0])) {
             if (!s.hasPermission("dialogapi.admin")) return List.of();
             List<String> options = new ArrayList<>();
