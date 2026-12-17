@@ -4,19 +4,19 @@ DialogAPI-Skript is the Skript addon for DialogAPI. It lives in `addons/DialogAP
 
 The repository ships one universal Java 21 JAR for the addon:
 
-- `DialogAPI-Skript-2.1.0.jar` for Paper 1.21.11 through 26.4 on Java 21 or newer
+- `DialogAPI-Skript-2.2.0.jar` for Paper 1.21.11 through 26.4 on Java 21 or newer
 
 ## Requirements
 
 | Requirement | Version |
 | --- | --- |
-| DialogAPI | Same version universal JAR (`DialogAPI-2.1.0.jar`) |
+| DialogAPI | Same version universal JAR (`DialogAPI-2.2.0.jar`) |
 | Skript | 2.17+ (tested with 2.17.2) |
 | Server | Paper 1.21.11 through 26.4 on Java 21 or newer |
 
 Skript 2.17.2 supports Paper 1.21.5 through 26.3. On Paper 26.4, use a newer Skript build that supports 26.4; Skript 2.17.2 itself fails to enable on Paper 26.4 before any addon loads.
 
-Install `DialogAPI-2.1.0.jar`, `DialogAPI-Skript-2.1.0.jar`, and the Skript JAR in `plugins/`. `plugin.yml` declares `depend: [DialogAPI, Skript]`, so Paper enables both before DialogAPI-Skript.
+Install `DialogAPI-2.2.0.jar`, `DialogAPI-Skript-2.2.0.jar`, and the Skript JAR in `plugins/`. `plugin.yml` declares `depend: [DialogAPI, Skript]`, so Paper enables both before DialogAPI-Skript.
 
 ## Quick start
 
@@ -214,6 +214,26 @@ Syntax:
 - Effect: `set [the] dialogapi viewport [preset] of %players% to %string%` — sets the viewport for every matched player. Invalid values error with `Expected 'compact' or 'wide'`.
 - Effect: `toggle [the] dialogapi viewport [preset] of %players%` — switches each matched player between `compact` and `wide`.
 
+### Themes
+
+DialogAPI's built-in and custom theme presets can be read and changed from scripts. Setting or resetting persists the choice and immediately re-renders each player's active menu:
+
+```applescript
+set dialogapi theme of player to "gilded_aether"
+set player's dialogapi theme preset to "emerald_grove"
+reset dialogapi theme of player
+if dialogapi theme of player is "parchment_codex":
+    send "Parchment Codex active." to player
+send "Available themes: %join all available dialogapi themes with ", "%" to player
+```
+
+Syntax:
+
+- Expression: `[the] dialogapi theme [preset] of %players%` or `%players%'s dialogapi theme [preset]` — returns each player's active theme preset ID (their persisted override or the default).
+- Expression: `[all] [available] dialogapi themes` or `[the] registered dialogapi themes` — returns every registered theme ID, including custom `themes/*.yml` palettes.
+- Effect: `(set|switch|change) [the] dialogapi theme [preset] of %players% to %string%` or `(set|switch|change) %players%'s dialogapi theme [preset] to %string%` — switches matched players to a registered theme.
+- Effect: `reset [the] dialogapi theme [preset] of %players%` or `reset %players%'s dialogapi theme [preset]` — clears the persisted override and restores the default/menu theme.
+
 ## Events
 
 ### Click
@@ -291,6 +311,8 @@ if dialogapi menu "shop" does not exist:
 | `dialogapi active menu of %players%` | Active menu ID for each player with an open session |
 | `dialogapi state %string% of %players%` | Session state value for each player |
 | `[the] dialogapi viewport [preset] of %players%` / `%players%'s dialogapi viewport [preset]` | Persisted viewport ID (`compact` or `wide`) for each player |
+| `[the] dialogapi theme [preset] of %players%` / `%players%'s dialogapi theme [preset]` | Active theme preset ID for each player |
+| `[all] [available] dialogapi themes` / `[the] registered dialogapi themes` | All registered theme preset IDs, including custom `themes/*.yml` themes |
 | `dialogapi resource pack sha1` or `dialogapi resource pack hash` | Pack SHA-1 hex string |
 | `dialogapi resource pack host` | Pack host ID such as `embedded`, `nexo`, `http`, or `none` |
 | `dialogapi resource pack host summary` | Human-readable host status |
@@ -321,7 +343,7 @@ When DialogAPI-Skript is disabled or scripts are unloaded, pending pack rebuilds
 
 ## Troubleshooting
 
-- **`Can't understand this condition/effect`**: check that quotes are present around text containing spaces or punctuation, and use the exact syntax shown above. Coordinates use `at x 10 and y 20`.
+- **`Can't understand this condition/effect`**: check that quotes are present around text containing spaces or punctuation, and use the exact syntax shown above. Coordinates use `at x 10 and y 20`; theme expressions use `dialogapi theme of player` and `set dialogapi theme of player to "gilded_aether"`.
 - **PNG asset error**: confirm the file exists relative to the `.sk` file, stays inside an allowed asset directory, is not a `..` traversal or symbolic link, is a valid PNG, and is not larger than the DialogAPI atlas limits. Check the server log for the `DialogAPI-Skript` warning with the resolved path.
 - **Sprite not rendering**: confirm the sprite ID matches the registered ID, and that a static or dynamic element `y` row caused DialogAPI to bind the sprite. If you dropped a PNG into `plugins/DialogAPI/assets/`, its ID is the relative path with `/` replaced by `_` and the extension removed.
 - **Menu missing after reload**: `register dialogapi menu` runs during `on load`. Put menu construction inside `on load:` so `/skript reload` registers it again.
