@@ -1,16 +1,16 @@
-# DialogAPI documentation
+# Overview
 
-DialogAPI is a 2D dialog UI engine for Paper servers running Minecraft 1.21.11 through 26.4. It ships as a single universal Java 21 JAR and renders custom full-screen menus inside Minecraft's native dialog screen from declarative YAML files, drop-in PNG sprites, and a Java API. Live menus refresh on a tick interval, YAML elements can animate sprite frames and colors, and `PixelCanvas` draws tile grids for map interfaces.
+DialogAPI is a 2D dialog UI engine for Paper servers running Minecraft 1.21.11 through 26.4. It renders custom full-screen menus inside Minecraft's native dialog screen from declarative YAML files, drop-in PNG sprites, and a Java API.
 
-The repository also ships three official addons under `addons/`: DialogAPI-Skript, a Skript 2.17+ addon for authoring DialogAPI menus and assets from scripts; Oathbound, a survival class chooser plugin built on DialogAPI; and Wayfinder, a separate live interactive world map and radar plugin built on DialogAPI. You can install them or use them as references for your own plugins.
+The repository also ships Oathbound, a survival class chooser plugin built on DialogAPI that you can install or use as a reference for your own plugins.
 
 ## Where to start
 
-- New to DialogAPI? Read [Getting started](GETTING_STARTED.md) to build, install, and test your first menu.
-- Creating menus without Java? Read the [YAML menus reference](MENUS_YAML_REFERENCE.md), [Custom assets and sprite atlas](CUSTOM_ASSETS.md), and [Skript addon guide](SKRIPT.md).
-- Building a companion plugin? Read the [Java API guide](JAVA_API.md).
-- Configuring Nexo, HTTP hosting, or CDN delivery? Read [Nexo and pack hosting](NEXO_AND_PACK_HOSTING.md) and [Multi-version shaders](MULTI_VERSION_SHADERS.md).
-- Auditing layout, font, HTTP, or pack guarantees? Read [Formal invariants and proofs](INVARIANTS_AND_PROOFS.md).
+* New to DialogAPI? Read [Getting started](getting_started.md) to build, install, and test your first menu.
+* Creating menus without Java? Read the [YAML menus reference](building-menus/menus_yaml_reference.md) and [Custom assets and sprite atlas](building-menus/custom_assets.md).
+* Building a companion plugin? Read the [Java API guide](building-menus/java_api.md).
+* Configuring Nexo, HTTP hosting, or CDN delivery? Read [Nexo and pack hosting](hosting-and-rendering/nexo_and_pack_hosting.md) and [Multi-version shaders](hosting-and-rendering/multi_version_shaders.md).
+* Auditing layout, font, HTTP, or pack guarantees? Read [Formal invariants and proofs](engineering-reference/invariants_and_proofs.md).
 
 ## Upcoming features
 
