@@ -2,6 +2,7 @@ package dev.kowa.oathbound.ui;
 
 import dev.kowa.dialogapi.animation.DialogAnimations;
 import dev.kowa.dialogapi.api.DialogEngine;
+import dev.kowa.dialogapi.api.DialogTheme;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.canvas.PixelCanvas.Align;
 import dev.kowa.dialogapi.pack.DialogFonts;
@@ -23,7 +24,9 @@ public final class OathboundMenu {
     public static final String MENU_ID = "oathbound";
     public static final String DEFAULT_FEEDBACK = "CLICK SELECT TO BIND YOUR SMP CLASS";
     public static final String ARMED_FEEDBACK = "CLICK AGAIN TO CONFIRM YOUR CLASS";
-    private static final int PRIMARY = 0xF4F6FA, SECONDARY = 0xB8C0D6, MUTED = 0x7A839E, DIM = 0x4E566E, POS = 0x52D17B, NEG = 0xE06C75;
+    private static final int PRIMARY = DialogTheme.TEXT_PRIMARY, SECONDARY = DialogTheme.TEXT_SECONDARY,
+        MUTED = DialogTheme.TEXT_MUTED, DIM = DialogTheme.TEXT_DIM, POS = DialogTheme.ACCENT_GREEN,
+        NEG = DialogTheme.ACCENT_RED, WARN = DialogTheme.ACCENT_GOLD, CYAN = DialogTheme.ACCENT_CYAN;
     private static final int PULSE_PERIOD = 16;
 
     private static final String[][] CK = keys("c", 6, "_id", "_name", "_role", "_sel", "_name_col", "_role_col"),
@@ -61,7 +64,7 @@ public final class OathboundMenu {
             selectedId = def.id(); selectedIndex = idx; armed = false; variant = 1;
             feedback = "INSPECTING " + def.name().toUpperCase(Locale.ROOT) + " · " + def.roleLabel(); feedbackRgb = def.accentRgb();
         }
-        public void arm() { armed = true; variant = 2; feedback = ARMED_FEEDBACK; feedbackRgb = 0xE8A855; }
+        public void arm() { armed = true; variant = 2; feedback = ARMED_FEEDBACK; feedbackRgb = WARN; }
         public void customFeedback(String msg, int rgb) { variant = -1; feedback = msg; feedbackRgb = rgb; }
     }
 
@@ -134,10 +137,10 @@ public final class OathboundMenu {
             s.select(registry.indexOf(def.id()), def); return ActionResult.SELECTED;
         }
         if ("right:overview".equals(action) || "right:compare".equals(action)) { s.compare = "right:compare".equals(action); return ActionResult.TAB_CHANGED; }
-        if ("oath:cooldown".equals(action)) { s.armed = false; s.customFeedback("COOLDOWN: " + cooldownSec + "S REMAINING", 0xE8A855); return ActionResult.COOLDOWN; }
+        if ("oath:cooldown".equals(action)) { s.armed = false; s.customFeedback("COOLDOWN: " + cooldownSec + "S REMAINING", WARN); return ActionResult.COOLDOWN; }
         if ("oath:arm".equals(action) || "oath:confirm".equals(action)) {
             if (boundId != null && boundId.equals(s.selectedId)) { s.armed = false; s.customFeedback("ALREADY BOUND TO THIS CLASS", POS); return ActionResult.ALREADY_BOUND; }
-            if (cooldownSec > 0) { s.armed = false; s.customFeedback("COOLDOWN ACTIVE: " + cooldownSec + "S LEFT", 0xE8A855); return ActionResult.COOLDOWN; }
+            if (cooldownSec > 0) { s.armed = false; s.customFeedback("COOLDOWN ACTIVE: " + cooldownSec + "S LEFT", WARN); return ActionResult.COOLDOWN; }
             if ("oath:arm".equals(action)) { s.arm(); return ActionResult.ARMED; }
             ClassDefinition chosen = registry.get(s.selectedId); if (chosen == null) return ActionResult.NONE;
             s.armed = false; s.customFeedback("SELECTED: " + chosen.name().toUpperCase(Locale.ROOT), POS); return ActionResult.CONFIRMED;
@@ -190,7 +193,7 @@ public final class OathboundMenu {
         st.put("sel_stripe_tint", pulse);
         st.put("sel_cta_anim", OathboundAssets.frame(OathboundAssets.ANIM_CTA, tick));
         st.put("sel_cta_tint", pulse);
-        st.put("sel_cta_armed_tint", DialogAnimations.pulseColor(0xD99B38, 0xF2C879, tick, PULSE_PERIOD));
+        st.put("sel_cta_armed_tint", DialogAnimations.pulseColor(0xD99B38, DialogTheme.ACCENT_GOLD_SOFT, tick, PULSE_PERIOD));
         st.put("skilltree_pill", OathboundAssets.frame(OathboundAssets.ANIM_BTN_SKILLTREE, tick));
         st.put("skilltree_pill_tint", pulse);
         String stLabelState = ctx.skillPoints() > 0 ? "SKILLS (" + ctx.skillPoints() + ")" : "SKILL TREE";
@@ -207,8 +210,8 @@ public final class OathboundMenu {
 
         for (int i = 0; i < Math.min(6, all.size()); i++) {
             ClassDefinition d = all.get(i); boolean isSel = (i == selIdx);
-            st.put(CK[i][0], d.id()); st.put(CK[i][1], d.name()); st.put(CK[i][2], d.roleLabel());
-            st.put(CK[i][3], isSel); st.put(CK[i][4], isSel ? PRIMARY : SECONDARY); st.put(CK[i][5], isSel ? d.accentRgb() : DIM);
+            st.put(CK[i][0], d.id()); st.put(CK[i][1], d.name()); st.put(CK[i][2], (isSel ? "▶ " : "") + d.roleLabel());
+            st.put(CK[i][3], isSel); st.put(CK[i][4], isSel ? PRIMARY : SECONDARY); st.put(CK[i][5], isSel ? d.accentRgb() : MUTED);
         }
         for (int i = 0; i < Math.min(3, sel.abilities().size()); i++) {
             ClassDefinition.Ability ab = sel.abilities().get(i);
@@ -216,11 +219,13 @@ public final class OathboundMenu {
             st.put(PK[i][2], ab.kindTag() + " · " + ab.cooldownLabel()); st.put(PK[i][3], ab.cardLine());
         }
         st.put("tab", s.compare ? "compare" : "overview");
+        st.put("tab_ov_lbl", (s.compare ? "" : "▶ ") + "OVERVIEW");
+        st.put("tab_cmp_lbl", (s.compare ? "▶ " : "") + "COMPARE");
         st.put("tab_ov_col", s.compare ? MUTED : PRIMARY); st.put("tab_cmp_col", s.compare ? PRIMARY : MUTED);
         if (!s.compare) {
             int[] bars = sel.bars().asArray();
-            for (int i = 0; i < 5; i++) { st.put(BK[i][0], bars[i]); st.put(BK[i][1], bars[i] >= 8 ? PRIMARY : MUTED); }
-            st.put("kit_status", ctx.kitClaimed() ? "CLAIMED" : "1ST PICK"); st.put("kit_col", ctx.kitClaimed() ? DIM : POS);
+            for (int i = 0; i < 5; i++) { st.put(BK[i][0], bars[i]); st.put(BK[i][1], bars[i] >= 8 ? PRIMARY : SECONDARY); }
+            st.put("kit_status", ctx.kitClaimed() ? "CLAIMED" : "1ST PICK"); st.put("kit_col", ctx.kitClaimed() ? MUTED : POS);
             for (int i = 0; i < Math.min(4, sel.starterKit().size()); i++) {
                 st.put(KK[i][0], sel.starterKit().get(i).displayName()); st.put(KK[i][1], "x" + sel.starterKit().get(i).amount());
             }
@@ -233,7 +238,10 @@ public final class OathboundMenu {
         }
         if (bound != null && bound.id().equals(sel.id())) st.put("cta_state", "bound");
         else if (ctx.cooldownSec() > 0) { st.put("cta_state", "cooldown"); st.put("cta_label", "COOLDOWN: " + formatCooldown(ctx.cooldownSec())); }
-        else { st.put("cta_state", s.armed ? "armed" : "ready"); st.put("cta_label", (s.armed ? "CONFIRM " : "SELECT ") + sel.name().toUpperCase(Locale.ROOT)); }
+        else {
+            st.put("cta_state", s.armed ? "armed" : "ready");
+            st.put("cta_label", (s.armed ? "CONFIRM " + sel.name().toUpperCase(Locale.ROOT) + "!" : "SELECT " + sel.name().toUpperCase(Locale.ROOT)));
+        }
         st.put("feedback", Objects.toString(s.feedback, "")); st.put("feedback_col", s.feedbackRgb & 0xFFFFFF);
         return st;
     }
@@ -246,7 +254,7 @@ public final class OathboundMenu {
 
     private static String deltaText(double d, String unit) {
         String num = Math.abs(d - Math.rint(d)) < 0.05 ? String.valueOf((int) Math.rint(d)) : String.format(Locale.ROOT, "%.1f", d);
-        return Math.abs(d) < 0.01 ? "-" : ((d > 0 ? "+" : "") + num + unit);
+        return Math.abs(d) < 0.01 ? "SAME" : ((d > 0 ? "+" : "") + num + unit);
     }
 
     // -------------------------------------------------------------------------
@@ -266,8 +274,8 @@ public final class OathboundMenu {
         // --- Header ---
         c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_SPARK, tick), 10, 9, pulse);
         String heading = Objects.toString(ctx.realmTitle(), "").toUpperCase(Locale.ROOT);
-        c.drawText(heading, 23, 9, 0xF4F6FA, true, true, Align.LEFT);
-        c.drawMicro(Objects.toString(ctx.realmSubtitle(), ""), 23 + DialogFonts.measure(heading, true) + 12, 10, 0x7A839E, true, Align.LEFT);
+        c.drawText(heading, 23, 9, PRIMARY, true, true, Align.LEFT);
+        c.drawMicro(Objects.toString(ctx.realmSubtitle(), ""), 23 + DialogFonts.measure(heading, true) + 12, 10, MUTED, true, Align.LEFT);
 
         // Animated SKILL TREE header pill (x = 392..487, flush 6px gap to pill_status at 494)
         drawIfPresent(c, atlas, OathboundAssets.BTN_SKILLTREE, OathboundAssets.CLASS_SKILLTREE_BTN_X, 4, 0xFFFFFF);
@@ -279,15 +287,15 @@ public final class OathboundMenu {
         c.drawMicro(stLabel, stStartX + 12, 10, 0xF4F6FA, true, Align.LEFT);
 
         String statusText = bound != null ? "CURRENT: " + bound.name().toUpperCase(Locale.ROOT) : "CURRENT: NONE";
-        int statusIconCol = bound != null ? bound.accentRgb() : 0x4E566E;
-        int statusTextCol = bound != null ? bound.accentRgb() : 0x7A839E;
+        int statusIconCol = bound != null ? POS : DIM;
+        int statusTextCol = bound != null ? bound.accentRgb() : MUTED;
         int pillW = 8 + 4 + DialogFonts.measureMicro(statusText);
         int pillStartX = 494 + (154 - pillW) / 2;
         drawBox(c, 494, 4, 154, 18, 0x141822, 0x252C3E, atlas, "pill_status");
         c.drawSprite(bound != null ? "ico_check" : "ico_dot", pillStartX, 9, statusIconCol);
         c.drawMicro(statusText, pillStartX + 12, 10, statusTextCol, true, Align.LEFT);
         drawBox(c, 654, 4, 18, 18, 0x181D29, 0x2B3246, atlas, "btn_close");
-        c.drawSprite("ico_close", 659, 9, 0xF4F6FA);
+        c.drawSprite("ico_close", 659, 9, PRIMARY);
         linearRule(c, atlas, 8, 29, 664, 0x202535);
 
         // --- 6-Class Selector Strip ---
@@ -297,13 +305,13 @@ public final class OathboundMenu {
         c.drawSprite(sel.crestSpriteId(), 8 + selIdx * 112 + 40, OathboundAssets.CLASS_CREST_CARD_Y, 0xFFFFFF);
         if (bound != null) {
             int bi = registry.indexOf(bound.id());
-            c.drawSprite("ico_check", 8 + bi * 112 + 90, 44, bound.accentRgb());
+            c.drawSprite("ico_check", 8 + bi * 112 + 90, 44, POS);
         }
         for (int i = 0; i < Math.min(6, all.size()); i++) {
             ClassDefinition d = all.get(i); boolean isSel = i == selIdx;
             int cx = 60 + i * 112;
             c.drawText(d.name(), cx, 74, isSel ? PRIMARY : SECONDARY, isSel, true, Align.CENTER);
-            c.drawMicro(d.roleLabel(), cx, 88, isSel ? d.accentRgb() : DIM, true, Align.CENTER);
+            c.drawMicro((isSel ? "▶ " : "") + d.roleLabel(), cx, 88, isSel ? d.accentRgb() : MUTED, true, Align.CENTER);
         }
 
         // --- Left Detail Surface ---
@@ -312,9 +320,9 @@ public final class OathboundMenu {
         c.drawSprite(sel.crestSpriteId(), OathboundAssets.CLASS_CREST_DETAIL_X, OathboundAssets.CLASS_CREST_DETAIL_Y, 0xFFFFFF);
         c.drawText(sel.name().toUpperCase(Locale.ROOT), 66, 125, PRIMARY, true, true, Align.LEFT);
         c.drawMicro(sel.subtitle().toUpperCase(Locale.ROOT) + " · " + sel.roleLabel(), 66, 137, accent, true, Align.LEFT);
-        c.drawText(sel.tagline(), 66, 148, 0x7A839E, false, true, Align.LEFT);
-        c.drawMicro("ABILITIES & PERKS", 20, 175, 0x7A839E, true, Align.LEFT);
-        c.drawMicro("SHIFT+F TO CAST ACTIVE", 378, 175, 0x4E566E, true, Align.RIGHT);
+        c.drawText(sel.tagline(), 66, 148, SECONDARY, false, true, Align.LEFT);
+        c.drawMicro("ABILITIES & PERKS", 20, 175, CYAN, true, Align.LEFT);
+        c.drawMicro("SHIFT+F TO CAST ACTIVE", 378, 175, MUTED, true, Align.RIGHT);
         c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_STRIPE, tick), OathboundAssets.CLASS_STRIPE_X, OathboundAssets.CLASS_STRIPE_Y, pulse);
 
         int[] iconYs = {198, 245, 292}, nameYs = {194, 241, 288}, tagYs = {195, 242, 289}, lineYs = {208, 255, 302};
@@ -336,33 +344,33 @@ public final class OathboundMenu {
         // --- Right Inspector & CTA Surface ---
         c.drawSprite(s.compare ? OathboundAssets.SPRITE_PANEL_RIGHT_COMPARE : OathboundAssets.SPRITE_PANEL_RIGHT_OVERVIEW, 402, 114, 0xFFFFFF);
         drawBox(c, 414, 124, 118, 18, s.compare ? 0x181D29 : pulse, s.compare ? 0x2B3246 : 0xF5F5F5, atlas, s.compare ? "tab_idle" : "tab_active", s.compare ? 0xFFFFFF : pulse);
-        c.drawMicro("OVERVIEW", 473, 130, s.compare ? MUTED : PRIMARY, true, Align.CENTER);
+        c.drawMicro(s.compare ? "OVERVIEW" : "▶ OVERVIEW", 473, 130, s.compare ? MUTED : PRIMARY, true, Align.CENTER);
         drawBox(c, 540, 124, 118, 18, s.compare ? pulse : 0x181D29, s.compare ? 0xF5F5F5 : 0x2B3246, atlas, s.compare ? "tab_active" : "tab_idle", s.compare ? pulse : 0xFFFFFF);
-        c.drawMicro("COMPARE", 599, 130, s.compare ? PRIMARY : MUTED, true, Align.CENTER);
+        c.drawMicro(s.compare ? "▶ COMPARE" : "COMPARE", 599, 130, s.compare ? PRIMARY : MUTED, true, Align.CENTER);
 
         if (!s.compare) {
             String[] statNames = {"BUILDING", "GATHERING", "COMBAT", "SURVIVAL", "UTILITY"};
             int[] bars = sel.bars().asArray();
             for (int i = 0; i < 5; i++) {
                 int y = 153 + i * 15;
-                c.drawMicro(statNames[i], 416, y, 0x7A839E, true, Align.LEFT);
+                c.drawMicro(statNames[i], 416, y, MUTED, false, Align.LEFT);
                 int tint = DialogAnimations.pulseColor(accent, secondary, tick + i * 2L, PULSE_PERIOD);
                 c.drawBar(484, y - 1, bars[i], 10, tint);
-                c.drawMicro(bars[i] + "/10", 656, y, bars[i] >= 8 ? PRIMARY : MUTED, true, Align.RIGHT);
+                c.drawMicro(bars[i] + "/10", 656, y, bars[i] >= 8 ? PRIMARY : SECONDARY, false, Align.RIGHT);
             }
-            c.drawMicro("STARTER GEAR", 416, 232, 0x7A839E, true, Align.LEFT);
-            c.drawMicro(ctx.kitClaimed() ? "CLAIMED" : "1ST PICK", 656, 232, ctx.kitClaimed() ? DIM : POS, true, Align.RIGHT);
+            c.drawMicro("STARTER GEAR", 416, 232, CYAN, true, Align.LEFT);
+            c.drawMicro(ctx.kitClaimed() ? "CLAIMED" : "1ST PICK", 656, 232, ctx.kitClaimed() ? MUTED : POS, true, Align.RIGHT);
             int[] dotXs = {416, 542, 416, 542}, dotYs = {244, 244, 260, 260};
             int[] nameXs = {426, 552, 426, 552}, qtyXs = {530, 656, 530, 656}, qtyYs = {245, 245, 261, 261};
             for (int i = 0; i < Math.min(4, sel.starterKit().size()); i++) {
                 int tint = DialogAnimations.pulseColor(accent, secondary, tick + i * 2L, PULSE_PERIOD);
                 c.drawSprite("ico_dot", dotXs[i], dotYs[i], tint);
                 String nm = DialogFonts.truncate(sel.starterKit().get(i).displayName(), 92, false);
-                c.drawText(nm, nameXs[i], dotYs[i], 0xB8C0D6, false, true, Align.LEFT);
-                c.drawMicro("x" + sel.starterKit().get(i).amount(), qtyXs[i], qtyYs[i], 0x7A839E, true, Align.RIGHT);
+                c.drawText(nm, nameXs[i], dotYs[i], SECONDARY, false, true, Align.LEFT);
+                c.drawMicro("x" + sel.starterKit().get(i).amount(), qtyXs[i], qtyYs[i], MUTED, true, Align.RIGHT);
             }
         } else {
-            c.drawMicro("STAT DELTA · " + (bound != null ? bound.shortTag() : "BASE") + " ▶ " + sel.shortTag(), 416, 150, 0x7A839E, true, Align.LEFT);
+            c.drawMicro("STAT DELTA · " + (bound != null ? bound.shortTag() : "BASE") + " ▶ " + sel.shortTag(), 416, 150, CYAN, true, Align.LEFT);
             String[] rows = {"MAX HEALTH", "ATTACK DMG", "BASE ARMOR", "MOVE SPEED", "MINING SPD", "BLOCK REACH"};
             String[] units = {" HP", "", "", "%", "", " BLK"};
             ClassDefinition.StatBonuses cur = bound != null ? bound.bonuses() : ClassDefinition.StatBonuses.ZERO, tgt = sel.bonuses();
@@ -370,7 +378,7 @@ public final class OathboundMenu {
             double[] to = {tgt.maxHealthDelta(), tgt.attackDamageDelta(), tgt.armorDelta(), tgt.speedScalar() * 100.0, tgt.miningEfficiency(), tgt.blockReachDelta()};
             for (int i = 0; i < 6; i++) {
                 int y = 168 + i * 19;
-                c.drawMicro(rows[i], 422, y, 0xB8C0D6, true, Align.LEFT);
+                c.drawMicro(rows[i], 422, y, SECONDARY, true, Align.LEFT);
                 double d = to[i] - from[i];
                 int col = d > 0.01 ? POS : (d < -0.01 ? NEG : DIM);
                 c.drawMicro(deltaText(d, units[i]), 650, y, col, true, Align.RIGHT);
@@ -388,12 +396,12 @@ public final class OathboundMenu {
             ctaAction = "noop";
         } else if (ctx.cooldownSec() > 0) {
             drawBox(c, 414, 282, 244, 24, 0x181D29, 0x2B3246, atlas, "btn_cta_idle");
-            c.drawText("COOLDOWN: " + formatCooldown(ctx.cooldownSec()), 536, 290, 0xE8A855, true, true, Align.CENTER);
+            c.drawText("COOLDOWN: " + formatCooldown(ctx.cooldownSec()), 536, 290, WARN, true, true, Align.CENTER);
             ctaAction = "oath:cooldown";
         } else if (s.armed) {
-            int armedTint = DialogAnimations.pulseColor(0xD99B38, 0xF2C879, tick, PULSE_PERIOD);
+            int armedTint = DialogAnimations.pulseColor(0xD99B38, DialogTheme.ACCENT_GOLD_SOFT, tick, PULSE_PERIOD);
             c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_CTA, tick), 414, 282, armedTint);
-            c.drawText("CONFIRM " + sel.name().toUpperCase(Locale.ROOT), 536, 290, 0x0B0D12, true, false, Align.CENTER);
+            c.drawText("CONFIRM " + sel.name().toUpperCase(Locale.ROOT) + "!", 536, 290, 0x0B0D12, true, false, Align.CENTER);
             ctaAction = "oath:confirm";
         } else {
             c.drawSprite(OathboundAssets.frame(OathboundAssets.ANIM_CTA, tick), 414, 282, pulse);
@@ -464,14 +472,14 @@ public final class OathboundMenu {
             btns.add(new FallbackButton(Component.text((isSel ? "▶ " : "") + d.name(), TextColor.color(d.accentRgb()), isSel ? TextDecoration.BOLD : TextDecoration.ITALIC),
                 140, Component.text(d.roleLabel() + " · " + d.tagline(), NamedTextColor.GRAY), "select:" + d.id()));
         }
-        btns.add(new FallbackButton(Component.text("SKILL TREE", NamedTextColor.AQUA, TextDecoration.BOLD), 284,
+        btns.add(new FallbackButton(Component.text("SKILL TREE", TextColor.color(CYAN), TextDecoration.BOLD), 284,
             Component.text("Open your class skill tree"), "open:skilltree"));
-        btns.add(alreadyBound ? new FallbackButton(Component.text("CURRENT CLASS", NamedTextColor.GREEN, TextDecoration.BOLD), 284, null, "noop")
-            : cd > 0 ? new FallbackButton(Component.text("COOLDOWN: " + formatCooldown(cd), TextColor.color(0xE8A855), TextDecoration.BOLD), 284, null, "oath:cooldown")
-            : new FallbackButton(Component.text((s.armed ? "CONFIRM " : "SELECT ") + sel.name().toUpperCase(Locale.ROOT),
-                s.armed ? NamedTextColor.GOLD : NamedTextColor.GREEN, TextDecoration.BOLD), 284, null, s.armed ? "oath:confirm" : "oath:arm"));
+        btns.add(alreadyBound ? new FallbackButton(Component.text("CURRENT CLASS", TextColor.color(POS), TextDecoration.BOLD), 284, null, "noop")
+            : cd > 0 ? new FallbackButton(Component.text("COOLDOWN: " + formatCooldown(cd), TextColor.color(WARN), TextDecoration.BOLD), 284, null, "oath:cooldown")
+            : new FallbackButton(Component.text((s.armed ? "CONFIRM " + sel.name().toUpperCase(Locale.ROOT) + "!" : "SELECT " + sel.name().toUpperCase(Locale.ROOT)),
+                TextColor.color(s.armed ? WARN : CYAN), TextDecoration.BOLD), 284, null, s.armed ? "oath:confirm" : "oath:arm"));
         String title = (ctx != null && ctx.realmTitle() != null && !ctx.realmTitle().isBlank()) ? ctx.realmTitle() : "Oathbound - Choose Your SMP Class";
-        return new FallbackModel(Component.text(title, TextColor.color(0xF4CE6A), TextDecoration.BOLD), body, List.copyOf(btns));
+        return new FallbackModel(Component.text(title, TextColor.color(WARN), TextDecoration.BOLD), body, List.copyOf(btns));
     }
 
     public Dialog buildNativeFallback(Session s, RenderContext ctx) {

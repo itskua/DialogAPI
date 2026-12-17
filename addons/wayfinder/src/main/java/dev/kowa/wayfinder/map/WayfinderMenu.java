@@ -3,6 +3,7 @@ package dev.kowa.wayfinder.map;
 import dev.kowa.dialogapi.animation.DialogAnimations;
 import dev.kowa.dialogapi.animation.DialogAnimations.LoopMode;
 import dev.kowa.dialogapi.api.DialogEngine;
+import dev.kowa.dialogapi.api.DialogTheme;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.pack.DialogFonts;
 import io.papermc.paper.dialog.Dialog;
@@ -34,19 +35,22 @@ public final class WayfinderMenu {
     public static final int WIDTH = 680;
     public static final int HEIGHT = 340;
 
-    // Oathbound-grade dark-obsidian palette & tactical accents.
-    public static final int RGB_BG = 0x0B0D12;
+    // Unified DialogTheme obsidian palette & tactical 4-accent RPG design tokens.
+    public static final int RGB_BG = DialogTheme.BG;
     public static final int RGB_PANEL = 0x11151E;
     public static final int RGB_PANEL_ALT = 0x1A2030;
-    public static final int RGB_ACCENT = 0x4CC9F0;
-    public static final int RGB_LIVE = 0x52D17B;
-    public static final int RGB_GOLD = 0xE8A855;
-    public static final int RGB_ALERT = 0xE06C75;
+    public static final int RGB_ACCENT = DialogTheme.ACCENT_CYAN;
+    public static final int RGB_ACCENT_SOFT = DialogTheme.ACCENT_CYAN_SOFT;
+    public static final int RGB_LIVE = DialogTheme.ACCENT_GREEN;
+    public static final int RGB_GOLD = DialogTheme.ACCENT_GOLD;
+    public static final int RGB_GOLD_SOFT = DialogTheme.ACCENT_GOLD_SOFT;
+    public static final int RGB_ALERT = DialogTheme.ACCENT_RED;
+    /** Legacy public token kept for source compatibility; no longer used by Wayfinder chrome. */
     public static final int RGB_VIOLET = 0xA77BFF;
-    public static final int RGB_TEXT = 0xF4F6FA;
-    public static final int RGB_SECONDARY = 0xB8C0D6;
-    public static final int RGB_MUTED = 0x7A839E;
-    public static final int RGB_DIM = 0x4E566E;
+    public static final int RGB_TEXT = DialogTheme.TEXT_PRIMARY;
+    public static final int RGB_SECONDARY = DialogTheme.TEXT_SECONDARY;
+    public static final int RGB_MUTED = DialogTheme.TEXT_MUTED;
+    public static final int RGB_DIM = DialogTheme.TEXT_DIM;
     public static final int RGB_VOID = TerrainSampler.VOID_RGB;
 
     // Map viewport geometry: 50 x 30 tiles at 6 px each = 300 x 180 px, dead-centered horizontally on 680 px.
@@ -429,7 +433,7 @@ public final class WayfinderMenu {
 
         // Subtle footer control hint.
         canvas.drawMicro("CLICK MAP SECTORS TO DROP PIN · CLICK PLAYER TO TRACK · /MAP WAYPOINT SET",
-            WIDTH / 2, 330, RGB_DIM, false, PixelCanvas.Align.CENTER);
+            WIDTH / 2, 330, RGB_MUTED, false, PixelCanvas.Align.CENTER);
         return canvas;
     }
 
@@ -477,10 +481,10 @@ public final class WayfinderMenu {
         int x4 = 520 + (114 - w4) / 2;
         canvas.drawSprite(day ? "wf_ico_sun" : "wf_ico_moon", x4, 14, 0xFFFFFF);
         canvas.drawText(clock, x4 + 21, 18, RGB_TEXT, true, false, PixelCanvas.Align.LEFT);
-        canvas.drawMicro(dayLabel, x4 + 21 + DialogFonts.measure(clock, true) + 5, 19, day ? RGB_GOLD : RGB_VIOLET, false, PixelCanvas.Align.LEFT);
+        canvas.drawMicro(dayLabel, x4 + 21 + DialogFonts.measure(clock, true) + 5, 19, day ? RGB_GOLD : RGB_ACCENT_SOFT, false, PixelCanvas.Align.LEFT);
 
-        // Recessed close button.
-        canvas.drawSprite("wf_m_close", 650, 18, RGB_SECONDARY);
+        // Crisp close button matching Oathbound & Welcome.
+        canvas.drawSprite("wf_m_close", 650, 18, RGB_TEXT);
         canvas.addHitbox(atlas.get("wf_hit_close"), CLOSE_X, CLOSE_Y, "close", null);
     }
 
@@ -546,7 +550,7 @@ public final class WayfinderMenu {
             int wpPx = worldToMapX(personal.x(), centerX, zoom);
             int wpPy = worldToMapY(personal.z(), centerZ, zoom);
             if (insideMap(wpPx, wpPy)) {
-                canvas.drawMarker("wf_m_waypoint", clampMapX(wpPx), clampMapY(wpPy), RGB_VIOLET);
+                canvas.drawMarker("wf_m_waypoint", clampMapX(wpPx), clampMapY(wpPy), RGB_GOLD);
             }
         }
 
@@ -556,7 +560,7 @@ public final class WayfinderMenu {
             int py = worldToMapY(e.z(), centerZ, zoom);
             if (!insideMap(px, py)) continue;
             boolean tracked = s.trackMode == TrackMode.PLAYER && e.uuid() != null && e.uuid().equals(s.trackedPlayerId);
-            canvas.drawMarker("wf_m_player", clampMapX(px), clampMapY(py), tracked ? RGB_GOLD : RGB_ACCENT);
+            canvas.drawMarker("wf_m_player", clampMapX(px), clampMapY(py), tracked ? RGB_GOLD : RGB_ACCENT_SOFT);
         }
 
         int playerPx = worldToMapX(snap.playerX(), centerX, zoom);
@@ -569,7 +573,7 @@ public final class WayfinderMenu {
             int sx = clampMapX(playerPx), sy = clampMapY(playerPy);
             int ex = clampMapX(targetPx), ey = clampMapY(targetPy);
             int primaryCol = targetAccentColor(s.trackMode);
-            int pulseCol = DialogAnimations.pulseColor(primaryCol, RGB_ALERT, frameTick, 14);
+            int pulseCol = DialogAnimations.pulseColor(primaryCol, targetPulseColor(s.trackMode), frameTick, 14);
             drawFlowingRoute(canvas, sx, sy, ex, ey, primaryCol, frameTick);
 
             String targetRing = "wf_pulse_" + DialogAnimations.frameIndex(frameTick, 4, 1, LoopMode.LOOP);
@@ -582,11 +586,11 @@ public final class WayfinderMenu {
             canvas.drawMarker(targetIcon, ex, ey, pulseCol);
         }
 
-        // Live player marker: expanding 4-frame radar pulse + crisp directional chevron.
+        // Live self marker: expanding cyan radar ring + crisp bright-white directional arrow.
         int ppx = clampMapX(playerPx), ppy = clampMapY(playerPy);
         String playerRing = "wf_pulse_" + DialogAnimations.frameIndex(frameTick, 4, 1, LoopMode.LOOP);
         canvas.drawMarker(playerRing, ppx, ppy, DialogAnimations.pulseColor(RGB_ACCENT, 0xFFFFFF, frameTick, 16));
-        canvas.drawMarker(arrowSpriteForYaw(snap.yaw()), ppx, ppy, RGB_ACCENT);
+        canvas.drawMarker(arrowSpriteForYaw(snap.yaw()), ppx, ppy, 0xFFFFFF);
 
         // Clickable 5x3 sector hitboxes over the map.
         for (int r = 0; r < SECTOR_ROWS; r++) {
@@ -604,7 +608,7 @@ public final class WayfinderMenu {
         canvas.drawMicro(hdgScale, 392, 267, RGB_SECONDARY, false, PixelCanvas.Align.CENTER);
 
         boolean biomeMode = layer == TerrainSampler.MapLayer.BIOME;
-        int layerColor = biomeMode ? RGB_VIOLET : RGB_LIVE;
+        int layerColor = biomeMode ? RGB_ACCENT : RGB_LIVE;
         String layerLbl = biomeMode ? "BIOME" : "RELIEF";
         int layerW = 8 + 3 + DialogFonts.measureMicro(layerLbl);
         int layerX = 428 + (61 - layerW) / 2;
@@ -644,10 +648,10 @@ public final class WayfinderMenu {
             canvas.drawSprite("wf_radar_empty", SLOT_X, SLOT_YS[0], 0xFFFFFF);
             String scopeRadar = "wf_radar_" + DialogAnimations.frameIndex(frameTick, 4, 1, LoopMode.LOOP);
             canvas.drawSprite(scopeRadar, 83, 142, 0xFFFFFF);
-            int scanCol = DialogAnimations.pulseColor(RGB_ACCENT, 0xB8F0FF, frameTick, 12);
+            int scanCol = DialogAnimations.pulseColor(RGB_ACCENT, RGB_ACCENT_SOFT, frameTick, 12);
             canvas.drawMicro("SCANNING SECTOR", 91, 206, scanCol, false, PixelCanvas.Align.CENTER);
             canvas.drawMicro("SOLO IN WORLD", 91, 219, RGB_SECONDARY, false, PixelCanvas.Align.CENTER);
-            canvas.drawMicro("NO OTHER SIGNALS", 91, 232, RGB_DIM, false, PixelCanvas.Align.CENTER);
+            canvas.drawMicro("NO OTHER SIGNALS", 91, 232, RGB_MUTED, false, PixelCanvas.Align.CENTER);
         } else {
             for (int i = 0; i < SLOT_YS.length; i++) {
                 int sy = SLOT_YS[i];
@@ -658,14 +662,14 @@ public final class WayfinderMenu {
                         canvas.drawSprite("wf_slot_active", SLOT_X, sy, RGB_GOLD);
                     }
                     String arrow = arrowSpriteForBearing(e.bearing(), e.x() - snap.playerX(), e.z() - snap.playerZ());
-                    canvas.drawSprite(arrow, 22, sy + 8, tracked ? RGB_GOLD : RGB_ACCENT);
+                    canvas.drawSprite(arrow, 22, sy + 8, tracked ? RGB_GOLD : RGB_ACCENT_SOFT);
                     String name = DialogFonts.truncate(Objects.toString(e.name(), "?"), 76, tracked);
                     canvas.drawText(name, 34, sy + 4, tracked ? RGB_TEXT : RGB_SECONDARY, tracked, false, PixelCanvas.Align.LEFT);
                     canvas.drawText(formatDistance(e.distanceBlocks()), 160, sy + 4, tracked ? RGB_GOLD : RGB_MUTED, false, false, PixelCanvas.Align.RIGHT);
 
                     String sub = DialogFonts.truncate("X " + e.x() + " Z " + e.z(), 94, false);
-                    canvas.drawMicro(sub, 34, sy + 14, tracked ? RGB_GOLD : RGB_DIM, false, PixelCanvas.Align.LEFT);
-                    String tag = tracked ? "LOCK" : Objects.toString(e.bearing(), "");
+                    canvas.drawMicro(sub, 34, sy + 14, tracked ? RGB_GOLD : RGB_MUTED, false, PixelCanvas.Align.LEFT);
+                    String tag = tracked ? "▶ LOCK" : Objects.toString(e.bearing(), "");
                     canvas.drawMicro(tag, 160, sy + 14, tracked ? RGB_GOLD : RGB_MUTED, false, PixelCanvas.Align.RIGHT);
                 } else {
                     canvas.drawMicro("STANDBY SLOT", 91, sy + 9, RGB_DIM, false, PixelCanvas.Align.CENTER);
@@ -708,9 +712,9 @@ public final class WayfinderMenu {
         canvas.drawMicro(DialogFonts.truncate(worldRaw, 114, false), 542, 97, RGB_MUTED, false, PixelCanvas.Align.LEFT);
 
         // Section 2: ACTIVE TARGET telemetry card.
-        canvas.drawMicro("ACTIVE TARGET", 515, 119, RGB_MUTED, false, PixelCanvas.Align.LEFT);
+        canvas.drawMicro("ACTIVE TARGET", 515, 119, RGB_ACCENT, false, PixelCanvas.Align.LEFT);
         boolean hasTarget = target != null;
-        canvas.drawMicro(hasTarget ? "LOCKED" : "IDLE", 663, 119, hasTarget ? RGB_GOLD : RGB_DIM, false, PixelCanvas.Align.RIGHT);
+        canvas.drawMicro(hasTarget ? "▶ LOCKED" : "IDLE", 663, 119, hasTarget ? RGB_GOLD : RGB_DIM, false, PixelCanvas.Align.RIGHT);
 
         if (hasTarget) {
             int accent = targetAccentColor(s.trackMode);
@@ -733,7 +737,7 @@ public final class WayfinderMenu {
             int barCol = DialogAnimations.pulseColor(accent, RGB_GOLD, frameTick, 18);
             canvas.drawBar(TARGET_BAR_X, TARGET_BAR_Y, prox, 10, barCol);
         } else {
-            canvas.drawMicro("NO ACTIVE TARGET", 589, 134, RGB_DIM, false, PixelCanvas.Align.CENTER);
+            canvas.drawMicro("NO ACTIVE TARGET", 589, 134, RGB_MUTED, false, PixelCanvas.Align.CENTER);
             canvas.drawMicro("CLICK MAP OR PLAYER", 589, 143, RGB_DIM, false, PixelCanvas.Align.CENTER);
         }
 
@@ -748,27 +752,29 @@ public final class WayfinderMenu {
         canvas.addHitbox(atlas.get("wf_hit_track_clear"), RIGHT_CLEAR_X, RIGHT_CLEAR_Y, "track:clear", null);
 
         // Section 3: WAYPOINT ACTIONS (symmetric 2x2 sculpted button bays).
-        canvas.drawMicro("WAYPOINT ACTIONS", 515, 189, RGB_MUTED, false, PixelCanvas.Align.LEFT);
+        canvas.drawMicro("WAYPOINT ACTIONS", 515, 189, RGB_ACCENT, false, PixelCanvas.Align.LEFT);
         boolean spawnActive = s.trackMode == TrackMode.SPAWN;
         boolean personalActive = s.trackMode == TrackMode.PERSONAL;
         boolean hasPersonal = snap.personalWaypoint() != null;
 
         canvas.drawSprite(spawnActive ? "wf_btn_md_active" : "wf_btn_md_idle", RIGHT_BTN_LEFT_X, RIGHT_BTN_ROW1_Y, spawnActive ? RGB_LIVE : 0xFFFFFF);
-        int spawnW = 8 + 3 + DialogFonts.measureMicro("SPAWN");
+        String spawnLbl = spawnActive ? "▶ SPAWN" : "SPAWN";
+        int spawnW = 8 + 3 + DialogFonts.measureMicro(spawnLbl);
         int spawnX = RIGHT_BTN_LEFT_X + (BTN_MD_W - spawnW) / 2;
         canvas.drawSprite("wf_m_spawn", spawnX, RIGHT_BTN_ROW1_Y + 6, spawnActive ? RGB_TEXT : RGB_LIVE);
-        canvas.drawMicro("SPAWN", spawnX + 11, RIGHT_BTN_ROW1_Y + 7, spawnActive ? RGB_TEXT : RGB_SECONDARY, false, PixelCanvas.Align.LEFT);
+        canvas.drawMicro(spawnLbl, spawnX + 11, RIGHT_BTN_ROW1_Y + 7, spawnActive ? RGB_TEXT : RGB_SECONDARY, false, PixelCanvas.Align.LEFT);
         canvas.addHitbox(atlas.get("wf_hit_track_spawn"), RIGHT_BTN_LEFT_X, RIGHT_BTN_ROW1_Y, "track:spawn", null);
 
-        canvas.drawSprite(personalActive ? "wf_btn_md_active" : "wf_btn_md_idle", RIGHT_BTN_RIGHT_X, RIGHT_BTN_ROW1_Y, personalActive ? RGB_VIOLET : 0xFFFFFF);
-        int persW = 8 + 3 + DialogFonts.measureMicro("PERSONAL");
+        canvas.drawSprite(personalActive ? "wf_btn_md_active" : "wf_btn_md_idle", RIGHT_BTN_RIGHT_X, RIGHT_BTN_ROW1_Y, personalActive ? RGB_GOLD : 0xFFFFFF);
+        String persLbl = personalActive ? "▶ PERSONAL" : "PERSONAL";
+        int persW = 8 + 3 + DialogFonts.measureMicro(persLbl);
         int persX = RIGHT_BTN_RIGHT_X + (BTN_MD_W - persW) / 2;
-        canvas.drawSprite("wf_m_waypoint", persX, RIGHT_BTN_ROW1_Y + 6, personalActive ? RGB_TEXT : (hasPersonal ? RGB_VIOLET : RGB_DIM));
-        canvas.drawMicro("PERSONAL", persX + 11, RIGHT_BTN_ROW1_Y + 7, personalActive ? RGB_TEXT : (hasPersonal ? RGB_SECONDARY : RGB_DIM), false, PixelCanvas.Align.LEFT);
+        canvas.drawSprite("wf_m_waypoint", persX, RIGHT_BTN_ROW1_Y + 6, personalActive ? RGB_TEXT : (hasPersonal ? RGB_GOLD : RGB_DIM));
+        canvas.drawMicro(persLbl, persX + 11, RIGHT_BTN_ROW1_Y + 7, personalActive ? RGB_TEXT : (hasPersonal ? RGB_SECONDARY : RGB_DIM), false, PixelCanvas.Align.LEFT);
         canvas.addHitbox(atlas.get("wf_hit_track_personal"), RIGHT_BTN_RIGHT_X, RIGHT_BTN_ROW1_Y, "track:personal", null);
 
         canvas.drawSprite("wf_btn_md_idle", RIGHT_BTN_LEFT_X, RIGHT_BTN_ROW2_Y, 0xFFFFFF);
-        canvas.drawMicro("SET WP", RIGHT_BTN_LEFT_X + BTN_MD_W / 2, RIGHT_BTN_ROW2_Y + 7, RGB_ACCENT, false, PixelCanvas.Align.CENTER);
+        canvas.drawMicro("+ SET WP", RIGHT_BTN_LEFT_X + BTN_MD_W / 2, RIGHT_BTN_ROW2_Y + 7, RGB_ACCENT, false, PixelCanvas.Align.CENTER);
         canvas.addHitbox(atlas.get("wf_hit_waypoint_set"), RIGHT_BTN_LEFT_X, RIGHT_BTN_ROW2_Y, "waypoint:set", null);
 
         canvas.drawSprite("wf_btn_md_idle", RIGHT_BTN_RIGHT_X, RIGHT_BTN_ROW2_Y, 0xFFFFFF);
@@ -794,9 +800,11 @@ public final class WayfinderMenu {
         boolean panned = s.panX != 0 || s.panZ != 0;
         for (int i = 0; i < PAN_XS.length; i++) {
             int x = PAN_XS[i];
-            boolean centerHighlight = (i == 4 && panned);
+            boolean isCenter = i == 4;
+            boolean centerHighlight = (isCenter && panned);
             canvas.drawSprite(centerHighlight ? "wf_btn_sm_active" : "wf_btn_sm_idle", x, BOTTOM_BTN_Y, centerHighlight ? RGB_GOLD : 0xFFFFFF);
-            canvas.drawMicro(PAN_LABELS[i], x + BTN_SM_W / 2, 305, centerHighlight ? RGB_TEXT : RGB_SECONDARY, false, PixelCanvas.Align.CENTER);
+            int panLabelCol = centerHighlight ? RGB_TEXT : (isCenter ? RGB_DIM : RGB_SECONDARY);
+            canvas.drawMicro(PAN_LABELS[i], x + BTN_SM_W / 2, 305, panLabelCol, false, PixelCanvas.Align.CENTER);
             canvas.addHitbox(atlas.get(PAN_HITBOXES[i]), x, BOTTOM_BTN_Y, PAN_ACTIONS[i], null);
         }
 
@@ -807,27 +815,28 @@ public final class WayfinderMenu {
             int x = ZOOM_XS[i];
             boolean active = zoom == z;
             canvas.drawSprite(active ? "wf_btn_sm_active" : "wf_btn_sm_idle", x, BOTTOM_BTN_Y, active ? RGB_ACCENT : 0xFFFFFF);
-            canvas.drawMicro(z + "X", x + BTN_SM_W / 2, 305, active ? RGB_TEXT : RGB_MUTED, false, PixelCanvas.Align.CENTER);
+            String zoomLbl = (active ? "▶" : "") + z + "X";
+            canvas.drawMicro(zoomLbl, x + BTN_SM_W / 2, 305, active ? RGB_TEXT : RGB_MUTED, false, PixelCanvas.Align.CENTER);
             canvas.addHitbox(atlas.get("wf_hit_zoom_" + z), x, BOTTOM_BTN_Y, "zoom:" + z, null);
         }
 
         // Bay 3: VIEW mode toggle (RELIEF / BIOME).
         canvas.drawMicro("VIEW", 385, 305, RGB_MUTED, false, PixelCanvas.Align.LEFT);
         boolean biomeMode = layer == TerrainSampler.MapLayer.BIOME;
-        int modeCol = biomeMode ? RGB_VIOLET : RGB_LIVE;
+        int modeCol = biomeMode ? RGB_ACCENT : RGB_LIVE;
         String modeLabel = biomeMode ? "BIOME" : "RELIEF";
         int modeTotalW = 10 + DialogFonts.measureMicro(modeLabel);
         int modeStartX = VIEW_BTN_X + (BTN_MD_W - modeTotalW) / 2;
         canvas.drawSprite("wf_btn_md_active", VIEW_BTN_X, BOTTOM_BTN_Y, modeCol);
-        canvas.drawSprite("wf_m_dot", modeStartX, 304, modeCol);
+        canvas.drawSprite("wf_m_dot", modeStartX, 304, RGB_TEXT);
         canvas.drawMicro(modeLabel, modeStartX + 10, 305, RGB_TEXT, false, PixelCanvas.Align.LEFT);
         canvas.addHitbox(atlas.get("wf_hit_view_toggle"), VIEW_BTN_X, BOTTOM_BTN_Y, "view:toggle", null);
 
         // Bay 4: Live telemetry & feedback readout.
         boolean hasFeedback = s.feedback != null && !s.feedback.isBlank();
-        canvas.drawMicro(hasFeedback ? "STATUS" : "TELEMETRY", 500, 299, hasFeedback ? RGB_ACCENT : RGB_DIM, false, PixelCanvas.Align.LEFT);
+        canvas.drawMicro(hasFeedback ? "STATUS" : "TELEMETRY", 500, 299, hasFeedback ? RGB_ACCENT : RGB_MUTED, false, PixelCanvas.Align.LEFT);
         String panTag = panned ? ("PAN " + (s.panX >= 0 ? "+" : "") + s.panX + "," + (s.panZ >= 0 ? "+" : "") + s.panZ) : "CENTERED";
-        canvas.drawMicro(DialogFonts.truncate(panTag, 76, false), 659, 299, panned ? RGB_GOLD : RGB_MUTED, false, PixelCanvas.Align.RIGHT);
+        canvas.drawMicro(DialogFonts.truncate(panTag, 76, false), 659, 299, panned ? RGB_GOLD : RGB_LIVE, false, PixelCanvas.Align.RIGHT);
 
         String readout = hasFeedback ? s.feedback : ("X " + snap.playerX() + " Y " + snap.playerY() + " Z " + snap.playerZ());
         canvas.drawMicro(DialogFonts.truncate(readout, 158, false), 500, 309, hasFeedback ? RGB_TEXT : RGB_SECONDARY, false, PixelCanvas.Align.LEFT);
@@ -849,8 +858,16 @@ public final class WayfinderMenu {
         if (mode == null) return RGB_GOLD;
         return switch (mode) {
             case SPAWN -> RGB_LIVE;
-            case PERSONAL -> RGB_VIOLET;
+            case PERSONAL -> RGB_GOLD;
             case PLAYER, PIN, NONE -> RGB_GOLD;
+        };
+    }
+
+    private static int targetPulseColor(TrackMode mode) {
+        if (mode == null) return RGB_GOLD_SOFT;
+        return switch (mode) {
+            case SPAWN, PLAYER, PIN, NONE -> 0xFFFFFF;
+            case PERSONAL -> RGB_GOLD_SOFT;
         };
     }
 
@@ -1058,7 +1075,7 @@ public final class WayfinderMenu {
             if (active) zoomLabel = zoomLabel.decorate(TextDecoration.BOLD);
             buttons.add(btn(zoomLabel, 140, "zoom:" + z));
         }
-        buttons.add(btn(Component.text("VIEW: " + layer.name(), TextColor.color(layer == TerrainSampler.MapLayer.BIOME ? RGB_VIOLET : RGB_LIVE), TextDecoration.BOLD), 140, "view:toggle"));
+        buttons.add(btn(Component.text("VIEW: " + layer.name(), TextColor.color(layer == TerrainSampler.MapLayer.BIOME ? RGB_ACCENT : RGB_LIVE), TextDecoration.BOLD), 140, "view:toggle"));
         buttons.add(btn(Component.text("SPAWN", TextColor.color(RGB_TEXT)), 140, "track:spawn"));
         buttons.add(btn(Component.text("PERSONAL", TextColor.color(RGB_TEXT)), 140, "track:personal"));
         buttons.add(btn(Component.text("CLEAR TRACK", TextColor.color(RGB_ALERT)), 140, "track:clear"));

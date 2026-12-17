@@ -1,0 +1,615 @@
+# DialogAPI showcase sub-menu — Audio & Accessibility settings pushed on the navigation stack.
+id: rework_sub
+width: 460
+height: 260
+hide-footer: true
+
+state-defaults:
+  sfx: "on"
+  pitch: normal
+  contrast: high
+  motion: full
+  tooltips: "on"
+  feedback: "SETTINGS READY · CLICK BACK TO RESTORE SHOWCASE"
+
+sprites:
+  - id: sub_frame
+    shape: rounded_box
+    width: 444
+    height: 244
+    fill: "#11141C"
+    border: "#252C3E"
+    sheen: "#181D29"
+  - id: sub_rule
+    shape: solid_rect
+    width: 424
+    height: 1
+    fill: "#22293B"
+  - id: sub_back_pill
+    shape: rounded_box
+    width: 58
+    height: 18
+    fill: "#181D29"
+    border: "#4CC9F0"
+    sheen: "#1E2433"
+  - id: sub_close_btn
+    shape: rounded_box
+    width: 18
+    height: 18
+    fill: "#181D29"
+    border: "#2F3952"
+    sheen: "#1E2433"
+  - id: sub_card
+    shape: rounded_box
+    width: 208
+    height: 148
+    fill: "#0D1017"
+    border: "#252C3E"
+    sheen: "#141822"
+  - id: sub_toggle_on_green
+    shape: rounded_box
+    width: 58
+    height: 18
+    fill: "#12301C"
+    border: "#52D17B"
+    sheen: "#1A3D28"
+  - id: sub_toggle_on_gold
+    shape: rounded_box
+    width: 58
+    height: 18
+    fill: "#2B2113"
+    border: "#E8A855"
+    sheen: "#3A2C19"
+  - id: sub_toggle_off
+    shape: rounded_box
+    width: 58
+    height: 18
+    fill: "#181D29"
+    border: "#2F3952"
+    sheen: "#1E2433"
+  - id: sub_preset_on
+    shape: rounded_box
+    width: 60
+    height: 18
+    fill: "#133447"
+    border: "#4CC9F0"
+    sheen: "#1A455E"
+  - id: sub_preset_off
+    shape: rounded_box
+    width: 60
+    height: 18
+    fill: "#181D29"
+    border: "#2F3952"
+    sheen: "#1E2433"
+  - id: sub_btn_green
+    shape: rounded_box
+    width: 188
+    height: 22
+    fill: "#52D17B"
+    border: "#8CE8A8"
+    sheen: "#8CE8A8"
+  - id: sub_tray
+    shape: rounded_box
+    width: 188
+    height: 22
+    fill: "#141822"
+    border: "#252C3E"
+    sheen: "#181D29"
+  - id: sub_btn_primary
+    shape: rounded_box
+    width: 208
+    height: 22
+    fill: "#4CC9F0"
+    border: "#8EE2FB"
+    sheen: "#8EE2FB"
+  - id: sub_btn_secondary
+    shape: rounded_box
+    width: 208
+    height: 22
+    fill: "#181D29"
+    border: "#2F3952"
+    sheen: "#1E2433"
+
+elements:
+  # ---- Outer Frame ----
+  - type: sprite
+    sprite: sub_frame
+    x: 8
+    y: 8
+
+  # ---- Header (y: 8..38) ----
+  - type: sprite
+    sprite: sub_back_pill
+    x: 18
+    y: 14
+  - type: text
+    text: "◀ BACK"
+    x: 47
+    y: 20
+    align: center
+    micro: true
+    color: "#4CC9F0"
+  - type: hitbox
+    x: 18
+    y: 14
+    width: 58
+    height: 18
+    action: "back"
+    tooltip: "RETURN TO SHOWCASE"
+
+  - type: sprite
+    sprite: ico_diamond
+    x: 86
+    y: 19
+    tint: "#E8A855"
+  - type: text
+    text: "SHOWCASE SETTINGS"
+    x: 99
+    y: 18
+    color: "#F4F6FA"
+    bold: true
+  - type: text
+    text: "SUB-MENU"
+    x: 228
+    y: 19
+    micro: true
+    color: "#8C96B2"
+
+  - type: sprite
+    sprite: sub_close_btn
+    x: 424
+    y: 14
+  - type: sprite
+    sprite: ico_close
+    x: 429
+    y: 19
+  - type: hitbox
+    x: 424
+    y: 14
+    width: 18
+    height: 18
+    action: "close"
+    tooltip: "CLOSE MENU"
+
+  - type: sprite
+    sprite: sub_rule
+    x: 18
+    y: 38
+
+  # ---- Left Card: AUDIO FEEDBACK (x: 18, y: 46, 208x148) ----
+  - type: sprite
+    sprite: sub_card
+    x: 18
+    y: 46
+  - type: sprite
+    sprite: ico_dot
+    x: 28
+    y: 54
+    tint: "#4CC9F0"
+  - type: text
+    text: "AUDIO FEEDBACK"
+    x: 40
+    y: 54
+    micro: true
+    color: "#4CC9F0"
+
+  # Row 1: UI CLICK SFX toggle
+  - type: text
+    text: "UI CLICK SFX"
+    x: 28
+    y: 72
+    micro: true
+    color: "#C4CCE0"
+  - type: sprite
+    sprite: sub_toggle_on_green
+    x: 158
+    y: 68
+    when: "sfx == on"
+  - type: text
+    text: "[ON]"
+    x: 187
+    y: 74
+    align: center
+    micro: true
+    color: "#52D17B"
+    when: "sfx == on"
+  - type: hitbox
+    x: 158
+    y: 68
+    width: 58
+    height: 18
+    action: "set_state:sfx=off;set_state:feedback=UI CLICK SFX MUTED"
+    tooltip: "TOGGLE UI CLICK SFX"
+    when: "sfx == on"
+  - type: sprite
+    sprite: sub_toggle_off
+    x: 158
+    y: 68
+    when: "sfx != on"
+  - type: text
+    text: "[OFF]"
+    x: 187
+    y: 74
+    align: center
+    micro: true
+    color: "#8C96B2"
+    when: "sfx != on"
+  - type: hitbox
+    x: 158
+    y: 68
+    width: 58
+    height: 18
+    action: "set_state:sfx=on;sound:minecraft:ui.button.click:0.7:1.2;set_state:feedback=UI CLICK SFX ENABLED"
+    tooltip: "TOGGLE UI CLICK SFX"
+    when: "sfx != on"
+
+  # Row 2: Audio tone preset pills
+  - type: text
+    text: "AUDIO TONE PRESET"
+    x: 28
+    y: 100
+    micro: true
+    color: "#8C96B2"
+
+  - type: sprite
+    sprite: sub_preset_on
+    x: 28
+    y: 112
+    when: "pitch == soft"
+  - type: sprite
+    sprite: sub_preset_off
+    x: 28
+    y: 112
+    when: "pitch != soft"
+  - type: text
+    text: "▶ SOFT"
+    x: 58
+    y: 118
+    align: center
+    micro: true
+    color: "#F4F6FA"
+    when: "pitch == soft"
+  - type: text
+    text: "SOFT"
+    x: 58
+    y: 118
+    align: center
+    micro: true
+    color: "#8C96B2"
+    when: "pitch != soft"
+  - type: hitbox
+    x: 28
+    y: 112
+    width: 60
+    height: 18
+    action: "set_state:pitch=soft;sound:minecraft:ui.button.click:0.7:0.9;set_state:feedback=TONE SOFT SELECTED"
+    tooltip: "SET TONE PRESET: SOFT"
+
+  - type: sprite
+    sprite: sub_preset_on
+    x: 92
+    y: 112
+    when: "pitch == normal"
+  - type: sprite
+    sprite: sub_preset_off
+    x: 92
+    y: 112
+    when: "pitch != normal"
+  - type: text
+    text: "▶ STD"
+    x: 122
+    y: 118
+    align: center
+    micro: true
+    color: "#F4F6FA"
+    when: "pitch == normal"
+  - type: text
+    text: "STD"
+    x: 122
+    y: 118
+    align: center
+    micro: true
+    color: "#8C96B2"
+    when: "pitch != normal"
+  - type: hitbox
+    x: 92
+    y: 112
+    width: 60
+    height: 18
+    action: "set_state:pitch=normal;sound:minecraft:ui.button.click:0.7:1.2;set_state:feedback=TONE STANDARD SELECTED"
+    tooltip: "SET TONE PRESET: STANDARD"
+
+  - type: sprite
+    sprite: sub_preset_on
+    x: 156
+    y: 112
+    when: "pitch == bright"
+  - type: sprite
+    sprite: sub_preset_off
+    x: 156
+    y: 112
+    when: "pitch != bright"
+  - type: text
+    text: "▶ CRISP"
+    x: 186
+    y: 118
+    align: center
+    micro: true
+    color: "#F4F6FA"
+    when: "pitch == bright"
+  - type: text
+    text: "CRISP"
+    x: 186
+    y: 118
+    align: center
+    micro: true
+    color: "#8C96B2"
+    when: "pitch != bright"
+  - type: hitbox
+    x: 156
+    y: 112
+    width: 60
+    height: 18
+    action: "set_state:pitch=bright;sound:minecraft:ui.button.click:0.7:1.5;set_state:feedback=TONE CRISP SELECTED"
+    tooltip: "SET TONE PRESET: CRISP"
+
+  # Row 3: Test sound + message button
+  - type: sprite
+    sprite: sub_btn_green
+    x: 28
+    y: 146
+  - type: text
+    text: "TEST SOUND + MSG"
+    x: 122
+    y: 153
+    align: center
+    color: "#0B0D12"
+    bold: true
+    shadow: false
+  - type: hitbox
+    x: 28
+    y: 146
+    width: 188
+    height: 22
+    action: "sound:minecraft:ui.button.click:0.7:1.2;message:<green>Returned from sub-menu!;set_state:feedback=AUDIO TEST TRIGGERED"
+    tooltip: "PLAY UI CLICK SOUND\nSEND CONFIRMATION MESSAGE"
+
+  - type: text
+    text: "USES DIALOGAPI SOUND: ACTION"
+    x: 28
+    y: 176
+    micro: true
+    color: "#677290"
+
+  # ---- Right Card: ACCESSIBILITY (x: 234, y: 46, 208x148) ----
+  - type: sprite
+    sprite: sub_card
+    x: 234
+    y: 46
+  - type: sprite
+    sprite: ico_dot
+    x: 244
+    y: 54
+    tint: "#E8A855"
+  - type: text
+    text: "ACCESSIBILITY"
+    x: 256
+    y: 54
+    micro: true
+    color: "#E8A855"
+
+  # Row 1: Text contrast
+  - type: text
+    text: "TEXT CONTRAST"
+    x: 244
+    y: 72
+    micro: true
+    color: "#C4CCE0"
+  - type: sprite
+    sprite: sub_toggle_on_green
+    x: 374
+    y: 68
+    when: "contrast == high"
+  - type: text
+    text: "[HIGH]"
+    x: 403
+    y: 74
+    align: center
+    micro: true
+    color: "#52D17B"
+    when: "contrast == high"
+  - type: hitbox
+    x: 374
+    y: 68
+    width: 58
+    height: 18
+    action: "set_state:contrast=std;set_state:feedback=CONTRAST STANDARD"
+    tooltip: "TOGGLE TEXT CONTRAST"
+    when: "contrast == high"
+  - type: sprite
+    sprite: sub_toggle_off
+    x: 374
+    y: 68
+    when: "contrast != high"
+  - type: text
+    text: "[STD]"
+    x: 403
+    y: 74
+    align: center
+    micro: true
+    color: "#8C96B2"
+    when: "contrast != high"
+  - type: hitbox
+    x: 374
+    y: 68
+    width: 58
+    height: 18
+    action: "set_state:contrast=high;set_state:feedback=CONTRAST HIGH"
+    tooltip: "TOGGLE TEXT CONTRAST"
+    when: "contrast != high"
+
+  # Row 2: Reduced motion
+  - type: text
+    text: "REDUCED MOTION"
+    x: 244
+    y: 102
+    micro: true
+    color: "#C4CCE0"
+  - type: sprite
+    sprite: sub_toggle_on_gold
+    x: 374
+    y: 98
+    when: "motion == reduced"
+  - type: text
+    text: "[ON]"
+    x: 403
+    y: 104
+    align: center
+    micro: true
+    color: "#E8A855"
+    when: "motion == reduced"
+  - type: hitbox
+    x: 374
+    y: 98
+    width: 58
+    height: 18
+    action: "set_state:motion=full;set_state:feedback=REDUCED MOTION OFF"
+    tooltip: "TOGGLE REDUCED MOTION"
+    when: "motion == reduced"
+  - type: sprite
+    sprite: sub_toggle_off
+    x: 374
+    y: 98
+    when: "motion != reduced"
+  - type: text
+    text: "[OFF]"
+    x: 403
+    y: 104
+    align: center
+    micro: true
+    color: "#8C96B2"
+    when: "motion != reduced"
+  - type: hitbox
+    x: 374
+    y: 98
+    width: 58
+    height: 18
+    action: "set_state:motion=reduced;set_state:feedback=REDUCED MOTION ON"
+    tooltip: "TOGGLE REDUCED MOTION"
+    when: "motion != reduced"
+
+  # Row 3: Hover tooltips
+  - type: text
+    text: "HOVER TOOLTIPS"
+    x: 244
+    y: 132
+    micro: true
+    color: "#C4CCE0"
+  - type: sprite
+    sprite: sub_toggle_on_green
+    x: 374
+    y: 128
+    when: "tooltips == on"
+  - type: text
+    text: "[ON]"
+    x: 403
+    y: 134
+    align: center
+    micro: true
+    color: "#52D17B"
+    when: "tooltips == on"
+  - type: hitbox
+    x: 374
+    y: 128
+    width: 58
+    height: 18
+    action: "set_state:tooltips=off;set_state:feedback=HOVER TOOLTIPS HIDDEN"
+    tooltip: "TOGGLE HOVER TOOLTIPS"
+    when: "tooltips == on"
+  - type: sprite
+    sprite: sub_toggle_off
+    x: 374
+    y: 128
+    when: "tooltips != on"
+  - type: text
+    text: "[OFF]"
+    x: 403
+    y: 134
+    align: center
+    micro: true
+    color: "#8C96B2"
+    when: "tooltips != on"
+  - type: hitbox
+    x: 374
+    y: 128
+    width: 58
+    height: 18
+    action: "set_state:tooltips=on;set_state:feedback=HOVER TOOLTIPS SHOWN"
+    tooltip: "TOGGLE HOVER TOOLTIPS"
+    when: "tooltips != on"
+
+  # Bottom profile summary tray
+  - type: sprite
+    sprite: sub_tray
+    x: 244
+    y: 156
+  - type: text
+    text: "PROFILE: {contrast} · MOTION: {motion}"
+    x: 338
+    y: 164
+    align: center
+    micro: true
+    color: "#8C96B2"
+
+  # ---- Bottom Action Bar (y: 204..226) ----
+  - type: sprite
+    sprite: sub_btn_primary
+    x: 18
+    y: 204
+  - type: text
+    text: "< BACK TO SHOWCASE"
+    x: 122
+    y: 211
+    align: center
+    color: "#0B0D12"
+    bold: true
+    shadow: false
+  - type: hitbox
+    x: 18
+    y: 204
+    width: 208
+    height: 22
+    action: "back"
+    tooltip: "POP NAV STACK & RESTORE SHOWCASE"
+
+  - type: sprite
+    sprite: sub_btn_secondary
+    x: 234
+    y: 204
+  - type: text
+    text: "RESET DEFAULTS"
+    x: 338
+    y: 211
+    align: center
+    color: "#C4CCE0"
+    bold: true
+  - type: hitbox
+    x: 234
+    y: 204
+    width: 208
+    height: 22
+    action: "set_state:sfx=on;set_state:pitch=normal;set_state:contrast=high;set_state:motion=full;set_state:tooltips=on;set_state:feedback=DEFAULTS RESTORED"
+    tooltip: "RESTORE DEFAULT SETTINGS"
+
+  # ---- Footer (y: 236) ----
+  - type: sprite
+    sprite: sub_rule
+    x: 18
+    y: 232
+  - type: text
+    text: "{feedback}"
+    x: 230
+    y: 237
+    align: center
+    micro: true
+    color: "#8C96B2"
