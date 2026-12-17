@@ -21,6 +21,20 @@ hide-footer: true        # Optional; default true, requires pack.include-chrome-
 refresh-ticks: 0         # Optional; live refresh interval in ticks, minimum effective value 5
 permission: null         # Optional; permission node required for /dialogapi open
 command-openable: true   # Optional; alias public:, false hides the menu from /dialogapi open
+command: null            # Optional; registers /<command> to open this menu
+aliases: []              # Optional; extra labels for command:
+command-description: ""  # Optional; help text shown for the registered command
+dialog-type: notice      # Optional; notice, multi_action, confirmation, dialog_list, or server_links
+title: ""                # Optional; dialog header title (default empty)
+external-title: null     # Optional; title shown for this menu inside dialog_list entries
+
+breakpoints:             # Optional; viewport-specific overrides
+  compact:
+    width: 348
+    height: 224
+  wide:
+    width: 552
+    height: 288
 
 state-defaults:          # Optional; initial key-value pairs copied on every open
   tab: home
@@ -54,18 +68,29 @@ elements:                # Ordered list of elements drawn back to front
 | Key | Type | Default | Constraints and notes |
 | --- | --- | --- | --- |
 | `id` | `string` | Filename stem | Lowercased on load |
-| `width` | `int` | `680` | Must be between `1` and `992`, enforced by `PixelCanvas` |
-| `height` | `int` | `340` | Must be between `1` and `360`, matching `SpriteAtlas.MAX_CANVAS_HEIGHT` |
+| `width` | `int` | `680`, or the `compact:` breakpoint width | Must be between `1` and `992`, enforced by `PixelCanvas` |
+| `height` | `int` | `340`, or the `compact:` breakpoint height | Must be between `1` and `360`, matching `SpriteAtlas.MAX_CANVAS_HEIGHT` |
 | `hide-footer` | `boolean` | `true` | Hides Paper's mandatory dialog footer button when `pack.include-chrome-shaders` is `true`; when `false` or when chrome shaders are off, DialogAPI renders a 90px `"Close"` button |
 | `refresh-ticks` | `int` | `0` | Live refresh interval in ticks. Positive values clamp to at least `5` through `DialogEngine.normalizeRefreshTicks`. When `0` or omitted, a menu with animated elements uses the smallest animated `frame-ticks` value, also clamped to at least `5` |
 | `permission` | `string` | None | Permission node required to open the menu through `/dialogapi open`. Senders with `dialogapi.admin` bypass this check. Does not restrict programmatic opens from plugins or scripts |
 | `command-openable` | `boolean` | `true` | Alias `public:`. When `false`, the menu is rejected by `/dialogapi open` and excluded from its tab completion unless the sender has `dialogapi.admin`. Java-registered menus default to `false` via `MenuOptions` |
-| `state-defaults` | `map` | `{}` | Scalar key-value pairs copied into the player's session state before live placeholders, `{player}`, and any caller-supplied `initialState` |
+| `command` | `string` | None | Optional player command name registered on load/reload and unregistered on reload/shutdown to open this menu. Leading `/` is stripped, names are lowercased, `dialogapi` and `dapi` are reserved, and the command enforces `permission:` and `command-openable:` through `canOpenViaCommand` |
+| `aliases` | `list` or comma-separated `string` | `[]` | Optional extra command labels for `command:`; leading `/` is stripped, names are lowercased, and duplicates, reserved names, and labels already claimed by an earlier menu are skipped |
+| `command-description` | `string` | Generated | Optional help description for the registered command; defaults to `Opens the <id> DialogAPI menu` |
+| `breakpoints` | `map` | `{}` | Optional viewport-specific overrides keyed by `compact:` and `wide:` (defaults: `compact` `348x224`, `wide` `552x288`). Each section may set `width`, `height`, `hide-footer`, `elements`, `inputs`, `items`, and `submit`/`buttons`. The active viewport section wins; if missing, `compact:` is used as fallback, then the top-level layout |
+| `state-defaults` | `map` | `{}` | Scalar key-value pairs copied into the player's session state before live placeholders, `{player}`, `{viewport}`, and any caller-supplied `initialState` |
 | `sprites` | `list` | `[]` | Inline sprites registered into `SpriteAtlas`, including HiDPI scaled sprites (`display-height:`/`scale:`) and `shape: nine_slice` panels |
 | `inputs` | `list` | `[]` | Native dialog input controls: `text`, `range`/`slider`/`number_range`, `boolean`/`toggle`, or `select`/`option`/`single_option` |
 | `items` | `list` | `[]` | Native `ItemDialogBody` entries built from `material`, `amount`, item name/lore, description, and sizing options |
 | `submit` | `list` | `[]` | Native footer submit/action buttons; alias `buttons:` is parsed after `submit:` |
-| `elements` | `list` | `[]` | Drawable and clickable entries: `sprite`, `text`, `bar`, `smooth_bar`, `nine_slice`, `repeat`, `hitbox`, `player_head`, or `atlas_sprite` |
+| `dialog-type` | `string` | `notice` | Native Minecraft dialog type: `notice`, `multi_action`, `confirmation`, `dialog_list`, or `server_links`. See [Native dialog types](#native-dialog-types) for the type-specific keys `submit-columns:`, `yes:`/`no:`, `dialogs:`, `columns:`, `button-width:`, and `exit-label:` |
+| `title` | `string` | `""` | Optional dialog header title |
+| `external-title` | `string` | None | Optional title shown for this menu inside a `dialog_list:` child dialog. Child menus without one fall back to `title:` or a prettified menu ID |
+| `submit-columns` | `int` | `0` (auto) | Optional column count for `multi_action` / multi-button footers when the dialog type itself does not specify columns; `0` lets the compiler choose `min(buttonCount, 4)` |
+| `yes`, `no` | `map` | Required for `confirmation` | Confirmation buttons in the same shape as `submit:` entries (`label`, `action`, `width`, `tooltip`) |
+| `dialogs` | `list` | `[]` | Menu IDs embedded as child dialogs for `dialog_list:`; resolved from loaded YAML and Java menus |
+| `columns`, `button-width`, `exit-label` | `int` / `int` / `string` | `2`, `150`, none | Layout keys for `dialog_list:` and `server_links:`; `exit-label:` replaces the hidden/visible default exit button with a custom close button |
+| `elements` | `list` | `[]` | Drawable and clickable entries: `sprite`, `text`, `bar`, `smooth_bar`, `nine_slice`, `repeat`, `hitbox`, `player_head`, `atlas_sprite`, or any [declarative widget](#declarative-widgets) (`dropdown`, `toggle`, `stepper`, `segmented`, `checkbox`, `radio`, `tabs`, `accordion`, `pager`, `modal`, `toast`, `item_slot`, `item_grid`) |
 
 ## Live refresh
 
@@ -94,7 +119,7 @@ The `sprites:` list generates solid rectangles or chamfered panels directly in Y
 | `source` | `string` | None | Optional `nine_slice` source sprite ID already in `SpriteAtlas`; when absent or unresolved, DialogAPI uses the generated 16x16 `rounded_box` base. Without `source`, `border-left + border-right <= 16` and `border-top + border-bottom <= 16` are required |
 | `register-slices` | `boolean` | `true` unless both `width` and `height` are explicitly set | For `shape: nine_slice`, registers the 9-slice slices under `id` in `SpriteAtlas` in addition to baking the `width x height` base sprite. Explicit `true` forces slice registration even when both dimensions are specified; explicit `false` suppresses it only when both `width` and `height` are present |
 
-Define a neutral grayscale `rounded_box` such as `fill: "#B8B8B8"`, `border: "#F5F5F5"`, `sheen: "#DADADA"`, as in `welcome.yml` and `oathbound.yml`. You can then reuse that single sprite across buttons with different `tint:` values.
+Define a neutral grayscale `rounded_box` such as `fill: "#B8B8B8"`, `border: "#F5F5F5"`, `sheen: "#DADADA"`, as in `welcome.yml`. You can then reuse that single sprite across buttons with different `tint:` values.
 
 For `shape: nine_slice`, the generated base is `width x height` (default `16x16`) and is baked through `PackIO.nineSlice` as a standalone sprite under `id` (scaled when `display-height:`/`scale:` is set). With `register-slices: true`, DialogAPI also calls `SpriteAtlas.registerNineSlice` so `type: nine_slice` elements can stretch the same source to arbitrary sizes; pieced sprites are registered as icons when each slice is at most `24x24` and as standalones otherwise. Nine-slice bases default to `fill: "#11141C"`, `border-color: "#1F2534"`, `sheen: "#161A26"` when constructed from the template.
 
@@ -349,6 +374,343 @@ Draws a native client atlas sprite through Adventure `ObjectComponent` (`ObjectC
 - { type: atlas_sprite, atlas: "minecraft:blocks", sprite: "block/diamond_block", x: 40, y: 16, when: "premium" }
 ```
 
+## Declarative widgets
+
+Widgets are high-level, modular elements parsed once at menu load and rendered onto the same `PixelCanvas` pipeline as primitive elements. Every widget supports `when:` (the same condition AST) and `on-change:` (an action chain appended after its state mutation, for example `on-change: "sound:ui.button.click"`). They auto-register their deduplicated box sprites, hitboxes, and icon Y-rows during pack compilation—no manual inline sprites or hitboxes are required. Widgets read and write the session state key named by `key:`; pair them with `state-defaults:` for initial values.
+
+### `dropdown`
+
+Select control with a floating option panel. State key `<key>` holds the selected option ID; `__dd_<key>` tracks the open panel.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `key` | Required | Non-blank state key |
+| `label` | None | Optional micro label rendered above the trigger; adds 8 px to the box offset |
+| `x`, `y` | `0` | Top-left position |
+| `width`, `height` | `140`, `28` with label / `20` without | Minimums `48` and `16` |
+| `placeholder` | `Select...` | Shown when state does not match an option |
+| `options` | Required | Non-empty list of strings or maps: `id` (required), `label`/`display` (default `id`), `color`, `icon` (sprite ID), `tooltip` |
+| `direction` | `auto` | `auto`, `up`, or `down`; `auto` flips upward when the panel would overflow |
+| `accent` | `#4CC9F0` | Border/highlight color |
+| `tooltip` | None | Trigger tooltip (not shown while open) |
+| `on-change` | None | Action chain appended after selection |
+
+Selecting an option emits `set_state:<key>=<id>;set_state:__dd_<key>=false` plus `on-change`; clicking the backdrop closes the panel. The panel renders in the overlay pass at priority `10` (above all base elements, below `modal`), occludes text and object draws underneath, and replaces earlier hitboxes with backdrop + option hitboxes.
+
+```yaml
+- type: dropdown
+  key: role
+  label: "ROLE"
+  x: 16
+  y: 48
+  width: 160
+  placeholder: "Select a role..."
+  options:
+    - { id: builder, label: "Builder", icon: ico_diamond, color: "#4CC9F0", tooltip: "Structures and defenses" }
+    - { id: miner, label: "Miner" }
+    - farmer
+```
+
+### `toggle`
+
+ON/OFF pill switch bound to a boolean state key; toggles with `toggle_state:<key>`.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `key` | Required | State key |
+| `label` | None | Optional micro label on the left |
+| `x`, `y` | `0` | Top-left position |
+| `width`, `height` | `128`, `18` | Minimums `32` and `14`; pill is `clamp(width, 32, 44)` wide |
+| `on-label`, `off-label` | `ON`, `OFF` | Micro labels inside the pill |
+| `on-color`, `off-color` | `#52D17B`, `#677290` | Active border/indicator and inactive dot colors |
+| `tooltip`, `on-change` | None | Optional tooltip and appended action chain |
+
+```yaml
+- { type: toggle, key: notifications, label: "NOTIFICATIONS", x: 16, y: 40, width: 160, on-label: "ON", off-label: "OFF", on-change: "sound:ui.button.click" }
+```
+
+### `stepper`
+
+Numeric `-` / value / `+` control that clamps to `[min, max]` in state.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `key` | Required | Numeric state key |
+| `label` | None | Optional micro label; rendered inline when `width >= 110` |
+| `x`, `y` | `0` | Top-left position |
+| `width`, `height` | `120`, `20` | Minimum height `16` |
+| `min`, `max` | `0`, `100` | `min <= max` or load fails |
+| `step` | `1` | Must be `> 0` |
+| `suffix` | `""` | Text appended to the displayed value (e.g. `%`) |
+| `accent` | `#4CC9F0` | Value text color |
+| `on-change` | None | Appended action chain |
+
+Buttons emit `step_state:<key>:<step>:<min>:<max>` (left negates `step`) and disable to `noop` at bounds. All-integer bounds/step keep integer state.
+
+```yaml
+- { type: stepper, key: quantity, label: "QUANTITY", x: 16, y: 64, width: 160, min: 1, max: 64, step: 1, suffix: "x", on-change: "callback:update_total" }
+```
+
+### `segmented`
+
+Horizontal pill bar for single-choice selection; each segment sets `<key>` to its option ID.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `key` | Required | State key |
+| `x`, `y`, `width`, `height` | `0`, `0`, `180`, `20` | Minimum height `16` |
+| `gap` | `3` | Pixels between segments |
+| `options` | Required | Non-empty list of strings or maps: `id`, `label`/`display`, `color`, `tooltip` |
+| `accent` | `#4CC9F0` | Active border color fallback |
+| `on-change` | None | Appended action chain |
+
+Clicking a segment emits `set_state:<key>=<optionId>` plus `on-change`.
+
+```yaml
+- type: segmented
+  key: sort
+  x: 16
+  y: 92
+  width: 220
+  options:
+    - { id: name, label: "NAME" }
+    - { id: price, label: "PRICE", color: "#E8A855" }
+    - { id: rarity, label: "RARITY" }
+```
+
+### `checkbox`
+
+Accessible 12x12 checkbox with label that toggles a boolean state key.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `key` | Required | State key |
+| `label` | None | Optional text label to the right |
+| `x`, `y`, `width`, `height` | `0`, `0`, `140`, `16` | Minimum height `12`; whole row is clickable |
+| `color` | `#4CC9F0` | Checked border and check icon color |
+| `tooltip`, `on-change` | None | Optional tooltip and appended action chain |
+
+```yaml
+- { type: checkbox, key: accept_rules, label: "I accept the server rules", x: 16, y: 120, width: 220, tooltip: "Required to continue" }
+```
+
+### `radio`
+
+Single radio option (`value:` + optional `label:`) or a radio group (`options:`). Selected option is stored in `<key>`.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `key` | Required | State key |
+| `value` | Required without `options` | Single-option value; selected when state equals it (case-insensitive) |
+| `label` | `value` for single mode | Single-option label |
+| `options` | None | Non-empty radio group: strings or maps `id`, `label`/`display`, `color`, `tooltip` |
+| `x`, `y`, `width` | `0`, `0`, `140` | Group width; columns divide it |
+| `height` / `item-height` | `16` (min `12`) | Row height (`height` for single mode, `item-height` for groups) |
+| `gap`, `columns` | `4`, `1` | Group-only spacing and grid columns |
+| `color` | `#4CC9F0` | Accent color |
+| `tooltip` | None | Single-option tooltip or group fallback tooltip |
+| `on-change` | None | Appended action chain |
+
+```yaml
+- type: radio
+  key: difficulty
+  x: 16
+  y: 144
+  width: 200
+  columns: 2
+  gap: 4
+  options:
+    - { id: casual, label: "Casual" }
+    - { id: normal, label: "Normal", color: "#52D17B" }
+    - { id: hard, label: "Hard", color: "#E8A855" }
+    - { id: brutal, label: "Brutal", color: "#E06C75" }
+```
+
+### `tabs`
+
+Equal-width horizontal tab bar. Active tab ID is read from `<key>` (defaulting to the first tab) and clicking a tab sets it.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `key` | Required | State key |
+| `x`, `y`, `width`, `height` | `0`, `0`, `320`, `20` | Minimum height `16` |
+| `gap` | `4` | Pixels between tabs |
+| `tabs` | Required | Non-empty list of strings or maps: `id` (required, unique), `label` (default `id`), `color`, `tooltip` |
+| `accent` | `#4CC9F0` | Active tab border fallback |
+| `on-change` | None | Appended action chain |
+
+```yaml
+- type: tabs
+  key: tab
+  x: 16
+  y: 16
+  width: 300
+  tabs:
+    - { id: home, label: "HOME" }
+    - { id: shop, label: "SHOP", color: "#E8A855" }
+    - { id: info, label: "INFO" }
+```
+
+### `accordion`
+
+Collapsible section container. Header click toggles `<key>`; when truthy the recessed body renders nested `elements:`.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `key` | Required | Expansion state key |
+| `title` | `Section` | Header title |
+| `subtitle` | None | Optional micro subtitle on the right |
+| `x`, `y`, `width` | `0`, `0`, `320` | Position and width |
+| `header-height`, `body-height` | `20`, `56` | Minimums `16`; body panel height when expanded |
+| `accent` | `#4CC9F0` | Expanded border and chevron color |
+| `on-change` | None | Appended action chain |
+| `elements` | `[]` | Nested element/widget list rendered inside the body at `(x, y + header-height)` |
+
+The header hitbox emits `toggle_state:<key>` plus `on-change`. Animated children participate in live refresh planning.
+
+```yaml
+- type: accordion
+  key: adv_open
+  title: "ADVANCED OPTIONS"
+  subtitle: "3 SETTINGS"
+  x: 16
+  y: 160
+  width: 300
+  header-height: 20
+  body-height: 72
+  elements:
+    - { type: toggle, key: pvp, label: "PvP MODE", x: 8, y: 8, width: 140 }
+    - { type: toggle, key: hints, label: "HINTS", x: 8, y: 30, width: 140 }
+```
+
+### `pager`
+
+Compact `PREV` / `PAGE x / y` / `NEXT` page stepper bound to a 1-based state key.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `key` | Required | Page state key (stored 1-based, clamped to `1..total`) |
+| `x`, `y`, `width`, `height` | `0`, `0`, `220`, `20` | Minimum height `16` |
+| `total-pages` / `total` | `1` | Total pages; supports placeholders |
+| `prev-label`, `next-label` | `PREV`, `NEXT` | Micro button labels rendered with `◀` / `▶` arrows |
+| `accent` | `#4CC9F0` | Enabled button border color |
+| `on-change` | None | Appended action chain |
+
+Prev/next emit `step_state:<key>:-1:1:<total>` and `step_state:<key>:1:1:<total>`; buttons disable to `noop` on the first/last page. Useful with `type: repeat` pagination plus `toggle_state`/`set_state` actions on detail hitboxes.
+
+```yaml
+- { type: pager, key: page, total-pages: "{total_pages}", x: 16, y: 200, width: 220, prev-label: "PREV", next-label: "NEXT", on-change: "callback:load_page" }
+```
+
+### `modal`
+
+Centered, blocking confirmation overlay with a title, wrapped message, Cancel/Confirm buttons, and a backdrop dismiss hitbox. It renders in the overlay pass at priority `20` (above `dropdown`), occludes text and object draws beneath it, clears earlier hitboxes, and emits backdrop + button hitboxes.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `title` | `CONFIRM ACTION` | Header title |
+| `message` | `""` | Body text wrapped to the modal width |
+| `tone` | `info` | `info`, `success` (`success`/`ok`/`green`), `warn` (`warn`/`warning`/`gold`), or `danger` (`danger`/`error`/`red`) |
+| `width` | `0` (auto) | Auto width is `min(canvasWidth >= 480 ? 336 : 284, max(180, canvasWidth - 32))` |
+| `height` | `112` | Clamped to `min(140, canvasHeight - 24)` and centered |
+| `confirm-label`, `confirm-action` | `CONFIRM`, `close` | Confirm button label and click action |
+| `cancel-label`, `cancel-action` | `CANCEL`, `close` | Cancel button label, click action, and backdrop click action |
+| `when` | None | Visibility condition |
+
+```yaml
+- type: modal
+  when: confirm_delete
+  title: "DELETE SAVE?"
+  message: "This permanently removes your island. This cannot be undone."
+  tone: danger
+  width: 300
+  height: 120
+  confirm-label: "DELETE"
+  confirm-action: "callback:delete_island;set_state:confirm_delete=false"
+  cancel-label: "KEEP"
+  cancel-action: "set_state:confirm_delete=false"
+```
+
+### `toast`
+
+Inline notification banner with a tone icon and optional dismiss button.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `x`, `y`, `width`, `height` | `0`, `0`, `320`, `20` | Minimum height `16` |
+| `text` | `""` | Banner text (supports `{placeholders}`) |
+| `tone` | `info` | `info` (info icon), `success`/`ok`/`green` (check icon), `warn`/`warning`/`danger`/`error`/`red` (warning icon); drives the palette |
+| `dismiss-action` | None | When present, shows a close icon with a 16x16 hitbox firing this action (blank resolves to `noop`) |
+| `when` | None | Visibility condition |
+
+```yaml
+- { type: toast, x: 16, y: 228, width: 300, text: "Saved successfully!", tone: success, dismiss-action: "clear_state:toast" }
+```
+
+### `item_slot`
+
+RPG item slot/card with rarity-colored rounded border, badge, stack overlay, and a native `minecraft:item` hover tooltip (built from the configured material, amount, name, and lore). Squares (`width < 72`) center the item icon; wider cards show icon, name, rarity/lore subtitle, badge, and stack count.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `material` | Required | Bukkit `Material` parsed at load; unknown materials fail load |
+| `x`, `y` | `0` | Top-left position |
+| `width`, `height` | `36`, `36` | Minimums `24` |
+| `amount` | `1` | Stack size (supports placeholders); shown as `xN` when `> 1` |
+| `name` | Prettified material name | Display name and hover item name |
+| `lore` | None | Single string or list of lines; first line doubles as card subtitle; sent as hover item lore |
+| `rarity` | `common` | `common`, `uncommon`, `rare`, `epic`, or `legendary`; sets border/sheen color (`#8C96B2`, `#52D17B`, `#4CC9F0`, `#B77CFF`, `#E8A855`). Unknown values fail load |
+| `badge` | None | Optional micro badge text in the top-right corner |
+| `atlas`, `sprite` | Auto from material | Native atlas/sprite keys; default atlas is `minecraft:blocks` for blocks and `minecraft:items` for items, with sprite `minecraft:block/<key>` or `minecraft:item/<key>` |
+| `action` | `noop` | Hitbox action fired on click (supports placeholders) |
+| `when` | None | Visibility condition |
+
+```yaml
+- type: item_slot
+  material: diamond_sword
+  x: 16
+  y: 48
+  width: 160
+  height: 36
+  amount: 1
+  name: "Vanguard Blade"
+  lore:
+    - "A finely balanced blade."
+    - "Damage: 12"
+  rarity: epic
+  badge: "EQUIPPED"
+  action: "select_item:diamond_sword"
+```
+
+### `item_grid`
+
+Row-major grid of `item_slot` cards. Each slot is positioned at `(x + col * (slot-width + gap-x), y + row * (slot-height + gap-y))`; per-slot `width`/`height` default to `slot-width`/`slot-height`, and the grid `when:` is ANDed with each slot's own `when:`.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `x`, `y` | `0` | Grid origin |
+| `columns` | `4` | Must be `>= 1` |
+| `slot-width`, `slot-height` | `36`, `36` | Minimums `24` |
+| `gap-x`, `gap-y` | `6`, `6` | Spacing between slots |
+| `slots` | Required | Non-empty list of `item_slot` mappings (all `item_slot` keys except computed `x`/`y` are supported) |
+| `when` | None | Grid-level visibility condition combined with each slot's `when:` |
+
+```yaml
+- type: item_grid
+  x: 16
+  y: 100
+  columns: 4
+  slot-width: 36
+  slot-height: 36
+  gap-x: 6
+  gap-y: 6
+  slots:
+    - { material: diamond, amount: 12, rarity: rare, name: "Diamond", action: "pick:diamond" }
+    - { material: emerald, amount: 3, rarity: uncommon, badge: "NEW", action: "pick:emerald" }
+    - { material: netherite_ingot, amount: 1, rarity: legendary, action: "pick:ingot" }
+    - { material: golden_apple, amount: 5, rarity: epic, action: "pick:golden_apple" }
+```
+
 ## Dialog inputs
 
 The top-level `inputs:` list declares native Paper dialog input controls emitted through `DialogInputSpec` and `PaperDialogPlatform`. Every input requires a `key` matching `^[A-Za-z0-9_]+$`; the key `"action"` is reserved and rejected, and duplicate keys across `inputs:` are rejected when the canvas renders. Inputs are added in list order, and `when:` conditions are evaluated with the render state.
@@ -507,6 +869,62 @@ submit:
     when: "inline_form"
 ```
 
+## Native dialog types
+
+Top-level `dialog-type:` selects the native Minecraft protocol dialog layout compiled from the menu. It defaults to `notice`. `title:` sets the dialog header title (default empty), and `external-title:` sets the title shown when this menu appears as a child of a `dialog_list:` (falling back to `title:` or a prettified menu ID).
+
+| `dialog-type` | Keys | Behavior |
+| --- | --- | --- |
+| `notice` | none | Standard single-button notice dialog. Uses the default footer behavior above: hidden/visible close button, or a single submit button in the notice slot |
+| `multi_action` | `submit-columns:` | Multi-action footer built from `submit:`/`buttons:`. `submit-columns:` sets the column count when greater than `0` (otherwise automatic `min(buttonCount, 4)`); with no submit buttons it compiles as a `notice` dialog |
+| `confirmation` | `yes:`, `no:` | Confirmation dialog with two required buttons. Each is a submit-button map (`label`, `action`, `width`, `tooltip`). Both action IDs are allowlisted for clicks |
+| `dialog_list` | `dialogs:`, `columns:`, `button-width:`, `exit-label:` | List of child dialogs. `dialogs:` lists loaded YAML or Java menu IDs; each child is rendered and compiled with cycle protection and contributes its allowed actions to the parent. `columns:` defaults to `2` and clamps to `1..8`; `button-width:` defaults to `150` and clamps to `1..1024` |
+| `server_links` | `columns:`, `button-width:`, `exit-label:` | Native server-links dialog showing the server's registered links. `columns:` defaults to `2` (clamped `1..8`); `button-width:` defaults to `150` (clamped `1..1024`) |
+
+For `dialog_list` and `server_links`, `exit-label:` creates a custom close button (label text, width `90` unless set in Java). Without `exit-label:`, the dialog uses the standard hidden/visible exit button based on `hide-footer:`. A custom exit button always fires the `close` action.
+
+```yaml
+# confirm_delete.yml — confirmation dialog
+id: confirm_delete
+dialog-type: confirmation
+title: "Delete Island"
+external-title: "Confirm deletion"
+yes: { label: "Delete", action: "callback:delete_island", width: 140, tooltip: "Permanently delete" }
+no: { label: "Cancel", action: "close", width: 140 }
+```
+
+```yaml
+# hub.yml — native hub list of child menus
+id: hub
+dialog-type: dialog_list
+title: "Server Hub"
+dialogs: [welcome, shop, settings]
+columns: 2
+button-width: 160
+exit-label: "Close Hub"
+```
+
+```yaml
+# multi.yml — multi-action footer with explicit columns
+id: multi
+dialog-type: multi_action
+submit-columns: 3
+submit:
+  - { label: "Shop", action: "open_menu:shop" }
+  - { label: "Profile", action: "open_menu:profile" }
+  - { label: "Close", action: "close" }
+```
+
+```yaml
+# links.yml — native server links
+id: links
+dialog-type: server_links
+title: "Community Links"
+columns: 2
+button-width: 150
+exit-label: "Back"
+```
+
 ## Animations
 
 Sprite and text elements animate from YAML when the menu is live. Sprite elements support frame lists and tint frames, and text elements support color frames.
@@ -544,6 +962,7 @@ Animated elements turn on live refresh when the menu omits `refresh-ticks`, usin
 Any column marked **Dynamic `{...}`: Yes** interpolates values from the active session's `Map<String, Object>`.
 
 - `DialogEngine.open(...)` sets `{player}` to `player.getName()` unless `initialState` overrides it. Keys from `state-defaults:` load first.
+- `{viewport}` is always present in session state and resolves to `compact` or `wide`, matching the player's persisted viewport choice (default `compact`). Menu layouts can branch on it with `when:` or use top-level `breakpoints:` overrides.
 - Live menus write the built-in live placeholders into session state on open and on every refresh tick.
 - An exact single placeholder such as `"{key}"` reads `Number` or `Boolean` values directly in `YamlMenu.Val` without string conversion.
 - An interpolated string such as `"Welcome, {player}!"`, `"{b0}/10"`, or `"select:{c0_id}"` replaces every `{key}` token through `YamlMenu.resolve(...)`. Missing keys resolve to `""`.
@@ -566,6 +985,7 @@ Any column marked **Dynamic `{...}`: Yes** interpolates values from the active s
 | `{biome}` | Biome key such as `plains` |
 | `{facing}` | Cardinal facing: `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, or `NW` |
 | `{tick}` | Live frame tick counter, starting at `0` on open and incrementing on each refresh |
+| `{viewport}` | Active player viewport: `compact` (default) or `wide` |
 
 ## Conditional visibility
 
@@ -632,6 +1052,10 @@ For declarative YAML menus without a custom `ClickHandler`, `DialogEngine.handle
 | `push_menu:<menuId>` | Resolves `{state}`, `{input.<key>}`, and `%papi%` placeholders in `<menuId>`, pushes the current menu/state onto the bounded history stack (max `16` entries), opens the target menu, and stops further chained actions; alias `push:<menuId>` |
 | `set_state:<key>=<value>` | Resolves `{placeholders}` in `<value>`, puts the value into session state, and re-renders the menu after the chain finishes |
 | `toggle_state:<key>` | Toggles the boolean value of `<key>` in session state and re-renders the menu after the chain finishes |
+| `step_state:<key>:<delta>:<min>:<max>` | Resolves `{placeholders}` in the whole argument, splits on `:`, adds `<delta>` to numeric state `<key>`, clamps to optional `[min, max]` (swapped if `min > max`; empty fields omit a bound), and re-renders. Integral delta/bounds/state store an `int` (or `long`); otherwise a `double`. Invalid arguments are ignored |
+| `clear_state:<key>` | Resolves `{placeholders}` in `<key>`, removes that key from session state, and re-renders the menu after the chain finishes |
+| `set_viewport:<compact\|wide>` | Resolves `{placeholders}` in the argument, persists the player's viewport, updates `{viewport}` in session state, and re-renders. Invalid values are ignored |
+| `toggle_viewport` | Switches the player between `compact` and `wide`, persists the choice, updates `{viewport}`, and re-renders |
 | `command:<cmd>` | Resolves `{placeholders}` and runs `player.performCommand(<cmd>)`; omit the leading `/`. Aliases `cmd:` and `player_cmd:` |
 | `console:<cmd>` | Resolves `{placeholders}` and runs `<cmd>` from the server console; alias `console_cmd:` |
 | `sound:<key>[:<volume>[:<pitch>]]` | Resolves `{placeholders}` and `%papi%`, then plays sound `<key>` at the player's location. Volume defaults to `1` and clamps to `[0..2]`; pitch defaults to `1` and clamps to `[0.5..2]`. A space-separated form `sound:<key> <volume> <pitch>` is also accepted. Trailing numeric colon segments are parsed from the right, so namespaced keys such as `minecraft:block.note_block.pling` work |
@@ -698,6 +1122,16 @@ action: "console:give {player} bread 4;set_state:status=CLAIMED RATIONS!"
 action: "set_state:hero={input.hero};set_state:rating={input.rating};msg:Saved {input.hero};close"
 ```
 
+## Debug wireframe
+
+Requires `dialogapi.admin`:
+
+- `/dialogapi debug` toggles the wireframe overlay for the sender.
+- `/dialogapi debug on [player]` / `/dialogapi debug off [player]` enables or disables it for the target (default sender).
+- `/dialogapi debug <menu> [player]` enables wireframe for the target (default sender) and opens the given menu.
+
+While enabled, every Hitbox and widget hit region is outlined in the compiled canvas with 1 px edges cycled from `#4CC9F0`, `#E8A855`, `#52D17B`, `#E879F9`, and `#E06C75`; regions at least `18x10` px also emit a micro label `x,y WxH` inside the top-left corner. Wireframe is drawn after the normal canvas content, included in the frame signature, and persists across refreshes and child dialogs until disabled. Toggling it immediately refreshes the player's active session.
+
 ## Built-in sprites
 
 DialogAPI bundles micro icons, tile sprites, map and radar icons, and ten bar sprites in every resource pack. All icons are 8 by 8 px and tintable unless noted. See [Custom assets and sprite atlas](CUSTOM_ASSETS.md) for sizes and atlas behavior.
@@ -708,6 +1142,8 @@ DialogAPI bundles micro icons, tile sprites, map and radar icons, and ten bar sp
 | `ico_check` | 8 by 8 px | Checkmark icon, tintable |
 | `ico_dot` | 8 by 8 px | White bullet dot icon, tintable |
 | `ico_diamond` | 8 by 8 px | White diamond emblem icon, tintable |
+| `ico_chev_down`, `ico_chev_up`, `ico_chev_right`, `ico_chev_left` | 8 by 8 px | Directional chevrons used by dropdown, accordion, tabs, segmented controls, and pagers |
+| `ico_info`, `ico_warn` | 8 by 8 px | Info and warning glyphs used by toast and modal widgets |
 | `px_1`, `px_2`, `px_4`, `px_6`, `px_8` | 1, 2, 4, 6, or 8 px square | Solid tintable pixel/bar strips; `px_4`, `px_6`, `px_8` are also used by tile grids and dashed lines |
 | `px_<w>x<h>` | Width in `{1,2,4,8,16}` by height in `{1,2,4,6,8}`, excluding equal squares | Non-square solid tintable strips used by `smooth_bar` and `PixelCanvas.drawSmoothBar` to compose arbitrary-width/height bars |
 | `ico_arrow_n`, `ico_arrow_ne`, `ico_arrow_e`, `ico_arrow_se`, `ico_arrow_s`, `ico_arrow_sw`, `ico_arrow_w`, `ico_arrow_nw` | 8 by 8 px | Compass direction arrows |
@@ -726,12 +1162,35 @@ During pack compilation, `YamlMenu.contributeToAtlas(SpriteAtlas)` inspects ever
 - `type: repeat` contributes each nested element at its predicted row shifts based on static `limit`/`count`, `columns`, `offset-y`, and `dy`. When `limit`/`count` is dynamic, it walks rows up to the canvas height while `dy > 0` (or contributes once when `dy <= 0`). Runtime-computed standalone sprite rows still need explicit binding from Java via `AssetRegistrar.standalone(...)`, `iconYs(...)`, or `iconYRange(minY, maxY)`, or static `when:` branches.
 - `player_head` and `atlas_sprite` elements emit Adventure `ObjectComponent`s and need no `y<N>.json` bitmap font binding or DialogAPI sprite glyph.
 
+## Focused pure-YAML examples
+
+`dialogapi/examples/` contains small, single-purpose YAML menus you can copy into `plugins/DialogAPI/menus/`:
+
+| File | Focus |
+| --- | --- |
+| `showcase_hub.yml` | Responsive navigation hub with viewport controls |
+| `demo_visuals.yml` | Inline sprites, animations, smooth bars, 9-slice panels, and wrapped text |
+| `demo_form.yml` | Native `inputs:`, `items:`, and `submit:` buttons |
+| `demo_settings.yml` | Toggle and selector settings backed by session state |
+| `demo_widgets.yml` | All declarative widgets (`dropdown`, `stepper`, `segmented`, `checkbox`, `radio`, `tabs`, `accordion`, `pager`, `toast`, `toggle`) |
+| `demo_overlays.yml` | `dropdown` and `modal` overlay z-ordering with backdrop occlusion |
+| `demo_loadout.yml` | `item_slot` and `item_grid` rarity cards with native item hover tooltips |
+| `demo_native_hub.yml` | Native `dialog_list:` hub with `title:` and `external-title:` |
+| `demo_confirm.yml` | Native `confirmation:` dialog with `yes:`/`no:` buttons |
+| `demo_links.yml` | Native `server_links:` dialog with columns and custom exit label |
+| `class_selector.yml` | Class chooser with compact/wide breakpoints |
+| `class_skills.yml` | Skill tree layout |
+| `wayfinder.yml` | Live map and radar layout |
+| `wayfinder_warps.yml` | Warp destination chooser with declarative commands |
+
 ## Complete example: server warps menu
 
 Save this file to `plugins/DialogAPI/menus/warps.yml`, run `/dialogapi reload`, and open it with `/dialogapi open warps`:
 
 ```yaml
 id: warps
+command: warps
+aliases: [warp]
 width: 380
 height: 210
 hide-footer: true

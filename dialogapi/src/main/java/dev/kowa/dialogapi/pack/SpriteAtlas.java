@@ -50,7 +50,31 @@ public final class SpriteAtlas {
         16, new Bucket(16, "sprites_16", new ArrayList<>()),
         24, new Bucket(24, "sprites_24", new ArrayList<>()));
     private final List<Sprite> standalones = new ArrayList<>();
+    private final Map<PngKey, String> standaloneTexturesByPng = new HashMap<>();
+    private final Map<String, byte[]> customTexturePngs = new LinkedHashMap<>();
     private final Map<String, Sprite> byId = new LinkedHashMap<>();
+
+    private static final class PngKey {
+        private final byte[] bytes;
+        private final int hash;
+
+        PngKey(byte[] bytes) {
+            this.bytes = bytes;
+            this.hash = Arrays.hashCode(bytes);
+        }
+
+        @Override public int hashCode() { return hash; }
+        @Override public boolean equals(Object o) {
+            return this == o || (o instanceof PngKey other && hash == other.hash && Arrays.equals(bytes, other.bytes));
+        }
+    }
+
+    private String canonicalTextureId(String id, byte[] png) {
+        String defaultTex = DialogFonts.NAMESPACE + ":gui/" + id + ".png";
+        if (png == null || png.length == 0) return defaultTex;
+        String existing = standaloneTexturesByPng.putIfAbsent(new PngKey(png), defaultTex);
+        return existing != null ? existing : defaultTex;
+    }
     private final Map<String, NineSlice> nineSlices = new LinkedHashMap<>();
     private final Map<Integer, Set<Sprite>> standaloneByY = new TreeMap<>();
     private final Set<Integer> iconYs = new LinkedHashSet<>();
@@ -155,7 +179,7 @@ public final class SpriteAtlas {
             if (pos != adv) g.append(DialogFonts.space(adv - pos));
             glyph = g.toString();
         }
-        Sprite s = new Sprite(id, cp, glyph, w, h, cellH, adv, true, DialogFonts.NAMESPACE + ":gui/" + id + ".png", out, png);
+        Sprite s = new Sprite(id, cp, glyph, w, h, cellH, adv, true, canonicalTextureId(id, png), out, png);
         standalones.add(s); byId.put(id, s);
         for (int y : ys) bindStandaloneToY(s, y);
         return s;
@@ -226,7 +250,7 @@ public final class SpriteAtlas {
             glyph = g.toString();
         }
         Sprite s = new Sprite(id, cp, glyph, displayW, displayHeight, cellH, adv, true,
-            DialogFonts.NAMESPACE + ":gui/" + id + ".png", out, png);
+            canonicalTextureId(id, png), out, png);
         standalones.add(s);
         byId.put(id, s);
         for (int y : ys) bindStandaloneToY(s, y);
@@ -294,17 +318,54 @@ public final class SpriteAtlas {
     public Sprite registerHitbox(String id, int w, int h, int... ys) {
         if (w < 1 || w > 992 || h < 1 || h > MAX_CANVAS_HEIGHT) throw new IllegalArgumentException("Hitbox size out of bounds [1..992]x[1.." + MAX_CANVAS_HEIGHT + "]: " + w + "x" + h);
         for (int y : ys) requireValidY(y);
+        int effH = Math.max(8, h);
         Sprite ex = byId.get(id);
         if (ex != null) {
-            if (!ex.standalone() || ex.width() != w || ex.cellHeight() != Math.max(8, h)) throw new IllegalArgumentException("Conflicting hitbox id: " + id);
-            for (int y : ys) bindStandaloneToY(ex, y); return ex;
+            if (ex.width() != w || (ex.standalone() ? ex.cellHeight() : ex.height()) != effH) {
+                throw new IllegalArgumentException("Conflicting hitbox id: " + id);
+            }
+            for (int y : ys) {
+                if (ex.standalone()) bindStandaloneToY(ex, y); else iconYs.add(y);
+            }
+            return ex;
+        }
+        if (w <= 24 && effH <= 24) {
+            Sprite s = registerIcon(id, PackIO.solidRect(w, effH, 0x01FFFFFF));
+            for (int y : ys) iconYs.add(y);
+            return s;
         }
         if (HITBOX_CACHE.size() > 256) HITBOX_CACHE.clear();
         PackIO.CachedPng c = HITBOX_CACHE.computeIfAbsent((((long) w) << 32) | (h & 0xFFFFFFFFL), k -> {
-            BufferedImage img = PackIO.solidRect(w, Math.max(8, h), 0x01FFFFFF);
+            BufferedImage img = PackIO.solidRect(w, effH, 0x01FFFFFF);
             return new PackIO.CachedPng(img, PackIO.encodePng(img), w + 1);
         });
+        if (w <= MAX_GLYPH_CELL) {
+            int g = gcd(w, effH);
+            if (g > 1) {
+                int rw = w / g, rh = effH / g;
+                String reducedTex = DialogFonts.NAMESPACE + ":gui/hit_r_" + rw + "x" + rh + ".png";
+                customTexturePngs.computeIfAbsent(reducedTex, k -> {
+                    PackIO.CachedPng rc = HITBOX_CACHE.computeIfAbsent((((long) rw) << 32) | (rh & 0xFFFFFFFFL) | (1L << 62), kk -> {
+                        BufferedImage rimg = PackIO.solidRect(rw, rh, 0x01FFFFFF);
+                        return new PackIO.CachedPng(rimg, PackIO.encodePng(rimg), rw + 1);
+                    });
+                    return rc.rawPng();
+                });
+                char cp = allocCodepoint(id);
+                Sprite s = new Sprite(id, cp, String.valueOf(cp), w, h, effH, c.advance(), true, reducedTex, c.image(), c.rawPng());
+                standalones.add(s);
+                byId.put(id, s);
+                for (int y : ys) bindStandaloneToY(s, y);
+                return s;
+            }
+        }
         return registerStandalone(id, c, ys);
+    }
+
+    private static int gcd(int a, int b) {
+        int x = Math.abs(a), y = Math.abs(b);
+        while (y != 0) { int t = x % y; x = y; y = t; }
+        return Math.max(1, x);
     }
 
     public void registerBars(int... ys) {
@@ -349,6 +410,18 @@ public final class SpriteAtlas {
     public Map<String, Sprite> allSprites() { return Collections.unmodifiableMap(byId); }
     public static Key spriteFontKey(int y) { return Y_KEYS[requireValidY(y)]; }
 
+    private record PackedSheet(String textureId, int cellHeight, int rows) {}
+    private record PackedSlot(PackedSheet sheet, int row) {}
+
+    private static boolean isAutoPackable(Sprite s) {
+        if (s == null || !s.standalone() || s.sliceCols() != 1) return false;
+        if (s.cellHeight() < 1 || s.cellHeight() > MAX_GLYPH_CELL) return false;
+        BufferedImage img = s.image();
+        if (img == null || img.getWidth() > MAX_GLYPH_CELL || img.getHeight() != s.cellHeight()) return false;
+        String id = s.id();
+        return id.startsWith("wb_") || id.startsWith("hit_") || id.startsWith("bar_");
+    }
+
     public void writeToPack(PackIO pack) {
         List<Bucket> active = new ArrayList<>(3); List<String> charsJson = new ArrayList<>(3);
         CRC32 crc = new CRC32();
@@ -378,7 +451,77 @@ public final class SpriteAtlas {
             }
             charsJson.add(cj.append(']').toString());
         }
-        for (Sprite s : standalones) pack.put("assets/" + DialogFonts.NAMESPACE + "/textures/gui/" + s.id() + ".png", s.png());
+
+        // Pack same-height generated widget boxes, hitboxes, and bars into compact vertical height sheets
+        // (<= 16 rows and <= 1024px tall) to slash standalone PNG file count and GPU texture uploads.
+        Map<Integer, List<Sprite>> packableByHeight = new TreeMap<>();
+        for (Sprite s : standalones) {
+            if (isAutoPackable(s)) {
+                packableByHeight.computeIfAbsent(s.cellHeight(), k -> new ArrayList<>()).add(s);
+            }
+        }
+        Map<Sprite, PackedSlot> packedSlots = new IdentityHashMap<>();
+        for (Map.Entry<Integer, List<Sprite>> entry : packableByHeight.entrySet()) {
+            int h = entry.getKey();
+            List<Sprite> list = entry.getValue();
+            if (list.size() < 2) continue;
+            int maxRows = Math.max(2, Math.min(16, 1024 / h));
+            int chunkIdx = 0;
+            for (int start = 0; start < list.size(); start += maxRows) {
+                int end = Math.min(list.size(), start + maxRows);
+                int count = end - start;
+                if (count < 2) break;
+                int maxW = 1;
+                StringBuilder sKey = new StringBuilder(count * 24 + 24).append("vh|").append(h).append('|').append(count);
+                for (int i = start; i < end; i++) {
+                    Sprite sp = list.get(i);
+                    maxW = Math.max(maxW, sp.image().getWidth());
+                }
+                sKey.append('|').append(maxW);
+                for (int i = start; i < end; i++) {
+                    Sprite sp = list.get(i);
+                    byte[] spPng = sp.png();
+                    crc.reset();
+                    if (spPng != null) {
+                        crc.update(spPng);
+                        sKey.append('|').append(sp.image().getWidth()).append(':').append(spPng.length)
+                            .append(':').append(Long.toHexString(crc.getValue()));
+                    } else {
+                        int sw = sp.image().getWidth();
+                        int[] px = sp.image().getRGB(0, 0, sw, h, null, 0, sw);
+                        for (int p : px) { crc.update(p); crc.update(p >>> 8); crc.update(p >>> 16); crc.update(p >>> 24); }
+                        sKey.append('|').append(sw).append(":r:").append(Long.toHexString(crc.getValue()));
+                    }
+                }
+                String sheetName = "sheet_h" + h + "_" + chunkIdx++;
+                String sheetTex = DialogFonts.NAMESPACE + ":gui/" + sheetName + ".png";
+                PackedSheet sheet = new PackedSheet(sheetTex, h, count);
+                for (int r = 0; r < count; r++) {
+                    packedSlots.put(list.get(start + r), new PackedSlot(sheet, r));
+                }
+                final int finalMaxW = maxW, finalStart = start;
+                if (SHEET_PNG_CACHE.size() > 128) SHEET_PNG_CACHE.clear();
+                byte[] sheetPng = SHEET_PNG_CACHE.computeIfAbsent(sKey.toString(), k -> {
+                    BufferedImage sheetImg = new BufferedImage(finalMaxW, count * h, BufferedImage.TYPE_INT_ARGB);
+                    for (int r = 0; r < count; r++) {
+                        PackIO.blit(sheetImg, list.get(finalStart + r).image(), 0, r * h);
+                    }
+                    return PackIO.encodePng(sheetImg);
+                });
+                pack.put("assets/" + DialogFonts.NAMESPACE + "/textures/gui/" + sheetName + ".png", sheetPng);
+            }
+        }
+
+        Set<String> writtenTextures = new HashSet<>(standalones.size());
+        String guiPrefix = DialogFonts.NAMESPACE + ":gui/";
+        for (Sprite s : standalones) {
+            if (packedSlots.containsKey(s)) continue;
+            String texId = s.textureId();
+            if (texId == null || !writtenTextures.add(texId)) continue;
+            String fileName = texId.startsWith(guiPrefix) ? texId.substring(guiPrefix.length()) : (s.id() + ".png");
+            byte[] custom = customTexturePngs.get(texId);
+            pack.put("assets/" + DialogFonts.NAMESPACE + "/textures/gui/" + fileName, custom != null ? custom : s.png());
+        }
 
         Set<Integer> allYs = new LinkedHashSet<>(iconYs); allYs.addAll(standaloneByY.keySet());
         for (int y : allYs) {
@@ -389,12 +532,37 @@ public final class SpriteAtlas {
                     .append(".png\",\"height\":").append(b.cellSize()).append(",\"ascent\":").append(ascent).append(",\"chars\":").append(charsJson.get(i)).append('}');
             }
             Set<Sprite> local = standaloneByY.get(y);
-            if (local != null) for (Sprite s : local) {
-                sb.append(",{\"type\":\"bitmap\",\"file\":\"").append(s.textureId()).append("\",\"height\":").append(s.cellHeight())
-                    .append(",\"ascent\":").append(ascent).append(",\"chars\":[\"");
-                int cols = s.sliceCols();
-                for (int c = 0; c < cols; c++) PackIO.appendUnicodeEscape(sb, s.codepoint() + c);
-                sb.append("\"]}");
+            if (local != null) {
+                Map<PackedSheet, char[]> packedAtY = null;
+                for (Sprite s : local) {
+                    PackedSlot slot = packedSlots.get(s);
+                    if (slot != null) {
+                        if (packedAtY == null) packedAtY = new LinkedHashMap<>();
+                        char[] rowChars = packedAtY.computeIfAbsent(slot.sheet(), k -> new char[k.rows()]);
+                        rowChars[slot.row()] = s.codepoint();
+                    } else {
+                        sb.append(",{\"type\":\"bitmap\",\"file\":\"").append(s.textureId()).append("\",\"height\":").append(s.cellHeight())
+                            .append(",\"ascent\":").append(ascent).append(",\"chars\":[\"");
+                        int cols = s.sliceCols();
+                        for (int c = 0; c < cols; c++) PackIO.appendUnicodeEscape(sb, s.codepoint() + c);
+                        sb.append("\"]}");
+                    }
+                }
+                if (packedAtY != null) {
+                    for (Map.Entry<PackedSheet, char[]> pe : packedAtY.entrySet()) {
+                        PackedSheet sheet = pe.getKey();
+                        char[] rowChars = pe.getValue();
+                        sb.append(",{\"type\":\"bitmap\",\"file\":\"").append(sheet.textureId()).append("\",\"height\":").append(sheet.cellHeight())
+                            .append(",\"ascent\":").append(ascent).append(",\"chars\":[");
+                        for (int r = 0; r < rowChars.length; r++) {
+                            if (r > 0) sb.append(',');
+                            sb.append('"');
+                            PackIO.appendUnicodeEscape(sb, rowChars[r]);
+                            sb.append('"');
+                        }
+                        sb.append("]}");
+                    }
+                }
             }
             pack.put("assets/" + DialogFonts.NAMESPACE + "/font/y" + y + ".json", sb.append("]}").toString());
         }

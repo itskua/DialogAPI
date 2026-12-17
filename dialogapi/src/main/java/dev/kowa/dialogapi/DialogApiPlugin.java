@@ -2,6 +2,7 @@ package dev.kowa.dialogapi;
 
 import dev.kowa.dialogapi.api.DialogEngine;
 import dev.kowa.dialogapi.api.DialogPackStatusEvent;
+import dev.kowa.dialogapi.api.DialogViewport;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import io.papermc.paper.connection.PlayerGameConnection;
 import io.papermc.paper.dialog.DialogResponseView;
@@ -86,8 +87,67 @@ public final class DialogApiPlugin extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         DialogEngine eng = engineForCommands();
         if (eng == null) { sender.sendMessage(Component.text("[DialogAPI] Engine is not initialized.", NamedTextColor.RED)); return true; }
-        if (args.length == 0) { sender.sendMessage(Component.text("Usage: /dialogapi <open|list|reload|pack|perf>", NamedTextColor.GRAY)); return true; }
+        if (args.length == 0) { sender.sendMessage(Component.text("Usage: /dialogapi <open|view|debug|list|reload|pack|perf>", NamedTextColor.GRAY)); return true; }
         switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "view" -> {
+                if (args.length < 2) {
+                    if (sender instanceof Player p) {
+                        DialogViewport current = eng.viewport(p);
+                        sender.sendMessage(Component.text("[DialogAPI] Current viewport: " + current.id() + " (" + current.safeWidth() + "px). Usage: /dialogapi view <compact|wide>", NamedTextColor.GRAY));
+                    } else {
+                        sender.sendMessage(Component.text("Usage: /dialogapi view <compact|wide>", NamedTextColor.GRAY));
+                    }
+                    return true;
+                }
+                DialogViewport vp = DialogViewport.parseOrNull(args[1]);
+                if (vp == null) {
+                    sender.sendMessage(Component.text("Usage: /dialogapi view <compact|wide>", NamedTextColor.RED));
+                    return true;
+                }
+                if (!(sender instanceof Player p)) {
+                    sender.sendMessage(Component.text("Only players can change their dialog viewport.", NamedTextColor.RED));
+                    return true;
+                }
+                eng.setViewport(p, vp);
+                sender.sendMessage(Component.text("Viewport set to " + vp.id() + " (" + vp.safeWidth() + "px).", NamedTextColor.GREEN));
+            }
+            case "debug" -> {
+                if (!admin(sender)) return true;
+                if (args.length == 1) {
+                    if (sender instanceof Player p) {
+                        boolean enabled = eng.toggleDebugWireframe(p);
+                        sender.sendMessage(Component.text("[DialogAPI] Debug wireframe " + (enabled ? "enabled" : "disabled") + ".",
+                            enabled ? NamedTextColor.GREEN : NamedTextColor.GRAY));
+                    } else {
+                        sender.sendMessage(Component.text("Usage: /dialogapi debug [on|off|<menu>] [player]", NamedTextColor.GRAY));
+                    }
+                    return true;
+                }
+                String second = args[1].trim();
+                String lower = second.toLowerCase(Locale.ROOT);
+                if ("on".equals(lower) || "off".equals(lower)) {
+                    boolean enabled = "on".equals(lower);
+                    Player target = resolveDebugTarget(sender, args.length >= 3 ? args[2] : null);
+                    if (target == null) { sender.sendMessage(Component.text("Player not found.", NamedTextColor.RED)); return true; }
+                    eng.setDebugWireframe(target, enabled);
+                    sender.sendMessage(Component.text("[DialogAPI] Debug wireframe " + (enabled ? "enabled" : "disabled")
+                        + " for " + target.getName() + ".", enabled ? NamedTextColor.GREEN : NamedTextColor.GRAY));
+                    return true;
+                }
+                Player target = resolveDebugTarget(sender, args.length >= 3 ? args[2] : null);
+                if (target == null) { sender.sendMessage(Component.text("Player not found.", NamedTextColor.RED)); return true; }
+                String menuId = second;
+                if (eng.menuIds().contains(menuId.toLowerCase(Locale.ROOT)) && !eng.canOpenViaCommand(sender, menuId)) {
+                    sender.sendMessage(Component.text("[DialogAPI] You do not have permission to open menu '" + args[1] + "' via command.", NamedTextColor.RED));
+                    return true;
+                }
+                try {
+                    eng.openDebug(target, menuId);
+                    sender.sendMessage(Component.text("[DialogAPI] Debug wireframe enabled and opened menu '" + args[1] + "' for " + target.getName() + ".", NamedTextColor.GREEN));
+                } catch (IllegalArgumentException ex) {
+                    sender.sendMessage(Component.text("[DialogAPI] " + ex.getMessage(), NamedTextColor.RED));
+                }
+            }
             case "open" -> {
                 if (args.length < 2) { sender.sendMessage(Component.text("Usage: /dialogapi open <menu> [player]", NamedTextColor.RED)); return true; }
                 if (args.length >= 3 && !admin(sender)) return true;
@@ -121,16 +181,31 @@ public final class DialogApiPlugin extends JavaPlugin implements Listener {
                         info.hostSummary(), info.fileCount(), info.zipBytes() / 1024.0, eng.cachedDialogCount(),
                         (h + m) == 0 ? 100.0 : (h * 100.0 / (h + m)), h, m, eng.menuIds().size(), eng.atlas().allSprites().size(), eng.activeSessionCount()), NamedTextColor.GRAY)));
             }
-            default -> sender.sendMessage(Component.text("Usage: /dialogapi <open|list|reload|pack|perf>", NamedTextColor.GRAY));
+            default -> sender.sendMessage(Component.text("Usage: /dialogapi <open|view|debug|list|reload|pack|perf>", NamedTextColor.GRAY));
         }
         return true;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender s, Command c, String a, String[] args) {
-        if (args.length == 1) return (s.hasPermission("dialogapi.admin") ? List.of("open", "list", "reload", "pack", "perf") : List.of("open", "list", "pack"))
+        if (args.length == 1) return (s.hasPermission("dialogapi.admin") ? List.of("open", "view", "debug", "list", "reload", "pack", "perf") : List.of("open", "view", "list", "pack"))
             .stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if (args.length == 2 && "view".equalsIgnoreCase(args[0])) {
+            return filterByPrefix(List.of("compact", "wide"), args[1]);
+        }
         DialogEngine eng = engineForCommands();
+        if (args.length == 2 && "debug".equalsIgnoreCase(args[0])) {
+            if (!s.hasPermission("dialogapi.admin")) return List.of();
+            List<String> options = new ArrayList<>();
+            options.add("on");
+            options.add("off");
+            if (eng != null) options.addAll(eng.menuIds());
+            return filterByPrefix(options, args[1]);
+        }
+        if (args.length == 3 && "debug".equalsIgnoreCase(args[0])) {
+            if (!s.hasPermission("dialogapi.admin")) return List.of();
+            return filterByPrefix(onlinePlayerNames(), args[2]);
+        }
         if (args.length == 2 && "open".equalsIgnoreCase(args[0])) {
             if (eng == null) return List.of();
             return eng.menuIds().stream()
@@ -139,14 +214,37 @@ public final class DialogApiPlugin extends JavaPlugin implements Listener {
                 .toList();
         }
         if (args.length == 3 && "open".equalsIgnoreCase(args[0]) && s.hasPermission("dialogapi.admin")) {
-            List<String> names = new ArrayList<>();
-            try {
-                Collection<? extends Player> online = onlinePlayersSupplier != null ? onlinePlayersSupplier.get() : null;
-                if (online != null) for (Player p : online) if (p != null && p.getName() != null) names.add(p.getName());
-            } catch (Throwable ignored) {}
-            return filterByPrefix(names, args[2]);
+            return filterByPrefix(onlinePlayerNames(), args[2]);
         }
         return List.of();
+    }
+
+    private List<String> onlinePlayerNames() {
+        List<String> names = new ArrayList<>();
+        try {
+            Collection<? extends Player> online = onlinePlayersSupplier != null ? onlinePlayersSupplier.get() : null;
+            if (online != null) for (Player p : online) if (p != null && p.getName() != null) names.add(p.getName());
+        } catch (Throwable ignored) {}
+        return names;
+    }
+
+    private Player resolveDebugTarget(CommandSender sender, String playerName) {
+        if (playerName != null && !playerName.isBlank()) {
+            try {
+                Player exact = Bukkit.getPlayerExact(playerName);
+                if (exact != null) return exact;
+            } catch (Throwable ignored) {}
+            try {
+                Collection<? extends Player> online = onlinePlayersSupplier != null ? onlinePlayersSupplier.get() : null;
+                if (online != null) {
+                    for (Player p : online) {
+                        if (p != null && p.getName() != null && p.getName().equalsIgnoreCase(playerName)) return p;
+                    }
+                }
+            } catch (Throwable ignored) {}
+            return null;
+        }
+        return sender instanceof Player p ? p : null;
     }
 
     /** Case-insensitive prefix filter used for player-name tab completion. */

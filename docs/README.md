@@ -2,7 +2,7 @@
 
 DialogAPI is a 2D dialog UI engine for Paper servers running Minecraft 1.21.11 through 26.4. It renders custom full-screen menus inside Minecraft's native dialog screen from declarative YAML files, drop-in PNG sprites, and a Java API.
 
-The repository also ships Oathbound, a survival class chooser plugin built on DialogAPI that you can install or use as a reference for your own plugins.
+The repository also ships one official addon under `addons/`: DialogAPI-Skript, a Skript 2.17+ addon for authoring DialogAPI menus and assets from scripts. You can install it or use it as a reference for your own plugins. Focused pure-YAML menu examples live in `dialogapi/examples/`.
 
 ## Where to start
 

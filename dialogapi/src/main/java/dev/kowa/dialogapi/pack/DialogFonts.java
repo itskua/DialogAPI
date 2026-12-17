@@ -135,11 +135,21 @@ public final class DialogFonts {
         if (maxWidth <= 0) throw new IllegalArgumentException("maxWidth must be > 0: " + maxWidth);
         if (text == null) return List.of();
         List<String> lines = new ArrayList<>();
-        for (String raw : text.split("\n", -1)) {
-            String p = normalizeText(raw).trim();
+        int len = text.length(), lineStart = 0;
+        for (int pos = 0; pos <= len; pos++) {
+            if (pos < len && text.charAt(pos) != '\n') continue;
+            String p = normalizeText(text.substring(lineStart, pos)).trim();
+            lineStart = pos + 1;
             if (p.isEmpty()) { lines.add(""); continue; }
             StringBuilder cur = new StringBuilder(); int curW = 0;
-            for (String word : p.split(" +")) {
+            int plen = p.length(), wi = 0;
+            while (wi < plen) {
+                while (wi < plen && p.charAt(wi) == ' ') wi++;
+                if (wi >= plen) break;
+                int wend = wi;
+                while (wend < plen && p.charAt(wend) != ' ') wend++;
+                String word = p.substring(wi, wend);
+                wi = wend;
                 int ww = measure(word, bold);
                 if (!cur.isEmpty() && curW + 4 + ww <= maxWidth) { cur.append(' ').append(word); curW += 4 + ww; continue; }
                 if (!cur.isEmpty()) { lines.add(cur.toString()); cur.setLength(0); curW = 0; }
@@ -184,11 +194,21 @@ public final class DialogFonts {
         if (maxWidth <= 0) throw new IllegalArgumentException("maxWidth must be > 0: " + maxWidth);
         if (text == null) return List.of();
         List<String> lines = new ArrayList<>();
-        for (String raw : text.split("\n", -1)) {
-            String p = normalizeMicroText(raw).trim();
+        int len = text.length(), lineStart = 0;
+        for (int pos = 0; pos <= len; pos++) {
+            if (pos < len && text.charAt(pos) != '\n') continue;
+            String p = normalizeMicroText(text.substring(lineStart, pos)).trim();
+            lineStart = pos + 1;
             if (p.isEmpty()) { lines.add(""); continue; }
             StringBuilder cur = new StringBuilder(); int curW = 0;
-            for (String word : p.split(" +")) {
+            int plen = p.length(), wi = 0;
+            while (wi < plen) {
+                while (wi < plen && p.charAt(wi) == ' ') wi++;
+                if (wi >= plen) break;
+                int wend = wi;
+                while (wend < plen && p.charAt(wend) != ' ') wend++;
+                String word = p.substring(wi, wend);
+                wi = wend;
                 int ww = measureMicro(word);
                 if (!cur.isEmpty() && curW + MICRO_SPACE + ww <= maxWidth) { cur.append(' ').append(word); curW += MICRO_SPACE + ww; continue; }
                 if (!cur.isEmpty()) { lines.add(cur.toString()); cur.setLength(0); curW = 0; }

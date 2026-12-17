@@ -108,6 +108,24 @@ public final class ResourcePackBuilder {
         atlas.registerIcon("ico_target", pixelArt(new String[]{
             "...##...", "...##...", ".#....#.", "#..##..#", "#..##..#", ".#....#.", "...##...", "...##..."
         }));
+        atlas.registerIcon("ico_chev_down", pixelArt(new String[]{
+            "........", "........", "##....##", ".##..##.", "..####..", "...##...", "........", "........"
+        }));
+        atlas.registerIcon("ico_chev_up", pixelArt(new String[]{
+            "........", "........", "...##...", "..####..", ".##..##.", "##....##", "........", "........"
+        }));
+        atlas.registerIcon("ico_chev_right", pixelArt(new String[]{
+            "........", "##......", ".##.....", "..##....", "...##...", "..##....", ".##.....", "##......"
+        }));
+        atlas.registerIcon("ico_chev_left", pixelArt(new String[]{
+            "........", "......##", ".....##.", "....##..", "...##...", "....##..", ".....##.", "......##"
+        }));
+        atlas.registerIcon("ico_warn", pixelArt(new String[]{
+            "........", "...##...", "...##...", "...##...", "...##...", "........", "...##...", "........"
+        }));
+        atlas.registerIcon("ico_info", pixelArt(new String[]{
+            "........", "...##...", "........", "..####..", "...##...", "...##...", "..####..", "........"
+        }));
         atlas.registerSmoothBarIcons();
     }
 

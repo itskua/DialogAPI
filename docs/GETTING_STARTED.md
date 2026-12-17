@@ -1,12 +1,12 @@
 # Getting started
 
-This guide covers requirements, building DialogAPI, DialogAPI-Skript, Oathbound, and Wayfinder from source with Gradle, server installation, configuration files, and every `/dialogapi`, `/class`, `/skilltree`, and `/map` command.
+This guide covers requirements, building DialogAPI and DialogAPI-Skript from source with Gradle, server installation, configuration files, responsive viewports, and every `/dialogapi` command.
 
 ## Requirements
 
 | Requirement | Supported versions | Notes |
 | --- | --- | --- |
-| Server | Paper 1.21.11 through 26.4 | Every plugin ships one universal JAR. Uses `api-version: '1.21.11'`, `io.papermc.paper.dialog.Dialog`, and `PlayerCustomClickEvent` |
+| Server | Paper 1.21.11 through 26.4 | DialogAPI and DialogAPI-Skript each ship one universal JAR. Uses `api-version: '1.21.11'`, `io.papermc.paper.dialog.Dialog`, and `PlayerCustomClickEvent` |
 | Java | Java 21 or newer at runtime | All universal JARs compile with the JDK 21 toolchain and class file major version `65`. `HttpPackHost` uses `Executors.newVirtualThreadPerTaskExecutor()` |
 | Gradle wrapper | Gradle 9.9.4, build only | Use `./gradlew` |
 | JDK toolchains | JDK 21 and JDK 25, build only | The Foojay resolver downloads missing toolchains. All modules compile with the JDK 21 toolchain; `testPaper26All` and `verifyAbi` run on JDK 25 |
@@ -16,7 +16,7 @@ This guide covers requirements, building DialogAPI, DialogAPI-Skript, Oathbound,
 
 ## Building from source
 
-The repository is a Gradle 9.9.4 multi-project build using shared convention plugins in `build-logic/` and the dependency versions in `gradle/libs.versions.toml`. The core plugin lives in `dialogapi/`, and the official addons live under `addons/DialogAPI-Skript/`, `addons/oathbound/`, and `addons/wayfinder/`. The root `gradle.properties` sets `mod.version=2.0.0`.
+The repository is a Gradle 9.9.4 multi-project build using shared convention plugins in `build-logic/` and the dependency versions in `gradle/libs.versions.toml`. The core plugin lives in `dialogapi/`, and the official addon lives under `addons/DialogAPI-Skript/`. The root `gradle.properties` sets `mod.version=2.1.0`.
 
 ```bash
 git clone https://github.com/itskua/DialogAPI.git
@@ -27,11 +27,11 @@ cd DialogAPI
 - `testAll` runs every module's test suite on the JDK 21 toolchain against Paper `1.21.11-R0.1-SNAPSHOT`.
 - `testPaper26All` runs every module's test suite on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled universal Java 21 JAR.
 - `verifyAbi` parses every JAR with `java.lang.classfile`, requires class file major version `65` (Java 21) for every class, and resolves external class, field, and method references against the Paper 26.3 / Adventure 5.2.0 target classpath (plus Nexo and Skript for modules that reference them).
-- `stageDist` copies the four universal JARs into `dist/`.
+- `stageDist` copies the two universal JARs into `dist/`.
 
 Gradle compiles every module with the Java 21 toolchain and runs `testPaper26All` and `verifyAbi` with the Java 25 toolchain; the Foojay resolver downloads missing toolchains. Dependencies resolve from `https://repo.papermc.io/repository/maven-public/`, `https://repo.nexomc.com/releases` (Nexo `1.30.0`), and `https://repo.skriptlang.org/releases` (Skript `2.17.2`). The version catalog declares `paper-api` `1.21.11-R0.1-SNAPSHOT` and `26.3.build.277-stable`.
 
-The core module configures `maven-publish` with sources and javadoc JARs and POM metadata for `dev.kowa.dialogapi:dialogapi:2.0.0`. Install it into the local Maven repository with:
+The core module configures `maven-publish` with sources and javadoc JARs and POM metadata for `dev.kowa.dialogapi:dialogapi:2.1.0`. Install it into the local Maven repository with:
 
 ```bash
 ./gradlew :dialogapi:publishToMavenLocal
@@ -39,22 +39,18 @@ The core module configures `maven-publish` with sources and javadoc JARs and POM
 
 ### Release artifacts
 
-Each plugin ships one universal JAR that runs on Paper 1.21.11 through 26.4 on Java 21 or newer. `stageDist` stages them into `dist/`:
+DialogAPI and DialogAPI-Skript each ship one universal JAR that runs on Paper 1.21.11 through 26.4 on Java 21 or newer. `stageDist` stages them into `dist/`:
 
 | Artifact | Class | Requirements |
 | --- | --- | --- |
-| `dist/DialogAPI-2.0.0.jar` | Core Plugin (Required) | Paper 1.21.11 through 26.4, Java 21+ |
-| `dist/addons/DialogAPI-Skript-2.0.0.jar` | Official Addon (Optional) | DialogAPI + Skript 2.17+ |
-| `dist/addons/Oathbound-2.0.0.jar` | Official Addon (Optional) | DialogAPI |
-| `dist/addons/Wayfinder-2.0.0.jar` | Official Addon (Optional) | DialogAPI |
+| `dist/DialogAPI-2.1.0.jar` | Core Plugin (Required) | Paper 1.21.11 through 26.4, Java 21+ |
+| `dist/addons/DialogAPI-Skript-2.1.0.jar` | Official Addon (Optional) | DialogAPI + Skript 2.17+ |
 
 ## Server installation
 
-1. Copy `DialogAPI-2.0.0.jar` into your server's `plugins/` folder.
-2. Copy `DialogAPI-Skript-2.0.0.jar` and a Skript 2.17+ JAR (tested with `Skript-2.17.2.jar`) into `plugins/` if you want script-authored menus. DialogAPI-Skript declares `depend: [DialogAPI, Skript]`.
-3. Copy `Oathbound-2.0.0.jar` into `plugins/` if you want the survival class chooser. Oathbound declares `depend: [DialogAPI]`, so Paper enables DialogAPI first.
-4. Copy `Wayfinder-2.0.0.jar` into `plugins/` if you want the separate live interactive world map and radar companion plugin.
-5. Start the server once to generate the default configs, starter menus, and resource pack.
+1. Copy `DialogAPI-2.1.0.jar` into your server's `plugins/` folder.
+2. Copy `DialogAPI-Skript-2.1.0.jar` and a Skript 2.17+ JAR (tested with `Skript-2.17.2.jar`) into `plugins/` if you want script-authored menus. DialogAPI-Skript declares `depend: [DialogAPI, Skript]`.
+3. Start the server once to generate the default configs, starter menus, and resource pack.
 
 ### Startup lifecycle and generated files
 
@@ -65,33 +61,31 @@ During `DialogApiPlugin.onEnable()`, DialogAPI runs these steps in order:
 3. Copies `welcome.yml` into `plugins/DialogAPI/menus/` if `menus/` has no `.yml` files.
 4. Resolves the configured pack host ID (`auto`, `nexo`, `embedded`, `external`, or `none`) through `DialogEngine`'s built-in `PackHost` registry. Plugins can add custom host IDs with `registerPackHost(id, factory)`; `auto` selects `nexo` when Nexo is enabled, otherwise `embedded`.
 5. Registers `DialogEngine` through `DialogAPI.engine()` and Bukkit's `ServicesManager`.
-6. Schedules `engine.finalizeStartup()` on tick 1. Dependent plugins like Oathbound register assets, seed YAML menus, and register prewarmers during their own `onEnable()`. Tick 1 then builds the unified resource pack once and calls `start(...)` on the active `PackHost`, which registers Nexo listeners when Nexo mode is active.
+6. Schedules `engine.finalizeStartup()` on tick 1. Dependent plugins register assets, seed YAML menus, and register prewarmers during their own `onEnable()`. Tick 1 then builds the unified resource pack once and calls `start(...)` on the active `PackHost`, which registers Nexo listeners when Nexo mode is active.
 7. On disable, `DialogApiPlugin.onDisable()` calls `engine.shutdown()`, which stops live refresh tasks and the active pack host, clears sessions and pack-load state, and unbinds the static facade.
 
-After first boot with Oathbound installed, the `plugins/` tree looks like this:
+After first boot with DialogAPI and Skript installed, the `plugins/` tree looks like this:
 
 ```text
 plugins/
-├── DialogAPI-2.0.0.jar
-├── DialogAPI-Skript-2.0.0.jar
+├── DialogAPI-2.1.0.jar
+├── DialogAPI-Skript-2.1.0.jar
 ├── Skript-2.17.2.jar
-├── Oathbound-2.0.0.jar
-├── Wayfinder-2.0.0.jar
 ├── DialogAPI/
 │   ├── config.yml
 │   ├── menus/
 │   │   ├── welcome.yml
-│   │   └── oathbound.yml
+│   │   └── *.yml
 │   ├── assets/
 │   └── pack/
 │       ├── dialogapi-pack.zip
 │       └── <40-char-sha1>.zip
-├── Oathbound/
-│   └── config.yml
 └── Skript/
     └── scripts/
         └── *.sk
 ```
+
+You can copy the focused examples from `dialogapi/examples/` into `plugins/DialogAPI/menus/` to experiment with responsive layouts, forms, settings, declarative commands, and visual elements.
 
 `plugins/DialogAPI/pack/` keeps the current content-addressed `<40-hex>.zip` and `dialogapi-pack.zip`; stale `<40-hex>.zip` archives are pruned on each pack write.
 
@@ -123,41 +117,46 @@ clicks:
 - On a public server without Nexo, replace `127.0.0.1` in `pack.url` with your server's public IP or domain, such as `"http://play.example.com:8765/{sha1}.zip"`, and open TCP port `8765` or reverse-proxy it over HTTPS. See [Nexo and pack hosting](NEXO_AND_PACK_HOSTING.md).
 - `clicks.min-interval-ms` is the minimum time between non-close clicks per player; rapid clicks inside the window are dropped, exact `close` is always allowed so ESC and close buttons work, and values `<= 0` disable the limit.
 
-#### `plugins/Oathbound/config.yml`
-
-```yaml
-realm:
-  title: "CHOOSE YOUR CLASS"
-  subtitle: "SMP SURVIVAL PATHS"
-
-gameplay:
-  prompt-on-first-join: true
-  first-join-delay-ticks: 40
-  switch-cooldown-minutes: 30
-  grant-starter-kit-once: true
-  cast-on-sneak-swap: true
-
-showcase:
-  enabled: false
-  distance: 2.85
-  y-offset: -0.55
-  animate-particles: true
-  fixed-altar:
-    enabled: false
-    world: "world"
-    x: 0.0
-    y: 64.0
-    z: 0.0
-    yaw: 0.0
-    pitch: 10.0
-```
-
-- `gameplay.first-join-delay-ticks` clamps to a minimum of `20` ticks, or one second.
-- Setting `showcase.enabled: true` spawns a client-private 3D `BlockDisplay`, `ItemDisplay`, and `TextDisplay` pedestal when a player opens `/class`, animated on a lazy 2-tick task that stops when no pedestal is open.
-
 ## YAML authoring quick tour
 
-Phase 3 adds authoring ergonomics to `plugins/DialogAPI/menus/*.yml` without any Java code. See [YAML menus reference](MENUS_YAML_REFERENCE.md) for the full schema and defaults.
+YAML menus in `plugins/DialogAPI/menus/*.yml` cover responsive layouts, forms, settings, declarative commands, and visual elements without Java code. See [YAML menus reference](MENUS_YAML_REFERENCE.md) for the full schema and defaults, and browse the pure-YAML examples in `dialogapi/examples/`:
+
+| Example | Focus |
+| --- | --- |
+| `showcase_hub.yml` | Navigation hub with responsive layout and viewport controls |
+| `demo_visuals.yml` | Sprites, animations, smooth bars, 9-slice panels, and wrapped text |
+| `demo_form.yml` | Native Paper `inputs:`, `items:`, and `submit:` buttons |
+| `demo_settings.yml` | Toggle and selector settings with session state |
+| `class_selector.yml` | Class chooser example with responsive breakpoints |
+| `class_skills.yml` | Skill tree layout example |
+| `wayfinder.yml` | Live map and radar layout example |
+| `wayfinder_warps.yml` | Warp destination chooser example |
+
+### Responsive viewports
+
+DialogAPI supports two viewports: `compact` (`348x224`, the Auto-safe default for all GUI scales) and `wide` (`552x288` desktop mode). Players switch their viewport with `/dialogapi view <compact|wide>`. Menus can override layout per viewport with top-level `breakpoints:` sections keyed by `compact:` and `wide:`; each section accepts `width`, `height`, `hide-footer`, `elements`, `inputs`, `items`, and `submit`/`buttons`. The active viewport section wins, falling back to `compact:` and then the top-level layout. `{viewport}` resolves inside text and actions to the active viewport name.
+
+```yaml
+breakpoints:
+  compact:
+    width: 348
+    height: 224
+  wide:
+    width: 552
+    height: 288
+```
+
+Use the `set_viewport:<compact|wide>` and `toggle_viewport` click actions to switch viewports from a hitbox.
+
+### Declarative YAML commands
+
+Menus can register their own player commands directly in YAML without Java or Skript code. Set top-level `command:` to a command name, optional `aliases:` (list or comma-separated string), and optional `command-description:`. Commands register on load and reload, unregister on reload and shutdown, run only for players, and enforce the menu's `permission:` and `command-openable:` rules. `dialogapi` and `dapi` are reserved, and duplicate labels are skipped.
+
+```yaml
+id: warps
+command: warps
+aliases: [warp, destinations]
+```
 
 ### Repeat grids and pagination
 
@@ -263,56 +262,17 @@ The base command is `/dialogapi`, with alias `/dapi`.
 | `/dialogapi open <menu>` | `dialogapi.use` | Open a YAML or Java-registered menu for yourself when it is command-openable and you meet its `permission` (admins bypass) |
 | `/dialogapi open <menu> <player>` | `dialogapi.admin` | Open a menu for another online player |
 | `/dialogapi list` | `dialogapi.use` | List all loaded YAML and Java-registered menu IDs |
+| `/dialogapi view <compact\|wide>` | `dialogapi.use` | Switch your viewport between `compact` (default) and `wide` |
 | `/dialogapi pack` | `dialogapi.use` | Re-send the active resource pack to yourself; from console, prints host status, SHA-1, and file count |
 | `/dialogapi reload` | `dialogapi.admin` | Reload `config.yml`, re-scan `menus/*.yml` and `assets/**/*.png`, rebuild the pack, prune stale 40-hex pack archives, notify the active pack host, and re-run prewarmers |
 | `/dialogapi perf` | `dialogapi.admin` | Print host status, pack file count and size, cache count and hit rate, menu count, sprite count, and active session count |
 
 | Permission | Default | Grants |
 | --- | --- | --- |
-| `dialogapi.use` | `true` | `/dialogapi open <menu>`, `/dialogapi list`, `/dialogapi pack` |
+| `dialogapi.use` | `true` | `/dialogapi open <menu>`, `/dialogapi list`, `/dialogapi view <compact\|wide>`, `/dialogapi pack` |
 | `dialogapi.admin` | `op` | `/dialogapi open <menu> <player>`, `/dialogapi reload`, `/dialogapi perf`, and bypassing per-menu `permission` and `command-openable` checks |
 
-YAML menus support top-level `permission:` and `command-openable:` (alias `public:`), and default to `command-openable: true`. Java menus registered with `MenuOptions` default to `command-openable: false` unless explicitly opted in. `/dialogapi open` and tab completion use `DialogEngine.canOpenViaCommand` to enforce these rules.
-
-### Oathbound commands
-
-The base command is `/class`, with aliases `/classes`, `/oath`, and `/oathbound`. The skill tree command is `/skilltree`, with aliases `/st` and `/skills`.
-
-| Command | Permission | Description |
-| --- | --- | --- |
-| `/class` | `oathbound.use` | Open the 680 by 340 class chooser UI for players |
-| `/class cast` | `oathbound.use` | Cast your current class's active skill, also triggered by Shift+F sneak-swap when `gameplay.cast-on-sneak-swap` is `true` |
-| `/class info` | `oathbound.use` | Print your bound class name and subtitle |
-| `/class pack` | `oathbound.use` | Re-send the DialogAPI resource pack to yourself; from console, prints host status and SHA-1 |
-| `/class reset [player]` | `oathbound.admin` | Clear class binding, switch cooldown, mastery, and class attribute modifiers for yourself or `[player]` |
-| `/class reload` | `oathbound.admin` | Reload Oathbound's `config.yml`, despawn active 3D pedestals, and run `DialogAPI.engine().reloadAll()` |
-| `/class altar [set\|clear]` | `oathbound.admin` | Save your current position as `showcase.fixed-altar`, or disable the fixed altar with `/class altar clear` |
-| `/class perf` | `oathbound.admin` | Print DialogAPI host status, pack size, cache hit rate, and active UI session count |
-| `/skilltree` | `oathbound.use` | Open the class skill tree UI for your bound class |
-| `/skilltree respec` | `oathbound.use` | Refund all unlocked skill points for your current class |
-| `/skilltree points <player> <amount>` | `oathbound.admin` | Grant skill points to an online player |
-| `/skilltree reset [player]` | `oathbound.admin` | Reset skill tree progress for yourself or `[player]` |
-
-| Permission | Default | Grants |
-| --- | --- | --- |
-| `oathbound.use` | `true` | `/class`, `/class cast`, `/class info`, `/class pack`, `/skilltree`, `/skilltree respec` |
-| `oathbound.admin` | `op` | `/class reset`, `/class reload`, `/class altar`, `/class perf`, `/skilltree points`, `/skilltree reset` |
-
-### Wayfinder commands
-
-The base command is `/map`, with aliases `/wayfinder` and `/radar`.
-
-| Command | Permission | Description |
-| --- | --- | --- |
-| `/map` | `wayfinder.use` | Open the live interactive world map and radar UI |
-| `/map waypoint set [name]` | `wayfinder.use` | Save a personal waypoint at your current position with an optional name |
-| `/map waypoint clear` | `wayfinder.use` | Clear your saved personal waypoint |
-| `/map reload` | `wayfinder.admin` | Reload Wayfinder settings and rebuild the live map view |
-
-| Permission | Default | Grants |
-| --- | --- | --- |
-| `wayfinder.use` | `true` | `/map`, `/map waypoint set`, `/map waypoint clear` |
-| `wayfinder.admin` | `op` | `/map reload` |
+YAML menus support top-level `permission:` and `command-openable:` (alias `public:`), and default to `command-openable: true`. Java menus registered with `MenuOptions` default to `command-openable: false` unless explicitly opted in. `/dialogapi open` and tab completion use `DialogEngine.canOpenViaCommand` to enforce these rules. Menus with declarative `command:` and `aliases:` register player commands that open the menu and enforce the same permission checks.
 
 ## Verifying your setup
 
@@ -321,11 +281,11 @@ Join the server, accept the resource pack prompt, and run these commands:
 ```text
 /dialogapi list
 /dialogapi open welcome
+/dialogapi view compact
 /dialogapi perf
 ```
 
 - `/dialogapi list` outputs `welcome`, plus any menus seeded by installed companion plugins.
-- `/dialogapi open welcome` displays the 340 by 180 starter panel with `OVERVIEW` and `QUICK GUIDE` tabs, icons, and a hidden footer button when `pack.include-chrome-shaders` is `true`.
+- `/dialogapi open welcome` displays the starter panel with its tabs, icons, and a hidden footer button when `pack.include-chrome-shaders` is `true`.
+- `/dialogapi view compact` switches to the Auto-safe `compact` viewport; `/dialogapi view wide` switches to the 552 px desktop viewport.
 - `/dialogapi perf` prints the active pack host (`Nexo (merged, ...)` or `Embedded HTTP (0.0.0.0:8765)`), pack size, sprite count, and cache statistics.
-- If Oathbound is installed, `/class` opens the class chooser and `/skilltree` opens the class skill tree.
-- If Wayfinder is installed, `/map` opens the live interactive world map and radar, and `/map waypoint set [name]` saves a personal waypoint.

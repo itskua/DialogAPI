@@ -2,7 +2,7 @@
 
 DialogAPI ships one universal Java 21 JAR per plugin that targets Paper 1.21.11 through 26.4 on Java 21 or newer. The repository builds with Gradle 9.9.4, shared conventions in `build-logic/`, and `gradle/libs.versions.toml`; every class compiles with the JDK 21 toolchain at class file major version `65`.
 
-`./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon` runs the Paper 1.21.11 suite on JDK 21, runs the Paper `26.3.build.277-stable` suite on JDK 25 using the exact compiled universal Java 21 JAR, verifies bytecode major version `65` and external ABI resolution against Paper 26.3 / Adventure 5.2.0, and stages the four universal JARs into `dist/`.
+`./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon` runs the Paper 1.21.11 suite on JDK 21, runs the Paper `26.3.build.277-stable` suite on JDK 25 using the exact compiled universal Java 21 JAR, verifies bytecode major version `65` and external ABI resolution against Paper 26.3 / Adventure 5.2.0, and stages the two universal JARs into `dist/`.
 
 The universal pack emits one resource pack layout across formats `75` through `104`, including ViaVersion servers where 1.21.11 and 26.4 clients connect at the same time.
 

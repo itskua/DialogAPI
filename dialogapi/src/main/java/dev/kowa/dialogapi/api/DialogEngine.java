@@ -1,6 +1,7 @@
 package dev.kowa.dialogapi.api;
 
 import dev.kowa.dialogapi.api.dialog.DialogInputSpec;
+import dev.kowa.dialogapi.api.dialog.DialogTypeSpec;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
 import dev.kowa.dialogapi.menu.YamlMenu;
 import dev.kowa.dialogapi.pack.*;
@@ -10,20 +11,29 @@ import dev.kowa.dialogapi.platform.PaperDialogPlatform;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.event.player.PlayerCustomClickEvent;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandMap;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.defaults.BukkitCommand;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.awt.image.BufferedImage;
 import java.io.*;
+import java.lang.reflect.Method;
+import java.math.BigDecimal;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -243,12 +253,18 @@ public final class DialogEngine {
     private final Map<UUID, Boolean> packLoaded = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastClickNanos = new ConcurrentHashMap<>();
     private final Map<UUID, BiomeCache> biomeCaches = new ConcurrentHashMap<>();
+    private final Map<UUID, DialogViewport> viewportCache = new ConcurrentHashMap<>();
+    private final Map<String, String> registeredMenuCommands = new ConcurrentHashMap<>();
+    private final List<Command> dynamicCommands = Collections.synchronizedList(new ArrayList<>());
+    private static final Set<String> RESERVED_MENU_COMMANDS = Set.of("dialogapi", "dapi");
+    private static final NamespacedKey VIEWPORT_PDC_KEY = createViewportKey();
     private final ConcurrentHashMap<Object, Dialog> pinnedCache = new ConcurrentHashMap<>(64);
     private final ConcurrentHashMap<Object, Dialog> dialogCache = new ConcurrentHashMap<>(256);
     private volatile ConcurrentHashMap<String, Dialog> liveDialogCache = new ConcurrentHashMap<>(128);
     private final AtomicLong cacheHits = new AtomicLong(), cacheMisses = new AtomicLong(), packGeneration = new AtomicLong();
     private final AtomicLong liveTickClock = new AtomicLong();
     private final Set<UUID> refreshingLive = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> debugWireframePlayers = ConcurrentHashMap.newKeySet();
 
     public static final int MAX_HISTORY_DEPTH = 16;
 
@@ -280,6 +296,117 @@ public final class DialogEngine {
     }
 
     public DialogPlatform platform() { return platform; }
+
+    private static NamespacedKey createViewportKey() {
+        try { return new NamespacedKey("dialogapi", "viewport"); }
+        catch (Throwable ignored) { return null; }
+    }
+
+    private static void persistViewport(Player player, DialogViewport viewport) {
+        if (player == null || viewport == null || VIEWPORT_PDC_KEY == null) return;
+        try {
+            player.getPersistentDataContainer().set(VIEWPORT_PDC_KEY, PersistentDataType.STRING, viewport.id());
+        } catch (Throwable ignored) {
+            // Proxy or headless players may not support persistent data containers.
+        }
+    }
+
+    /** Updates the in-memory viewport cache and persists it to the player without triggering a refresh. */
+    private void cacheAndPersistViewport(Player player, DialogViewport viewport) {
+        if (player == null) return;
+        DialogViewport vp = viewport == null ? DialogViewport.defaultViewport() : viewport;
+        UUID uid = null;
+        try { uid = player.getUniqueId(); } catch (Throwable ignored) {}
+        if (uid != null) viewportCache.put(uid, vp);
+        persistViewport(player, vp);
+    }
+
+    /**
+     * Returns the persisted viewport preset for {@code player} (defaults to {@link DialogViewport#COMPACT}).
+     * Falls back to the in-memory cache and finally the default for null players.
+     */
+    public DialogViewport viewport(Player player) {
+        if (player == null) return DialogViewport.defaultViewport();
+        UUID uid;
+        try { uid = player.getUniqueId(); } catch (Throwable ignored) { return DialogViewport.defaultViewport(); }
+        if (uid == null) return DialogViewport.defaultViewport();
+        DialogViewport cached = viewportCache.get(uid);
+        if (cached != null) return cached;
+        DialogViewport parsed = null;
+        if (VIEWPORT_PDC_KEY != null) {
+            try {
+                String raw = player.getPersistentDataContainer().get(VIEWPORT_PDC_KEY, PersistentDataType.STRING);
+                if (raw != null) parsed = DialogViewport.parse(raw);
+            } catch (Throwable ignored) {
+                // Proxy or headless players may not support persistent data containers.
+            }
+        }
+        DialogViewport vp = parsed != null ? parsed : DialogViewport.defaultViewport();
+        viewportCache.put(uid, vp);
+        return vp;
+    }
+
+    /**
+     * Sets and persists the viewport preset for {@code player}. When the player has an active
+     * session, its {@code viewport} state is updated and the menu is immediately re-rendered.
+     */
+    public void setViewport(Player player, DialogViewport viewport) {
+        if (player == null) return;
+        DialogViewport vp = viewport == null ? DialogViewport.defaultViewport() : viewport;
+        cacheAndPersistViewport(player, vp);
+        ActiveSession session = null;
+        try { session = sessions.get(player.getUniqueId()); } catch (Throwable ignored) {}
+        if (session != null) {
+            session.state().put("viewport", vp.id());
+            refreshActive(player);
+        }
+    }
+
+    /** Toggles the player's viewport preset, persists it, and returns the new preset. */
+    public DialogViewport toggleViewport(Player player) {
+        DialogViewport next = viewport(player).toggled();
+        setViewport(player, next);
+        return next;
+    }
+
+    /** Returns {@code true} when the debug wireframe overlay is enabled for {@code p}. */
+    public boolean isDebugWireframe(Player p) {
+        if (p == null) return false;
+        try { return debugWireframePlayers.contains(p.getUniqueId()); }
+        catch (Throwable ignored) { return false; }
+    }
+
+    /** Enables or disables debug wireframe overlay for {@code p}, refreshing any active session immediately. */
+    public void setDebugWireframe(Player p, boolean enabled) {
+        if (p == null) return;
+        UUID uid;
+        try { uid = p.getUniqueId(); } catch (Throwable ignored) { return; }
+        if (uid == null) return;
+        if (enabled) debugWireframePlayers.add(uid); else debugWireframePlayers.remove(uid);
+        if (sessions.get(uid) != null) refreshActive(p);
+    }
+
+    /** Toggles debug wireframe overlay for {@code p} and returns the new state. */
+    public boolean toggleDebugWireframe(Player p) {
+        if (p == null) return false;
+        boolean next = !isDebugWireframe(p);
+        setDebugWireframe(p, next);
+        return next;
+    }
+
+    /** Enables debug wireframe for {@code p} without double-rendering, then opens {@code menuId}. */
+    public void openDebug(Player p, String menuId) {
+        if (p == null) throw new IllegalArgumentException("Player must not be null");
+        UUID uid;
+        try { uid = p.getUniqueId(); } catch (Throwable ignored) { uid = null; }
+        if (uid != null) debugWireframePlayers.add(uid);
+        open(p, menuId);
+    }
+
+    /** Returns an unmodifiable snapshot of dynamically registered YAML menu commands ({@code command -> menuId}). */
+    public Map<String, String> registeredMenuCommands() {
+        return Map.copyOf(registeredMenuCommands);
+    }
 
     private FileConfiguration config() {
         try { FileConfiguration c = plugin.getConfig(); if (c != null) return c; } catch (Throwable ignored) {}
@@ -416,9 +543,12 @@ public final class DialogEngine {
 
     public synchronized void shutdown() {
         cancelLiveTask();
+        unregisterYamlMenuCommands();
         liveSessions.clear();
         if (packHost != null) packHost.stop();
         sessions.clear(); navHistory.clear(); packLoaded.clear(); lastClickNanos.clear(); biomeCaches.clear();
+        viewportCache.clear();
+        debugWireframePlayers.clear();
         pinnedCache.clear(); dialogCache.clear(); liveDialogCache.clear();
     }
     public void registerAssets(String ns, Consumer<AssetRegistrar> c) { registerAssets(null, ns, c); }
@@ -679,8 +809,79 @@ public final class DialogEngine {
             String key = arg.trim();
             if (key.isEmpty()) return ActionHandler.ActionResult.CONTINUE;
             Object current = ctx.state().get(key);
-            boolean value = current instanceof Boolean b ? b : current != null && Boolean.parseBoolean(String.valueOf(current).trim());
+            boolean value;
+            if (current instanceof Boolean b) {
+                value = b;
+            } else {
+                String raw = current == null ? "" : String.valueOf(current).trim();
+                if ("true".equalsIgnoreCase(raw) || "1".equals(raw) || "yes".equalsIgnoreCase(raw) || "on".equalsIgnoreCase(raw)) value = true;
+                else if ("false".equalsIgnoreCase(raw) || "0".equals(raw) || "no".equalsIgnoreCase(raw) || "off".equalsIgnoreCase(raw)) value = false;
+                else value = Boolean.parseBoolean(raw);
+            }
             ctx.state().put(key, !value);
+            return ActionHandler.ActionResult.RERENDER;
+        });
+        registerActionType("step_state", (ctx, arg) -> {
+            String resolved = YamlMenu.resolve(arg, resolveScope(ctx));
+            if (resolved.isEmpty()) return ActionHandler.ActionResult.CONTINUE;
+            String[] parts = resolved.split(":", -1);
+            if (parts.length < 2) return ActionHandler.ActionResult.CONTINUE;
+            String key = parts[0].trim();
+            if (key.isEmpty()) return ActionHandler.ActionResult.CONTINUE;
+            BigDecimal delta = parseDecimalOrNull(parts[1]);
+            if (delta == null) return ActionHandler.ActionResult.CONTINUE;
+            BigDecimal min = parts.length > 2 && !parts[2].trim().isEmpty() ? parseDecimalOrNull(parts[2]) : null;
+            BigDecimal max = parts.length > 3 && !parts[3].trim().isEmpty() ? parseDecimalOrNull(parts[3]) : null;
+            if (min != null && max != null && min.compareTo(max) > 0) {
+                BigDecimal tmp = min; min = max; max = tmp;
+            }
+            Object currentObj = ctx.state().get(key);
+            BigDecimal current = parseStateDecimal(currentObj);
+            boolean currentIntegral = currentObj == null || (current != null && isWholeDecimal(current));
+            BigDecimal base = current == null ? BigDecimal.ZERO : current;
+            boolean allIntegral = isWholeDecimal(delta)
+                && (min == null || isWholeDecimal(min))
+                && (max == null || isWholeDecimal(max))
+                && currentIntegral;
+            BigDecimal value = base.add(delta);
+            if (min != null && value.compareTo(min) < 0) value = min;
+            if (max != null && value.compareTo(max) > 0) value = max;
+            value = value.stripTrailingZeros();
+            if (allIntegral) {
+                try {
+                    long whole = value.longValueExact();
+                    if (whole >= Integer.MIN_VALUE && whole <= Integer.MAX_VALUE) ctx.state().put(key, (int) whole);
+                    else ctx.state().put(key, whole);
+                } catch (ArithmeticException ignored) {
+                    double d = value.doubleValue();
+                    if (!Double.isFinite(d)) return ActionHandler.ActionResult.CONTINUE;
+                    ctx.state().put(key, d);
+                }
+            } else {
+                double d = value.doubleValue();
+                if (!Double.isFinite(d)) return ActionHandler.ActionResult.CONTINUE;
+                ctx.state().put(key, d);
+            }
+            return ActionHandler.ActionResult.RERENDER;
+        });
+        registerActionType("clear_state", (ctx, arg) -> {
+            String key = YamlMenu.resolve(arg, resolveScope(ctx)).trim();
+            if (key.isEmpty()) return ActionHandler.ActionResult.CONTINUE;
+            ctx.state().remove(key);
+            return ActionHandler.ActionResult.RERENDER;
+        });
+        registerActionType("set_viewport", (ctx, arg) -> {
+            String resolved = YamlMenu.resolve(arg, resolveScope(ctx));
+            DialogViewport vp = DialogViewport.parseOrNull(resolved);
+            if (vp == null) return ActionHandler.ActionResult.CONTINUE;
+            cacheAndPersistViewport(ctx.player(), vp);
+            ctx.state().put("viewport", vp.id());
+            return ActionHandler.ActionResult.RERENDER;
+        });
+        registerActionType("toggle_viewport", (ctx, arg) -> {
+            DialogViewport next = viewport(ctx.player()).toggled();
+            cacheAndPersistViewport(ctx.player(), next);
+            ctx.state().put("viewport", next.id());
             return ActionHandler.ActionResult.RERENDER;
         });
         ActionHandler playerCommand = (ctx, arg) -> {
@@ -793,6 +994,41 @@ public final class DialogEngine {
     private static float clampFloat(float value, float min, float max) {
         if (!Float.isFinite(value)) return min;
         return value < min ? min : (value > max ? max : value);
+    }
+
+    private static BigDecimal parseDecimalOrNull(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim();
+        if (s.isEmpty()) return null;
+        try {
+            BigDecimal bd = new BigDecimal(s);
+            if (!Double.isFinite(bd.doubleValue())) return null;
+            return bd;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static BigDecimal parseStateDecimal(Object value) {
+        if (value == null) return null;
+        if (value instanceof BigDecimal bd) return bd;
+        if (value instanceof Number n) {
+            try {
+                if (n instanceof Integer || n instanceof Long || n instanceof Short || n instanceof Byte) {
+                    return BigDecimal.valueOf(n.longValue());
+                }
+                double d = n.doubleValue();
+                if (!Double.isFinite(d)) return null;
+                return BigDecimal.valueOf(d).stripTrailingZeros();
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        return parseDecimalOrNull(String.valueOf(value));
+    }
+
+    private static boolean isWholeDecimal(BigDecimal value) {
+        return value != null && value.stripTrailingZeros().scale() <= 0;
     }
 
     private static Map<String, Object> resolveScope(ClickContext ctx) {
@@ -1010,11 +1246,13 @@ public final class DialogEngine {
         }
         YamlMenu yaml = yamlMenus.get(entry.menuId());
         RegisteredMenu reg = menus.get(entry.menuId());
+        Map<String, Object> restoredState = new LinkedHashMap<>(entry.state());
+        if (!entry.pinnedKeys().contains("viewport")) restoredState.remove("viewport");
         if (entry.live()) {
-            openInternal(p, entry.menuId(), yaml, reg, entry.state(), normalizeRefreshTicks(entry.refreshTicks()), true, entry.pinnedKeys());
+            openInternal(p, entry.menuId(), yaml, reg, restoredState, normalizeRefreshTicks(entry.refreshTicks()), true, entry.pinnedKeys());
         } else {
             int refreshTicks = reg != null && reg.refreshTicks() > 0 ? reg.refreshTicks() : (yaml != null ? yaml.refreshTicks() : 0);
-            openInternal(p, entry.menuId(), yaml, reg, entry.state(), refreshTicks > 0 ? normalizeRefreshTicks(refreshTicks) : 0, refreshTicks > 0, entry.pinnedKeys());
+            openInternal(p, entry.menuId(), yaml, reg, restoredState, refreshTicks > 0 ? normalizeRefreshTicks(refreshTicks) : 0, refreshTicks > 0, entry.pinnedKeys());
         }
         return true;
     }
@@ -1062,6 +1300,7 @@ public final class DialogEngine {
         BiomeCache biomeCache = new BiomeCache();
         if (live) state.putAll(buildLivePlaceholders(player, 0L, biomeCache));
         try { state.put("player", player.getName()); } catch (Throwable ignored) { state.put("player", ""); }
+        state.put("viewport", viewport(player).id());
         if (initialState != null) state.putAll(initialState);
         Set<String> safePinned = pinnedKeys == null || pinnedKeys.isEmpty() ? Set.of() : Set.copyOf(pinnedKeys);
         applyCustomPlaceholders(player, state, safePinned);
@@ -1082,11 +1321,19 @@ public final class DialogEngine {
         } else {
             PixelCanvas canvas = javaRendered ? reg.renderer().render(ctx) : (yaml != null ? yaml.render(atlas, state, player) : null);
             if (canvas == null) throw new IllegalArgumentException("Unknown DialogAPI menu: " + id);
-            allowed = canvas.allowedActions();
-            inputSpecs = canvas.inputs();
-            boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
+            if (isDebugWireframe(player)) canvas.setDebugWireframe(true);
+            Set<String> mergedAllowed = new HashSet<>(canvas.allowedActions());
+            List<DialogInputSpec> mergedInputs = new ArrayList<>(canvas.inputs());
+            Set<String> visited = new LinkedHashSet<>();
+            visited.add(id);
+            ChildDialogResolution childResolution = resolveChildDialogs(canvas, player, state, mergedAllowed, mergedInputs, visited);
+            allowed = Set.copyOf(mergedAllowed);
+            inputSpecs = mergedInputs;
+            DialogViewport activeVp = DialogViewport.parse(String.valueOf(state.get("viewport")));
+            boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooterFor(activeVp))) && hideFooterEnabled();
             signature = canvas.fastSignature();
-            dialog = compileOrReuseLiveDialog(canvas, signature, hide);
+            if (!childResolution.signature().isEmpty()) signature = signature + "|" + childResolution.signature();
+            dialog = compileOrReuseLiveDialog(canvas, signature, hide, childResolution.dialogs());
         }
         UUID uid = player.getUniqueId();
         biomeCaches.put(uid, biomeCache);
@@ -1165,17 +1412,29 @@ public final class DialogEngine {
             close(player);
             return false;
         }
+        if (isDebugWireframe(player)) canvas.setDebugWireframe(true);
+        Set<String> mergedAllowed = new HashSet<>(canvas.allowedActions());
+        List<DialogInputSpec> mergedInputs = new ArrayList<>(canvas.inputs());
+        Set<String> visited = new LinkedHashSet<>();
+        visited.add(id);
+        ChildDialogResolution childResolution = resolveChildDialogs(canvas, player, state, mergedAllowed, mergedInputs, visited);
         String signature = canvas.fastSignature();
+        if (!childResolution.signature().isEmpty()) signature = signature + "|" + childResolution.signature();
         if (!tracker.shouldEmit(signature)) return true;
-        Set<String> allowed = canvas.allowedActions();
-        boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
-        Dialog dialog = compileOrReuseLiveDialog(canvas, signature, hide);
-        sessions.put(uid, new ActiveSession(id, state, allowed, player, canvas.inputs(), session.pinnedKeys()));
+        Set<String> allowed = Set.copyOf(mergedAllowed);
+        DialogViewport activeVp = DialogViewport.parse(String.valueOf(state.get("viewport")));
+        boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooterFor(activeVp))) && hideFooterEnabled();
+        Dialog dialog = compileOrReuseLiveDialog(canvas, signature, hide, childResolution.dialogs());
+        sessions.put(uid, new ActiveSession(id, state, allowed, player, mergedInputs, session.pinnedKeys()));
         platform.showDialog(player, dialog);
         return true;
     }
 
     private Dialog compileOrReuseLiveDialog(PixelCanvas canvas, String signature, boolean hideFooter) {
+        return compileOrReuseLiveDialog(canvas, signature, hideFooter, List.of());
+    }
+
+    private Dialog compileOrReuseLiveDialog(PixelCanvas canvas, String signature, boolean hideFooter, List<Dialog> resolvedChildDialogs) {
         String key = (hideFooter ? "H:" : "V:") + signature;
         Dialog cached = liveDialogCache.get(key);
         if (cached != null) {
@@ -1183,7 +1442,7 @@ public final class DialogEngine {
             return cached;
         }
         cacheMisses.incrementAndGet();
-        Dialog compiled = compileCanvas(canvas, hideFooter);
+        Dialog compiled = compileCanvas(canvas, hideFooter, resolvedChildDialogs);
         if (compiled != null) {
             if (liveDialogCache.size() >= Math.max(256, maxCacheEntries)) liveDialogCache.clear();
             liveDialogCache.put(key, compiled);
@@ -1218,6 +1477,8 @@ public final class DialogEngine {
         UUID uid = p.getUniqueId();
         lastClickNanos.remove(uid);
         biomeCaches.remove(uid);
+        viewportCache.remove(uid);
+        debugWireframePlayers.remove(uid);
         cleanupSession(p);
         packLoaded.remove(uid);
     }
@@ -1299,6 +1560,98 @@ public final class DialogEngine {
         return platform.compileCanvas(canvas, hideFooter);
     }
 
+    public Dialog compileCanvas(PixelCanvas canvas, boolean hideFooter, List<Dialog> resolvedChildDialogs) {
+        return platform.compileCanvas(canvas, hideFooter, resolvedChildDialogs);
+    }
+
+    private record ChildDialogResolution(List<Dialog> dialogs, String signature) {}
+
+    /**
+     * Resolves child YAML/registered menus referenced by a {@link DialogTypeSpec.DialogList} canvas into
+     * compiled child dialogs, merging their allowed actions and inputs and guarding against cycles.
+     */
+    private ChildDialogResolution resolveChildDialogs(PixelCanvas canvas, Player player, Map<String, Object> state,
+                                                      Set<String> mergedAllowed, List<DialogInputSpec> mergedInputs,
+                                                      Set<String> visited) {
+        if (!(canvas.dialogType() instanceof DialogTypeSpec.DialogList list) || list.menuIds().isEmpty()) {
+            return new ChildDialogResolution(List.of(), "");
+        }
+        List<Dialog> resolved = new ArrayList<>();
+        StringBuilder sig = new StringBuilder();
+        SpriteAtlas childAtlas = atlas();
+        boolean loaded = hasPackLoaded(player);
+        boolean hideEnabled = hideFooterEnabled();
+        String playerName = "";
+        try { if (player != null && player.getName() != null) playerName = player.getName(); } catch (Throwable ignored) {}
+        Object parentViewport = state == null ? null : state.get("viewport");
+        String viewportId = parentViewport != null ? String.valueOf(parentViewport) : viewport(player).id();
+        for (String childId : list.menuIds()) {
+            if (childId == null || childId.isBlank()) continue;
+            String cid = childId.trim().toLowerCase(Locale.ROOT);
+            if (!visited.add(cid)) continue;
+            try {
+                YamlMenu childYaml = yamlMenus.get(cid);
+                RegisteredMenu childReg = menus.get(cid);
+                if (childYaml == null && childReg == null) continue;
+                boolean childJava = childReg != null && childReg.renderer() != null;
+                Map<String, Object> childState = new LinkedHashMap<>();
+                if (childYaml != null) childState.putAll(childYaml.stateDefaults());
+                if (childReg != null) childState.putAll(childReg.stateDefaults());
+                childState.put("player", playerName);
+                childState.put("viewport", viewportId);
+                applyCustomPlaceholders(player, childState, Set.of());
+                MenuContext childCtx = new MenuContext(player, cid, childState, childAtlas, loaded, 0L);
+                PixelCanvas childCanvas = childJava ? childReg.renderer().render(childCtx)
+                    : (childYaml != null ? childYaml.render(childAtlas, childState, player) : null);
+                if (childCanvas == null) continue;
+                if (isDebugWireframe(player)) childCanvas.setDebugWireframe(true);
+                if (childCanvas.externalTitle() == null) {
+                    Component childTitle = childCanvas.title();
+                    String plain = "";
+                    if (childTitle != null) {
+                        try { plain = PlainTextComponentSerializer.plainText().serialize(childTitle); }
+                        catch (Throwable ignored) { plain = ""; }
+                    }
+                    childCanvas.setExternalTitle(plain != null && !plain.isBlank()
+                        ? childTitle : Component.text(prettifyMenuId(cid)));
+                }
+                DialogViewport childVp = DialogViewport.parse(String.valueOf(childState.get("viewport")));
+                boolean childHide = (childJava ? childReg.hideFooter() : (childYaml != null && childYaml.hideFooterFor(childVp))) && hideEnabled;
+                Dialog childDialog = platform.compileCanvas(childCanvas, childHide, List.of());
+                if (childDialog != null) resolved.add(childDialog);
+                if (mergedAllowed != null) mergedAllowed.addAll(childCanvas.allowedActions());
+                if (mergedInputs != null) {
+                    for (DialogInputSpec input : childCanvas.inputs()) {
+                        if (input == null) continue;
+                        boolean dup = false;
+                        for (DialogInputSpec existing : mergedInputs) {
+                            if (existing != null && existing.key().equals(input.key())) { dup = true; break; }
+                        }
+                        if (!dup) mergedInputs.add(input);
+                    }
+                }
+                sig.append(cid).append(childHide ? "H=" : "V=").append(childCanvas.fastSignature()).append(';');
+            } catch (Throwable ex) {
+                try { logger().warning("Failed resolving dialog_list child '" + cid + "': " + ex.getMessage()); }
+                catch (Throwable ignored) {}
+            }
+        }
+        return new ChildDialogResolution(List.copyOf(resolved), sig.toString());
+    }
+
+    private static String prettifyMenuId(String id) {
+        if (id == null) return "";
+        String[] parts = id.replace('-', ' ').replace('_', ' ').trim().split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (String part : parts) {
+            if (part.isEmpty()) continue;
+            if (!sb.isEmpty()) sb.append(' ');
+            sb.append(Character.toUpperCase(part.charAt(0)));
+            if (part.length() > 1) sb.append(part.substring(1));
+        }
+        return sb.isEmpty() ? id : sb.toString();
+    }
+
     public void setResourcePack(Player player, UUID packId, String url, byte[] sha1, Component prompt, boolean required) {
         platform.setResourcePack(player, packId, url, sha1, prompt, required);
     }
@@ -1342,6 +1695,7 @@ public final class DialogEngine {
                     catch (Exception ex) { log.warning("Failed loading " + p.getFileName() + ": " + ex.getMessage()); } });
         } catch (IOException ex) { log.warning("Failed scanning menus dir: " + ex.getMessage()); }
         yamlMenus = Map.copyOf(loaded);
+        syncYamlMenuCommands(loaded.values());
         Map<String, byte[]> extra = new LinkedHashMap<>();
         List<Consumer<SpriteAtlas>> contribs = new ArrayList<>();
         synchronized (assets) { for (Consumer<AssetRegistrar> c : assets.values()) contribs.add(a -> c.accept(new AssetRegistrar(a, extra))); }
@@ -1459,10 +1813,19 @@ public final class DialogEngine {
                 close(p);
                 return false;
             }
-            allowed = canvas.allowedActions();
-            inputSpecs = canvas.inputs();
-            boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooter())) && hideFooterEnabled();
-            dialog = compileCanvas(canvas, hide);
+            if (isDebugWireframe(p)) canvas.setDebugWireframe(true);
+            Set<String> mergedAllowed = new HashSet<>(canvas.allowedActions());
+            List<DialogInputSpec> mergedInputs = new ArrayList<>(canvas.inputs());
+            Set<String> visited = new LinkedHashSet<>();
+            visited.add(id);
+            ChildDialogResolution childResolution = resolveChildDialogs(canvas, p, session.state(), mergedAllowed, mergedInputs, visited);
+            allowed = Set.copyOf(mergedAllowed);
+            inputSpecs = mergedInputs;
+            DialogViewport activeVp = DialogViewport.parse(String.valueOf(session.state().get("viewport")));
+            boolean hide = (javaRendered ? reg.hideFooter() : (yaml != null && yaml.hideFooterFor(activeVp))) && hideFooterEnabled();
+            String signature = canvas.fastSignature();
+            if (!childResolution.signature().isEmpty()) signature = signature + "|" + childResolution.signature();
+            dialog = compileOrReuseLiveDialog(canvas, signature, hide, childResolution.dialogs());
         }
         sessions.put(uid, new ActiveSession(id, session.state(), allowed, p, inputSpecs, session.pinnedKeys()));
         platform.showDialog(p, dialog);
@@ -1487,6 +1850,130 @@ public final class DialogEngine {
             return sender != null && sender.hasPermission(permission);
         }
         return true;
+    }
+
+    private boolean unregisterYamlMenuCommands() {
+        registeredMenuCommands.clear();
+        try {
+            List<Command> snapshot;
+            synchronized (dynamicCommands) {
+                snapshot = new ArrayList<>(dynamicCommands);
+                dynamicCommands.clear();
+            }
+            if (snapshot.isEmpty()) return false;
+            if (Bukkit.getServer() == null) return false;
+            CommandMap commandMap = Bukkit.getCommandMap();
+            Map<String, Command> known = commandMap.getKnownCommands();
+            for (Command cmd : snapshot) {
+                if (cmd == null) continue;
+                try { cmd.unregister(commandMap); } catch (Throwable ignored) {}
+                if (known != null) {
+                    try {
+                        List<String> stale = new ArrayList<>();
+                        for (Map.Entry<String, Command> entry : known.entrySet()) {
+                            if (entry.getValue() == cmd) stale.add(entry.getKey());
+                        }
+                        for (String name : stale) known.remove(name);
+                    } catch (Throwable ignored) {}
+                }
+            }
+            return true;
+        } catch (Throwable ignored) {
+            // Headless test servers have no CommandMap; nothing to unregister.
+            return false;
+        }
+    }
+
+    private static String normalizeMenuCommandName(String raw) {
+        if (raw == null) return "";
+        String name = raw.trim().toLowerCase(Locale.ROOT);
+        while (name.startsWith("/")) name = name.substring(1);
+        int space = name.indexOf(' ');
+        if (space >= 0) name = name.substring(0, space);
+        return name;
+    }
+
+    private void syncYamlMenuCommands(Collection<YamlMenu> menus) {
+        boolean removedAny = unregisterYamlMenuCommands();
+        List<Command> toRegister = new ArrayList<>();
+        for (YamlMenu menu : menus) {
+            if (menu == null) continue;
+            String primaryRaw = normalizeMenuCommandName(menu.command());
+            if (primaryRaw.isEmpty()) continue;
+            List<String> validNames = new ArrayList<>();
+            if (!RESERVED_MENU_COMMANDS.contains(primaryRaw) && !registeredMenuCommands.containsKey(primaryRaw)) {
+                validNames.add(primaryRaw);
+            }
+            List<String> aliases = menu.aliases();
+            if (aliases != null) {
+                for (String aliasRaw : aliases) {
+                    String alias = normalizeMenuCommandName(aliasRaw);
+                    if (alias.isEmpty() || RESERVED_MENU_COMMANDS.contains(alias)) continue;
+                    if (registeredMenuCommands.containsKey(alias) || validNames.contains(alias)) continue;
+                    validNames.add(alias);
+                }
+            }
+            if (validNames.isEmpty()) continue;
+            for (String name : validNames) registeredMenuCommands.put(name, menu.id());
+            if (Bukkit.getServer() == null) continue;
+            String cmdName = validNames.get(0);
+            List<String> cmdAliases = validNames.size() > 1 ? new ArrayList<>(validNames.subList(1, validNames.size())) : new ArrayList<>();
+            String description = menu.commandDescription();
+            String desc = description == null || description.isBlank() ? "Open the " + menu.id() + " DialogAPI menu" : description;
+            String menuId = menu.id();
+            BukkitCommand cmd = new BukkitCommand(cmdName, desc, "/" + cmdName, cmdAliases) {
+                @Override
+                public boolean execute(CommandSender sender, String commandLabel, String[] args) {
+                    if (!(sender instanceof Player player)) {
+                        sender.sendMessage(Component.text("[DialogAPI] This command can only be used by players.", NamedTextColor.RED));
+                        return true;
+                    }
+                    if (!canOpenViaCommand(sender, menuId)) {
+                        sender.sendMessage(Component.text("[DialogAPI] You do not have permission to open menu '" + menuId + "' via command.", NamedTextColor.RED));
+                        return true;
+                    }
+                    try {
+                        open(player, menuId);
+                    } catch (IllegalArgumentException ex) {
+                        sender.sendMessage(Component.text("[DialogAPI] " + ex.getMessage(), NamedTextColor.RED));
+                    }
+                    return true;
+                }
+
+                @Override
+                public List<String> tabComplete(CommandSender sender, String alias, String[] args) {
+                    return List.of();
+                }
+            };
+            toRegister.add(cmd);
+        }
+        if (Bukkit.getServer() == null) return;
+        if (toRegister.isEmpty()) {
+            if (removedAny) syncServerCommands();
+            return;
+        }
+        try {
+            CommandMap commandMap = Bukkit.getCommandMap();
+            for (Command cmd : toRegister) {
+                commandMap.register("dialogapi", cmd);
+                dynamicCommands.add(cmd);
+            }
+            syncServerCommands();
+        } catch (Throwable ignored) {
+            // Headless/proxy environments may lack a command map; name mappings remain available.
+        }
+    }
+
+    private static void syncServerCommands() {
+        try {
+            if (Bukkit.getServer() == null) return;
+            Object server = Bukkit.getServer();
+            Method sync = server.getClass().getMethod("syncCommands");
+            sync.setAccessible(true);
+            sync.invoke(server);
+        } catch (Throwable ignored) {
+            // Command sync is best-effort; some server implementations do not expose syncCommands().
+        }
     }
 
     public PackHost packHost() { return packHost; }
