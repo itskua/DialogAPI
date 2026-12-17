@@ -211,7 +211,7 @@ on dialogapi click:
 - `event-action`: the clicked action string.
 - Read session state with `dialogapi state "key" of event-player`.
 - `cancel event` prevents the click from reaching DialogAPI's built-in actions or a registered Java click handler.
-- Built-in action strings still run after the Skript event unless cancelled: `close`, `command:<command>`, `console:<command>`, `open_menu:<id>`, `set_state:key=value`, `toggle_state:<key>`, `sound:<id> [volume] [pitch]`, `msg:<message>`, and `callback:<id>`.
+- Built-in action strings still run after the Skript event unless cancelled: `close`, `back`, `command:<command>`, `console:<command>`, `open_menu:<id>`, `push_menu:<id>`, `set_state:key=value`, `toggle_state:<key>`, `sound:<key>[:<volume>[:<pitch>]]`, `msg:<message>`, `message:<message>`, `actionbar:<message>`, and `callback:<id>`.
 - Rapid repeated non-close clicks are rate-limited per player by `clicks.min-interval-ms` in `plugins/DialogAPI/config.yml` (default `50` ms). An exact `close` action always bypasses the limiter and is never dropped by rate limiting.
 - The click event also fires for YAML menus and for Java menus registered with DialogAPI.
 
@@ -292,7 +292,7 @@ Skript effects do not need to run every tick for placeholders to update. Use `on
 
 ## Native fallback and resource pack
 
-Players who decline the DialogAPI resource pack receive a compact vanilla fallback dialog built from the script menu's text elements and hitbox actions. `NativeFallback` evaluates each element's `when:` condition before rendering text and hitbox actions and enforces the fallback dialog's action allowlist, so undeclared or forged actions are ignored. The full pixel UI still requires the pack. Use `send dialogapi pack to player` to resend it, and listen to `on dialogapi pack status` to react to the player's response.
+Players who decline the DialogAPI resource pack receive a compact vanilla fallback dialog built from the script menu's text elements and hitbox actions. `NativeFallback` evaluates each element's `when:` condition before rendering text and hitbox actions and enforces the fallback dialog's action allowlist, so undeclared or forged actions are ignored. `NativeFallback` delegates condition parsing to `YamlMenu.Condition.parse(...)`, so script-authored menus gain the same compound/numeric `when:` AST expressions available to YAML menus (`&&`, `||`, `!`, parentheses, `==`, `!=`, `<`, `<=`, `>`, `>=`, truthy keys, `{key}`, and `%papi%`). Built-in navigation and UX actions (`back`, `push_menu:<id>`, `sound:`, `actionbar:`, `message:`/`msg:`) and `PlaceholderProvider` / optional PlaceholderAPI placeholders work seamlessly with script-authored menus because they share the same `YamlMenu`, `DialogEngine.ActionHandler`, and action/placeholder resolution pipeline. The full pixel UI still requires the pack. Use `send dialogapi pack to player` to resend it, and listen to `on dialogapi pack status` to react to the player's response.
 
 ## Disable and unload lifecycle
 
@@ -308,4 +308,4 @@ When DialogAPI-Skript is disabled or scripts are unloaded, pending pack rebuilds
 
 ## Limits
 
-Script menus compile to DialogAPI's YAML menu schema, so they cover inline sprites, PNG sprites, icon sheets, animated strips, sprite elements, text elements, bars, hitboxes, animations, conditions, state defaults, live placeholders, and built-in click actions. Java-only `PixelCanvas` drawing calls such as `drawTileGrid`, `drawDashedLine`, and `drawMarker`, custom Java `MenuRenderer` callbacks, and prewarmer callbacks are not exposed as Skript syntax in this version.
+Script menus compile to DialogAPI's YAML menu schema, so they cover inline sprites, PNG sprites, icon sheets, animated strips, sprite elements, text elements, bars, hitboxes, animations, conditions (including the compound `when:` AST), state defaults, live placeholders, and built-in click actions. Java-only `PixelCanvas` drawing calls such as `drawTileGrid`, `drawDashedLine`, and `drawMarker`, custom Java `MenuRenderer` callbacks, and prewarmer callbacks are not exposed as Skript syntax in this version.

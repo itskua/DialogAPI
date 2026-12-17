@@ -76,8 +76,8 @@ Check `DialogAPI.isAvailable()` first if your plugin uses `softdepend: [DialogAP
 | Type | Package | Role |
 | --- | --- | --- |
 | `DialogAPI` | `dev.kowa.dialogapi` | Static facade over the active `DialogEngine`, with parity for live menus, batch state, SPIs, and unregister helpers |
-| `DialogEngine` | `dev.kowa.dialogapi.api` | Core service for asset registration, menus, live menus with `registerLiveMenu` and `openLive`, callbacks, prewarmers, `MenuOptions` access control, `PackHost` and `ActionHandler` registries, `updateState` and `broadcastRefresh`, `handleClickAction(Player, String, Map<String, Object>)` with click inputs, `extractClickInputs(Player, PlayerCustomClickEvent)`, lifecycle cleanup, `getOrCompile` and `pinDialog` caching, `packGeneration()`, live placeholders, pack host, and sessions |
-| `DialogEngine.AssetRegistrar` | `dev.kowa.dialogapi.api` | Helper for registering icons, sprite sheets, animated strips, standalone PNGs, hitboxes, bars, icon Y rows, icon Y ranges, and raw pack files |
+| `DialogEngine` | `dev.kowa.dialogapi.api` | Core service for asset registration, menus, live menus with `registerLiveMenu` and `openLive`, callbacks, prewarmers, `MenuOptions` access control, `PackHost` and `ActionHandler` and `PlaceholderProvider` registries, `MAX_HISTORY_DEPTH = 16` navigation stack (`pushMenu`, `popMenu`, `clearHistory`, `historyDepth`), `updateState` and `broadcastRefresh`, `handleClickAction(Player, String, Map<String, Object>)` with click inputs, `extractClickInputs(Player, PlayerCustomClickEvent)`, lifecycle cleanup, `getOrCompile` and `pinDialog` caching, `packGeneration()`, live placeholders, pack host, and sessions |
+| `DialogEngine.AssetRegistrar` | `dev.kowa.dialogapi.api` | Helper for registering icons, sprite sheets, animated strips, standalone PNGs (including HiDPI scaled variants), 9-slice panels and pre-baked 9-slice boxes, hitboxes, bars, icon Y rows, icon Y ranges, and raw pack files |
 | `DialogEngine.MenuContext` | `dev.kowa.dialogapi.api` | Record `(Player player, String menuId, Map<String, Object> state, SpriteAtlas atlas, boolean packLoaded, long frameTick)` with a 5-argument constructor that passes `0L` for `frameTick` |
 | `DialogEngine.ClickContext` | `dev.kowa.dialogapi.api` | Record `(Player player, String menuId, String action, Map<String, Object> state, DialogEngine engine, Map<String, Object> inputs)` with a 5-argument constructor defaulting inputs to an empty map, plus `inputs()`, `inputText`, `inputBoolean`, `inputFloat`, and `inputInt` |
 | `DialogEngine.PackInfo` | `dev.kowa.dialogapi.api` | Record `(String sha1Hex, byte[] sha1Bytes, int fileCount, int zipBytes, String hostId, String hostSummary, boolean ready)` |
@@ -95,9 +95,11 @@ Check `DialogAPI.isAvailable()` first if your plugin uses `softdepend: [DialogAP
 | `DialogPlatform` / `PaperDialogPlatform` | `dev.kowa.dialogapi.platform` | Internal seam isolating Paper dialog, resource-pack, and click-event calls; defaults to `PaperDialogPlatform.INSTANCE`, with default `extractInputValues(PlayerCustomClickEvent, List<DialogInputSpec>)` and `PaperDialogPlatform.extractInputsFromView(DialogResponseView, List<DialogInputSpec>)` |
 | `ShaderOverlayRegistry` / `ShaderOverlaySpec` | `dev.kowa.dialogapi.pack` | Internal seam for ordered shader overlay partitions; fresh registries start with `oath_v75` (`75..96`) and `oath_v97` (`97..104`) |
 | `DialogAnimations` | `dev.kowa.dialogapi.animation` | Frame selection, easing, RGB interpolation, pulse colors, palette cycling, and loop mode parsing for live UI rendering |
-| `PixelCanvas` | `dev.kowa.dialogapi.canvas` | 2D pixel canvas (`1..992` by `1..360`), `drawSprite`, `drawBar(x, y, val, [total,] rgb)`, `drawTileGrid`, `drawDashedLine`, `drawMarker`, `drawText`, `drawMicro`, `drawPlayerHead`, `drawAtlasSprite`, `addHitbox`, `addItemHitbox`, `addUrlHitbox`, `addCopyHitbox`, `addSuggestHitbox`, `HitClick`, `validateHttpUrl`, `itemHoverEvent`, `addInput`, `addItemBody`, `addSubmitButton`, `inputs()`, `itemBodies()`, `submitButtons()`, `allowedActions()`, `fastSignature()`, `actionTag(action)`, `hitTest`, `compile()`, and `OBJECT_ADVANCE = 8` |
-| `SpriteAtlas` | `dev.kowa.dialogapi.pack` | Sprite lookup (`get`, `getOrNull`, `allSprites`) and font/atlas registration |
-| `DialogFonts` | `dev.kowa.dialogapi.pack` | Text measurement and formatting (`measure`, `measureMicro`, `truncate`, `wrap`, `space`) |
+| `PixelCanvas` | `dev.kowa.dialogapi.canvas` | 2D pixel canvas (`1..992` by `1..360`), `drawSprite`, `drawBar(x, y, val, [total,] rgb)`, `drawSmoothBar`, `drawNineSlice`, `drawTileGrid`, `drawDashedLine`, `drawMarker`, `drawText`, `drawMicro`, `drawWrappedText`, `drawWrappedMicro`, `subCanvas(offsetX, offsetY)` with `PixelCanvas.SubCanvas`, `drawPlayerHead`, `drawAtlasSprite`, `addHitbox`, `addItemHitbox`, `addUrlHitbox`, `addCopyHitbox`, `addSuggestHitbox`, `HitClick`, `validateHttpUrl`, `itemHoverEvent`, `addInput`, `addItemBody`, `addSubmitButton`, `inputs()`, `itemBodies()`, `submitButtons()`, `allowedActions()`, `fastSignature()`, `actionTag(action)`, `hitTest`, `compile()`, and `OBJECT_ADVANCE = 8` |
+| `SpriteAtlas` | `dev.kowa.dialogapi.pack` | Sprite lookup (`get`, `getOrNull`, `allSprites`), font/atlas registration, HiDPI scaled standalones (`registerStandaloneScaled`, `computeScaledAdvance`), 9-slice registration (`registerNineSlice`, `getNineSlice`, `getNineSliceOrNull`, `NineSlice`), and smooth bar strips (`registerSmoothBarIcons`) |
+| `DialogFonts` | `dev.kowa.dialogapi.pack` | Text measurement and formatting (`measure`, `measureMicro`, `truncate`, `wrap`, `truncateMicro`, `wrapMicro`, `space`) |
+| `PlaceholderProvider` | `dev.kowa.dialogapi.api` | Functional interface `Object resolve(Player player, String key, Map<String, Object> state)` registered with `registerPlaceholder` and rendered into session state on open, live refresh, and active refreshes |
+| `PlaceholderApiBridge` | `dev.kowa.dialogapi.api` | Reflection-only optional bridge to PlaceholderAPI with `resolve(Player, String)`, `isAvailable()`, and `setTestResolver(BiFunction<Player, String, String>)`; zero compile-time PlaceholderAPI dependency |
 
 ## Core events and session helpers
 
@@ -124,6 +126,20 @@ Cancelling `DialogClickEvent` stops both built-in YAML actions and a registered 
 | `refreshActive(Player)` | Re-renders and pushes the active menu using its current state |
 | `broadcastRefresh(String menuId)` | Refreshes every active session for the lower-case menu ID and returns the number refreshed |
 | `canOpenViaCommand(CommandSender, String menuId)` | Returns `true` when the menu exists and the sender is allowed to open it through `/dialogapi open` |
+
+### Navigation history
+
+`DialogEngine` keeps a bounded per-player menu history stack with `public static final int MAX_HISTORY_DEPTH = 16`. `pushMenu` records the active session (menu ID, state snapshot, live flag, refresh interval, and pinned keys) before opening the target menu; when the stack reaches 16 entries the oldest entry is dropped. `popMenu` restores the most recent entry whose menu still exists, restoring its state and live refresh settings. `open(...)` does not push history; use `push_menu:<id>` / `back` actions or the Java API below. Closing a session or `handlePlayerQuit` clears that player's history.
+
+| Method | Behavior |
+| --- | --- |
+| `pushMenu(Player p, String menuId)` | Pushes the current session onto the bounded history stack and opens `menuId` with `null` initial state |
+| `pushMenu(Player p, String menuId, Map<String, Object> state)` | Same, passing initial state to the pushed menu; throws `IllegalArgumentException` for unknown target menus |
+| `popMenu(Player p)` | Pops and restores the previous menu; skips entries whose menu no longer exists, closes the dialog and returns `false` when no valid entry remains, otherwise returns `true` |
+| `clearHistory(Player p)` | Removes all stored history entries for the player |
+| `historyDepth(Player p)` | Returns the number of history entries currently stored for the player (`0` when none) |
+
+`DialogAPI` exposes static facade mirrors: `pushMenu(Player, String)`, `pushMenu(Player, String, Map<String, Object>)`, `popMenu(Player)`, `clearHistory(Player)`, and `historyDepth(Player)`.
 
 The `registerMenu` and `registerLiveMenu` overloads that accept `Map<String, Object> stateDefaults`, `boolean hideFooter`, and/or `MenuOptions` let Java registrations use the same default state, footer, and access-control behavior as YAML menus. Existing overloads default to empty state defaults, `hideFooter = true`, and `MenuOptions.defaults()`.
 
@@ -241,6 +257,40 @@ PixelCanvas form = new PixelCanvas(atlas, 360, 220);
 form.addInput(DialogInputSpec.TextInput.of("hero", Component.text("Hero name")));
 form.addItemBody(ItemBodySpec.of(new ItemStack(Material.DIAMOND)));
 form.addSubmitButton(DialogButtonSpec.of("Submit", "callback:form_submit"));
+```
+
+## Rendering primitives: smooth bars, 9-slice panels, wrapped text, and `SubCanvas`
+
+### `PixelCanvas` Phase 3 methods
+
+| Method | Behavior |
+| --- | --- |
+| `void drawSmoothBar(int x, int y, int width, int height, double progress, int fillRgb, int bgRgb)` | Draws an arbitrary-width tinted progress bar using the built-in smooth strip icons (`px_1`, `px_2`, `px_4`, `px_6`, `px_8`, and `px_<w>x<h>`). Rejects `width < 1`, `height < 1`, and out-of-range `y`. `progress` is clamped to `[0..1]` (NaN becomes `0`); fill width is `round(width * progress)`. When `bgRgb >= 0`, the unfilled remainder is drawn in `bgRgb`; pass a negative `bgRgb` for a transparent background |
+| `void drawNineSlice(String nineSliceId, int x, int y, int width, int height, int tintRgb)` | Draws a registered 9-slice panel at `width x height` with multiplicative `tintRgb`: corners draw once, edges and center tile to fill the target span, and rows outside the canvas are clipped. Rejects `width < 1`, `height < 1`, out-of-range `y`, and unknown nine-slice IDs |
+| `int drawWrappedText(String text, int x, int y, int maxWidth, int lineHeight, int maxLines, int rgb, boolean bold, boolean shadow, Align align)` | Wraps ASCII text with `DialogFonts.wrap(text, maxWidth, bold)` and draws up to `maxLines` lines at `y + i * lineHeight`; lines whose Y reaches the canvas bottom are skipped. Returns the number of lines drawn. Rejects `maxWidth <= 0`, `lineHeight <= 0`, and negative `y`; returns `0` for null/empty text, `maxLines <= 0`, or `y >= height` |
+| `int drawWrappedMicro(String text, int x, int y, int maxWidth, int lineHeight, int maxLines, int rgb, boolean shadow, Align align)` | Wraps micro small-caps text with `DialogFonts.wrapMicro(text, maxWidth)` and draws up to `maxLines` lines at `y + i * lineHeight`, clipped to the canvas. Returns the number of lines drawn and validates arguments like `drawWrappedText` |
+| `PixelCanvas.SubCanvas subCanvas(int offsetX, int offsetY)` | Returns a translation view over this canvas: every drawing and hitbox coordinate is offset by `(offsetX, offsetY)` and forwarded to the root canvas |
+
+`PixelCanvas.SubCanvas` is a public static final class with constructor `SubCanvas(PixelCanvas root, int offsetX, int offsetY)` and accessors `root()`, `offsetX()`, `offsetY()`, `width()`, `height()`, and `subCanvas(int dx, int dy)` (which adds `dx`/`dy` to the current offset). It proxies `drawSprite`, `drawBar`, `drawSmoothBar`, `drawNineSlice`, `drawText`, `drawMicro`, `drawWrappedText`, `drawWrappedMicro`, `drawTileGrid`, `drawDashedLine`, `drawMarker`, all `drawPlayerHead` and `drawAtlasSprite` overloads, and the `addHitbox`, `addItemHitbox`, `addUrlHitbox`, `addCopyHitbox`, and `addSuggestHitbox` methods, translating coordinates and leaving the root canvas's dimensions unchanged. Nested `subCanvas(...)` calls compose offsets.
+
+`DialogFonts` adds micro text formatting alongside the existing standard text helpers:
+
+| Method | Behavior |
+| --- | --- |
+| `String truncateMicro(String text, int maxWidth)` | Normalizes micro small-caps text and truncates it to `maxWidth` pixels using `microCharAdvance`, appending `".."` only when it fits; returns `""` for `maxWidth <= 0` |
+| `List<String> wrapMicro(String text, int maxWidth)` | Wraps normalized micro text to `maxWidth` pixels with `MICRO_SPACE = 3` between words; preserves explicit blank lines from `\n`, splits oversized words character by character, and throws for `maxWidth <= 0` |
+
+```java
+PixelCanvas c = new PixelCanvas(atlas, 360, 180);
+c.drawNineSlice("panel_slice", 8, 8, 344, 164, 0xFFFFFF);
+c.drawSmoothBar(24, 40, 200, 6, 0.75d, 0x52D17B, 0x1F2534);
+int lines = c.drawWrappedText("A long description that wraps inside the panel.",
+    24, 60, 200, 10, 4, 0xF4F6FA, false, true, PixelCanvas.Align.LEFT);
+c.drawWrappedMicro("MICRO CAPTION THAT WRAPS", 24, 110, 140, 7, 3, 0x7A839E, true, PixelCanvas.Align.LEFT);
+
+PixelCanvas.SubCanvas card = c.subCanvas(120, 20);
+card.drawSprite("shop_panel", 0, 0, 0xFFFFFF);
+card.drawText("CARD", 8, 8, 0xF4F6FA, true, true, PixelCanvas.Align.LEFT);
 ```
 
 ## Hitbox interactions and `ObjectComponent`
@@ -365,17 +415,56 @@ engine.registerMenu(
 
 `MenuOptions.defaults()` has no permission and `commandOpenable = false`, so Java menus are not accessible through `/dialogapi open` unless explicitly opted in. `DialogEngine.canOpenViaCommand(sender, menuId)` returns `true` when the menu exists and either the sender has `dialogapi.admin` or the menu is command-openable and the sender meets its `permission`. `/dialogapi open` and tab completion use this check.
 
+### `PlaceholderProvider` SPI and optional PlaceholderAPI
+
+`PlaceholderProvider` (`dev.kowa.dialogapi.api`) is a functional interface:
+
+```java
+@FunctionalInterface
+public interface PlaceholderProvider {
+    Object resolve(Player player, String key, Map<String, Object> state);
+}
+```
+
+Register providers with `registerPlaceholder(String key, PlaceholderProvider provider)` or the owner-tracking overload `registerPlaceholder(Plugin owner, String key, PlaceholderProvider provider)`. The key is trimmed, must not be null or blank, and the provider must not be null; registering the same key again replaces it. Managed methods are:
+
+| Method | Behavior |
+| --- | --- |
+| `void registerPlaceholder(String key, PlaceholderProvider provider)` | Registers a provider without an owner |
+| `void registerPlaceholder(Plugin owner, String key, PlaceholderProvider provider)` | Registers a provider and records `owner` for `unregisterAll(owner)` |
+| `boolean unregisterPlaceholder(String key)` | Removes a provider by trimmed key; returns whether one was removed |
+| `Set<String> placeholderKeys()` | Returns an unmodifiable snapshot of registered placeholder keys in registration order |
+| `int unregisterAll(Plugin owner)` | Removes every menu, asset source, callback, prewarmer, pack host, action type, and placeholder owned by `owner` |
+
+On menu open, on every live refresh tick, and on state-triggered active refreshes, `DialogEngine.applyCustomPlaceholders` resolves each registered provider with `(player, key, unmodifiableStateView)` and writes any non-null result into session state under `key` so `{key}` works in YAML/Java renderers. Keys supplied as caller `initialState` are pinned and skipped, so explicit per-player state wins; provider exceptions are swallowed and do not break rendering. `DialogAPI` exposes static mirrors `registerPlaceholder(String, PlaceholderProvider)`, `registerPlaceholder(Plugin, String, PlaceholderProvider)`, and `unregisterPlaceholder(String)`; call `DialogAPI.engine().placeholderKeys()` to inspect keys.
+
+```java
+DialogAPI.registerPlaceholder(this, "balance", (player, key, state) ->
+    economy.balance(player.getUniqueId()));
+// YAML: text: "BALANCE: {balance}"
+```
+
+`PlaceholderApiBridge` (`dev.kowa.dialogapi.api`) provides optional PlaceholderAPI support with zero compile-time dependency on PlaceholderAPI classes (reflection only) and `plugin.yml` `softdepend: [Nexo, PlaceholderAPI]`:
+
+| Method | Behavior |
+| --- | --- |
+| `String resolve(Player player, String text)` | Resolves `%placeholder%` tokens in `text` through a live PlaceholderAPI installation (or test resolver); returns the original text when text is null, contains no `%`, PlaceholderAPI is unavailable, or resolution fails |
+| `boolean isAvailable()` | Returns `true` only when a live Bukkit server has the `PlaceholderAPI` plugin enabled |
+| `void setTestResolver(BiFunction<Player, String, String> resolver)` | Installs a deterministic test resolver (pass `null` to clear) used instead of reflecting into PlaceholderAPI |
+
+`PlaceholderApiBridge.resolve` runs on rendered YAML display strings (text, sprite IDs, tooltips, input labels/initials/options, item name/lore/description, submit labels/tooltips) and on click action arguments for built-in actions. In `when:` expressions, a `%papi%` token is evaluated as a `PapiOperand` via the same bridge, and string literals also resolve PlaceholderAPI tokens.
+
 ### `PackHost` SPI
 
 `DialogEngine.registerPackHost(String id, PackHostFactory factory)` and `unregisterPackHost(String id)` manage pack hosts by normalized lower-case ID. The `Plugin owner` overload `registerPackHost(Plugin owner, String id, PackHostFactory factory)` records ownership for `unregisterAll(owner)`. The built-in hosts (`nexo`, `embedded`, `external`, and `none`) are registered in the same registry; `pack.hosting: auto` selects `nexo` when Nexo is enabled, otherwise `embedded`. A custom ID can be selected directly in `config.yml`.
 
 ### `ActionHandler` SPI
 
-Click actions dispatch through registered `ActionHandler` implementations in `dev.kowa.dialogapi.api`. Register one with `engine.registerActionType("prefix", handler)` and remove it with `unregisterActionType("prefix")`; the `Plugin owner` overload participates in `unregisterAll(owner)`. The handler receives the `ClickContext` and the argument after `prefix:` and returns an `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`). Built-in actions (`close`, `noop`, `open_menu`, `open`, `set_state`, `toggle_state`, `command`, `cmd`, `player_cmd`, `console`, `console_cmd`, `callback`, `sound`, `msg`, and `message`) use the same registry.
+Click actions dispatch through registered `ActionHandler` implementations in `dev.kowa.dialogapi.api`. Register one with `engine.registerActionType("prefix", handler)` and remove it with `unregisterActionType("prefix")`; the `Plugin owner` overload participates in `unregisterAll(owner)`. The handler receives the `ClickContext` and the argument after `prefix:` and returns an `ActionHandler.ActionResult` (`CONTINUE`, `RERENDER`, `STOP`, `RERENDER_AND_STOP`). Built-in actions (`close`, `back`, `noop`, `open_menu`, `open`, `push_menu`, `push`, `set_state`, `toggle_state`, `command`, `cmd`, `player_cmd`, `console`, `console_cmd`, `callback`, `sound`, `msg`, `message`, and `actionbar`) use the same registry.
 
 ### Lifecycle cleanup and owner tracking
 
-Registration methods have `Plugin owner` overloads for menus, live menus, assets, callbacks, prewarmers, pack hosts, and action types. Call `unregisterMenu(id)`, `unregisterAssets(sourceId)`, `unregisterCallback(id)`, `unregisterPrewarmer(id)`, `unregisterPackHost(id)`, `unregisterActionType(prefix)`, or `unregisterAll(Plugin owner)` (which removes every owned menu, asset source, callback, prewarmer, pack host, and action type and returns the number removed). `unregisterMenu` also closes sessions viewing that menu and removes a matching YAML menu. Call `unregisterAll(this)` from `onDisable()`, or use owner overloads, so reloads never leave stale registrations.
+Registration methods have `Plugin owner` overloads for menus, live menus, assets, callbacks, prewarmers, pack hosts, action types, and placeholders. Call `unregisterMenu(id)`, `unregisterAssets(sourceId)`, `unregisterCallback(id)`, `unregisterPrewarmer(id)`, `unregisterPackHost(id)`, `unregisterActionType(prefix)`, `unregisterPlaceholder(key)`, or `unregisterAll(Plugin owner)` (which removes every owned menu, asset source, callback, prewarmer, pack host, action type, and placeholder and returns the number removed). `unregisterMenu` also closes sessions viewing that menu and removes a matching YAML menu. Call `unregisterAll(this)` from `onDisable()`, or use owner overloads, so reloads never leave stale registrations.
 
 `DialogAPI` mirrors these APIs as static methods while the engine is available.
 
