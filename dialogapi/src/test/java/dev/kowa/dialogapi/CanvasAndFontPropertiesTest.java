@@ -305,6 +305,196 @@ class CanvasAndFontPropertiesTest {
     }
 
     @Test
+    void pt16_phase3RenderingPrimitivesPreserveInvariants() throws Exception {
+        int[] spriteYs = {0, 8, 16, 24, 32, 40, 48, 64, 80, 96, 112, 128, 144, 160};
+        BufferedImage nineSrc = PackIO.roundedBox(16, 16, 0xFF112233, 0xFF445566, 0xFF223344);
+        BufferedImage bakedNine = PackIO.nineSlice(nineSrc, 44, 28, 4, 4, 4, 4);
+        ResourcePackBuilder.BuiltPack built = ResourcePackBuilder.build(
+            ResourcePackBuilder.Options.defaults(), null, List.of(a -> {
+                a.registerStandaloneScaled("sc_down2", PackIO.roundedBox(64, 32, 0xFF112233, 0xFF445566, 0xFF223344), null, 16, spriteYs);
+                a.registerStandaloneScaled("sc_down3", PackIO.roundedBox(48, 24, 0xFF112233, 0xFF445566, 0xFF223344), null, 8, spriteYs);
+                a.registerStandaloneScaled("sc_up2", PackIO.roundedBox(32, 16, 0xFF112233, 0xFF445566, 0xFF223344), null, 32, spriteYs);
+                a.registerStandaloneScaled("sc_nonint", PackIO.roundedBox(40, 30, 0xFF112233, 0xFF445566, 0xFF223344), null, 17, spriteYs);
+                a.registerStandaloneScaled("sc_wide_src", PackIO.roundedBox(400, 32, 0xFF112233, 0xFF445566, 0xFF223344), null, 16, spriteYs);
+                a.registerStandaloneScaled("sc_wide_disp", PackIO.roundedBox(400, 32, 0xFF112233, 0xFF445566, 0xFF223344), null, 64, spriteYs);
+                a.registerStandaloneScaled("sc_tall_down", PackIO.roundedBox(64, 400, 0xFF112233, 0xFF445566, 0xFF223344), null, 40, spriteYs);
+                a.registerStandaloneScaled("sc_tiny_h", PackIO.solidRect(20, 4, 0xFF44AAFF), null, 3, spriteYs);
+                a.registerNineSlice("p_ns", nineSrc, 4, 4, 4, 4);
+                a.registerStandalone("p_ns_baked", bakedNine, null, spriteYs);
+                a.registerHitbox("p_hit", 32, 12, spriteYs);
+                a.registerBars(spriteYs);
+                a.registerSmoothBarIcons();
+                a.registerIconYRange(0, 259);
+            }), Map.of());
+        FontSimulator sim = FontSimulator.fromPackZip(built.zipBytes());
+        SpriteAtlas.Sprite tiny = built.atlas().get("sc_tiny_h");
+        assertEquals(8, tiny.cellHeight(), "displayHeight < 8 must clamp cellHeight to 8");
+        assertEquals(3, tiny.height(), "Sprite logical height remains the requested displayHeight");
+        assertTrue(built.atlas().get("sc_wide_src").sliceCols() > 1);
+        assertTrue(built.atlas().get("sc_wide_disp").sliceCols() >= 4);
+        assertEquals(256, built.atlas().get("sc_tall_down").image().getHeight(),
+            "Tall >256px source must be cleanly downsampled before being written to PNG");
+
+        // Independent micro truncation/wrap fuzzing (Wave 1) alongside the combined render property trials.
+        SplittableRandom microRng = new SplittableRandom(0x7316A11EL);
+        String microAlpha = "ABCXYZabcxyz019 .,-:+/!?·•—–★☆◀▶<>_@#\n\r\t🔥\uE000";
+        assertEquals("", DialogFonts.truncateMicro(null, 50));
+        assertEquals("", DialogFonts.truncateMicro("ABC", 0));
+        assertEquals("", DialogFonts.truncateMicro("ABC", -3));
+        assertEquals("ABC", DialogFonts.truncateMicro("abc", 80));
+        assertEquals(List.of("ABC", "", "DEF"), DialogFonts.wrapMicro("abc\n\ndef", 40));
+        assertThrows(IllegalArgumentException.class, () -> DialogFonts.wrapMicro("abc", 0));
+        assertThrows(IllegalArgumentException.class, () -> DialogFonts.wrapMicro("abc", -1));
+        for (int i = 0; i < 1200; i++) {
+            String s = randomString(microRng, microAlpha, microRng.nextInt(48));
+            int maxW = microRng.nextInt(81);
+            String res = DialogFonts.truncateMicro(s, maxW);
+            assertTrue(DialogFonts.measureMicro(res) <= maxW,
+                "truncateMicro exceeded maxW=" + maxW + " res='" + res + "' width=" + DialogFonts.measureMicro(res));
+            assertEquals(DialogFonts.normalizeMicroText(res), res, "truncateMicro must return normalized text");
+            assertEquals(res, DialogFonts.truncateMicro(res, maxW), "truncateMicro must be idempotent");
+        }
+        int[] wrapMicroWidths = {6, 8, 12, 20, 40, 120};
+        for (int i = 0; i < 1200; i++) {
+            String s = randomString(microRng, microAlpha, microRng.nextInt(80));
+            if (i % 5 == 0) s = "SUPERCALIFRAGILISTICEXPIALIDOCIOUS" + s;
+            if (i % 7 == 0) s = "NESTED\n\n" + s;
+            int maxW = wrapMicroWidths[microRng.nextInt(wrapMicroWidths.length)];
+            List<String> lines = DialogFonts.wrapMicro(s, maxW);
+            for (String line : lines) {
+                assertTrue(DialogFonts.measureMicro(line) <= maxW,
+                    "wrapMicro line exceeded maxW=" + maxW + " line='" + line + "' w=" + DialogFonts.measureMicro(line));
+                assertFalse(line.contains("\n") || line.contains("\r") || line.contains("\t"));
+            }
+            if (s.contains("\n\n")) {
+                assertTrue(lines.stream().anyMatch(String::isEmpty), "wrapMicro must preserve blank lines for: " + s);
+            }
+        }
+
+        // Combined Wave 1 rendering-primitive property trials.
+        SplittableRandom rng = new SplittableRandom(0xFA5E3A116L);
+        String sampleAlphabet = "ABCabc019 .,-:+/!?·—–•★☆◀▶\n\r\t🔥\uE000";
+        String[] scaledIds = {"sc_down2", "sc_down3", "sc_up2", "sc_nonint", "sc_wide_src", "sc_wide_disp", "sc_tall_down", "sc_tiny_h"};
+        String[] smallScaledIds = {"sc_down2", "sc_down3", "sc_up2", "sc_nonint", "sc_wide_src"};
+        int[] nsWidths = {2, 3, 4, 5, 8, 16, 32, 64, 120};
+        int[] nsHeights = {2, 4, 6, 12, 24, 48, 80};
+        int[] barWidths = {1, 3, 17, 63, 100, 155, 250};
+        int[] barHeights = {1, 2, 4, 5, 6, 8, 10, 12};
+        double[] fixedProgress = {-0.5, 0.0, 0.25, 0.5, 1.0, 1.5, Double.NaN};
+        Player headPlayer = stubPlayer(UUID.nameUUIDFromBytes("pt16-head".getBytes(StandardCharsets.UTF_8)), "HeadHero");
+
+        for (int trial = 0; trial < 500; trial++) {
+            int w = 600 + rng.nextInt(300);
+            int h = 180 + rng.nextInt(80);
+            PixelCanvas c = new PixelCanvas(built.atlas(), w, h);
+
+            int nScaled = 2 + rng.nextInt(3);
+            for (int i = 0; i < nScaled; i++) {
+                SpriteAtlas.Sprite sp = built.atlas().get(scaledIds[rng.nextInt(scaledIds.length)]);
+                int maxX = Math.max(0, w - sp.width());
+                int x = maxX > 0 ? rng.nextInt(maxX + 1) : 0;
+                int y = spriteYs[rng.nextInt(spriteYs.length)];
+                c.drawSprite(sp, x, y, rng.nextBoolean() ? 0xFFFFFF : rng.nextInt(0x1000000));
+            }
+            c.drawSprite("p_ns_baked", rng.nextInt(Math.max(1, w - 44)), spriteYs[rng.nextInt(spriteYs.length)],
+                rng.nextBoolean() ? 0xFFFFFF : rng.nextInt(0x1000000));
+
+            for (int i = 0; i < 2; i++) {
+                int nsw = nsWidths[rng.nextInt(nsWidths.length)];
+                int nsh = nsHeights[rng.nextInt(nsHeights.length)];
+                int nsx = 8 + rng.nextInt(Math.max(1, w - nsw - 16));
+                int nsy = 8 + rng.nextInt(Math.max(1, h - nsh - 16));
+                c.drawNineSlice("p_ns", nsx, nsy, nsw, nsh, rng.nextBoolean() ? 0xFFFFFF : rng.nextInt(0x1000000));
+            }
+
+            for (int i = 0; i < 2; i++) {
+                int sbw = barWidths[rng.nextInt(barWidths.length)];
+                int sbh = barHeights[rng.nextInt(barHeights.length)];
+                int sbx = rng.nextInt(w - sbw + 1);
+                int sby = rng.nextInt(h - sbh + 1);
+                double progress = rng.nextInt(4) == 0 ? fixedProgress[rng.nextInt(fixedProgress.length)] : rng.nextDouble();
+                int bg = rng.nextBoolean() ? -1 : rng.nextInt(0x1000000);
+                c.drawSmoothBar(sbx, sby, sbw, sbh, progress, rng.nextInt(0x1000000), bg);
+            }
+            if (rng.nextBoolean()) {
+                int total = 1 + rng.nextInt(20);
+                c.drawBar(rng.nextInt(w - 80), spriteYs[rng.nextInt(spriteYs.length)], rng.nextInt(total + 3), total, rng.nextInt(0x1000000));
+            }
+
+            int textMaxW = 40 + rng.nextInt(141);
+            int tx = 200 + rng.nextInt(Math.max(1, w - 380));
+            int ty = 8 + rng.nextInt(Math.max(1, h - 80));
+            c.drawWrappedText(randomString(rng, sampleAlphabet, 1 + rng.nextInt(60)), tx, ty, textMaxW,
+                7 + rng.nextInt(6), 1 + rng.nextInt(4), rng.nextBoolean() ? 0xFFFFFF : rng.nextInt(0x1000000),
+                rng.nextBoolean(), rng.nextBoolean(), PixelCanvas.Align.values()[rng.nextInt(3)]);
+
+            int microMaxW = 20 + rng.nextInt(131);
+            int mx = 200 + rng.nextInt(Math.max(1, w - 380));
+            int my = 8 + rng.nextInt(Math.max(1, h - 80));
+            c.drawWrappedMicro(randomString(rng, sampleAlphabet, 1 + rng.nextInt(70)), mx, my, microMaxW,
+                6 + rng.nextInt(6), 1 + rng.nextInt(4), rng.nextBoolean() ? 0xFFFFFF : rng.nextInt(0x1000000),
+                rng.nextBoolean(), PixelCanvas.Align.values()[rng.nextInt(3)]);
+
+            int oy = spriteYs[rng.nextInt(spriteYs.length)];
+            int ox = 5 + rng.nextInt(20);
+            int dx = rng.nextInt(30);
+            PixelCanvas.SubCanvas nested = c.subCanvas(ox, oy).subCanvas(dx, 0);
+            SpriteAtlas.Sprite smallScaled = built.atlas().get(smallScaledIds[rng.nextInt(smallScaledIds.length)]);
+            nested.drawSprite(smallScaled, rng.nextInt(20), 0, rng.nextInt(0x1000000));
+            nested.drawSmoothBar(rng.nextInt(40), 4, 1 + rng.nextInt(80), 1 + rng.nextInt(10),
+                rng.nextDouble() * 1.4 - 0.2, rng.nextInt(0x1000000), rng.nextBoolean() ? -1 : rng.nextInt(0x1000000));
+            nested.drawNineSlice("p_ns", 8, 0, 24 + rng.nextInt(40), 8 + rng.nextInt(16), 0xFFFFFF);
+            nested.drawWrappedText("nested wrap line " + trial, 20, 0, 90, 9, 1 + rng.nextInt(2), 0xFFFFFF, false, false, PixelCanvas.Align.LEFT);
+            nested.drawWrappedMicro("nested micro " + trial, 160, 0, 90, 7, 1 + rng.nextInt(2), 0xFFFFFF, false, PixelCanvas.Align.LEFT);
+            int localHitX = rng.nextInt(120);
+            String hitAction = "sub_hit_" + trial + "\\x\"";
+            nested.addHitbox(built.atlas().get("p_hit"), localHitX, 0, hitAction,
+                rng.nextBoolean() ? Component.text("Tip " + trial + "\nLine 2") : null);
+            assertEquals(hitAction, c.hitTest(ox + dx + localHitX + 1, oy + 1),
+                "SubCanvas nested hitbox translation mismatch at trial " + trial);
+            nested.drawPlayerHead(headPlayer, rng.nextInt(150), 0, rng.nextBoolean());
+            nested.drawPlayerHead(UUID.nameUUIDFromBytes(("pt16-h" + trial).getBytes(StandardCharsets.UTF_8)), rng.nextInt(150), 0, rng.nextBoolean());
+            nested.drawPlayerHead("Hero" + (trial % 5), rng.nextInt(150), 0, rng.nextBoolean());
+            nested.drawAtlasSprite(Key.key("minecraft", "block/stone"), rng.nextInt(150), 0);
+            nested.drawAtlasSprite(Key.key("custom", "atlas"), Key.key("custom", "gem"), rng.nextInt(150), 0);
+
+            Component compiled = c.compile();
+            sim.verifyCanvas(c, compiled);
+            assertNoRedundantNonRootStyleDefaults(GsonComponentSerializer.gson().serialize(compiled));
+        }
+
+        // SubCanvas fastSignature sensitivity: changing any primitive through SubCanvas must change the fingerprint.
+        UUID sigHead = UUID.nameUUIDFromBytes("pt16-sig".getBytes(StandardCharsets.UTF_8));
+        java.util.function.BiConsumer<PixelCanvas.SubCanvas, Integer> paint = (sc, mode) -> {
+            sc.drawSprite("sc_down2", 4, 0, mode == 1 ? 0x00FF00 : 0xFFFFFF);
+            sc.drawSmoothBar(10, 20, 40, 6, mode == 2 ? 0.75 : 0.5, 0xFF0000, 0x000000);
+            sc.drawNineSlice("p_ns", 20, 30, mode == 3 ? 50 : 40, 24, 0xFFFFFF);
+            sc.drawWrappedText(mode == 4 ? "Changed text" : "Hello world", 120, 4, 60, 9, 2, 0xFFFFFF, false, false, PixelCanvas.Align.LEFT);
+            sc.drawWrappedMicro(mode == 5 ? "changed micro" : "hello micro", 10, 80, 40, 7, 2,
+                mode == 5 ? 0x00FF00 : 0xFFFFFF, false, PixelCanvas.Align.LEFT);
+            sc.addHitbox(built.atlas().get("p_hit"), 60, 0, mode == 6 ? "act2" : "act", Component.text("tip"));
+            sc.drawPlayerHead(sigHead, 150, 0, mode != 7);
+            sc.drawAtlasSprite(mode == 8 ? Key.key("minecraft", "block/dirt") : Key.key("minecraft", "block/stone"), 180, 0);
+        };
+        java.util.function.Consumer<PixelCanvas> basePainter = canvas -> paint.accept(canvas.subCanvas(8, 0), 0);
+        String baseSig = signatureOf(built.atlas(), basePainter);
+        String nestedEquivalentSig = signatureOf(built.atlas(), canvas -> paint.accept(canvas.subCanvas(4, 0).subCanvas(4, 0), 0));
+        assertEquals(baseSig, nestedEquivalentSig, "Equivalent nested SubCanvas offsets must produce identical signatures");
+        assertEquals(baseSig, signatureOf(built.atlas(), basePainter), "fastSignature must be deterministic");
+        for (int mode = 1; mode <= 8; mode++) {
+            final int m = mode;
+            String varied = signatureOf(built.atlas(), canvas -> paint.accept(canvas.subCanvas(8, 0), m));
+            assertNotEquals(baseSig, varied, "fastSignature must change when SubCanvas draw mode " + mode + " changes");
+        }
+    }
+
+    private static String signatureOf(SpriteAtlas atlas, java.util.function.Consumer<PixelCanvas> painter) {
+        PixelCanvas c = new PixelCanvas(atlas, 320, 120);
+        painter.accept(c);
+        return c.fastSignature();
+    }
+
+    @Test
     void pt10_boundsGuardsAndYamlMenuFuzzing() {
         SpriteAtlas atlas = new SpriteAtlas();
 
@@ -735,6 +925,7 @@ class CanvasAndFontPropertiesTest {
                         } else {
                             BufferedImage sheet = textures.get(file);
                             assertNotNull(sheet, "Missing bitmap texture " + file + " referenced by " + fontKey);
+                            assertTrue(height >= 1, "Bitmap provider height must be >= 1 in " + fontKey + " (" + file + "): " + height);
                             int numRows = rows.size();
                             int numCols = rows.get(0).getAsString().length();
                             assertEquals(0, sheet.getWidth() % numCols,
@@ -750,7 +941,7 @@ class CanvasAndFontPropertiesTest {
                                     char ch = row.charAt(c);
                                     if (ch == 0) continue;
                                     BufferedImage cell = sheet.getSubimage(c * cellW, r * cellH, cellW, cellH);
-                                    adv.putIfAbsent(ch, SpriteAtlas.computeAdvance(cell));
+                                    adv.putIfAbsent(ch, simulatedBitmapAdvance(cell, height));
                                 }
                             }
                         }
@@ -759,6 +950,24 @@ class CanvasAndFontPropertiesTest {
                 fonts.put(fontKey, adv);
             }
             return new FontSimulator(fonts);
+        }
+
+        /**
+         * Independent oracle for Mojang's BitmapProvider scaled advance:
+         * {@code actualWidth == 0 ? 1 : Math.max(1, (int) (0.5d + actualWidth * scale) + 1)}
+         * where {@code scale = providerHeight / cellHeight}. Intentionally does not call SpriteAtlas so it verifies it.
+         */
+        private static int simulatedBitmapAdvance(BufferedImage cell, int providerHeight) {
+            int rightmost = -1;
+            for (int x = cell.getWidth() - 1; x >= 0 && rightmost < 0; x--) {
+                for (int y = 0; y < cell.getHeight(); y++) {
+                    if ((cell.getRGB(x, y) >>> 24) != 0) { rightmost = x; break; }
+                }
+            }
+            int actualWidth = rightmost + 1;
+            if (actualWidth == 0) return 1;
+            double scale = (double) providerHeight / (double) cell.getHeight();
+            return Math.max(1, (int) (0.5d + actualWidth * scale) + 1);
         }
 
         private static String plainTextExcludingObjects(Component comp) {
