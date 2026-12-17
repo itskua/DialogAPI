@@ -1059,6 +1059,130 @@ public final class PixelCanvas {
         line.emit(enc.toString(), adv, x, font, -1, col, null, null, sh, false, styleKey);
     }
 
+    /**
+     * Z-order-preserving sprite run coalescer: greedily groups non-overlapping sprites sharing the
+     * exact same {@code (y, tintRgb)} so {@link Line#emit} merges them into a single JSON component,
+     * dramatically reducing dialog packet size on card grids and themed widget rows.
+     */
+    private void emitCoalescedSprites(Line line0) {
+        int n = spriteDraws.size();
+        if (n == 0) return;
+        if (n <= 2) {
+            for (int i = 0; i < n; i++) emitSpriteDraw(line0, spriteDraws.get(i));
+            return;
+        }
+        boolean[] emitted = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            if (emitted[i]) continue;
+            SpriteDraw head = spriteDraws.get(i);
+            emitted[i] = true;
+            emitSpriteDraw(line0, head);
+            int targetY = head.y();
+            int targetTint = head.tintRgb();
+            for (int j = i + 1; j < n; j++) {
+                if (emitted[j]) continue;
+                SpriteDraw cand = spriteDraws.get(j);
+                if (cand.y() != targetY || cand.tintRgb() != targetTint) continue;
+                boolean blocked = false;
+                int cx = cand.x(), cy = cand.y(), cw = cand.sprite().width(), ch = cand.sprite().height();
+                for (int k = i + 1; k < j; k++) {
+                    if (emitted[k]) continue;
+                    SpriteDraw prev = spriteDraws.get(k);
+                    if (intersects(cx, cy, cw, ch, prev.x(), prev.y(), prev.sprite().width(), prev.sprite().height())) {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (!blocked) {
+                    emitted[j] = true;
+                    emitSpriteDraw(line0, cand);
+                }
+            }
+        }
+    }
+
+    private static void emitSpriteDraw(Line line0, SpriteDraw d) {
+        line0.emit(d.sprite().glyph(), d.sprite().advance(), d.x(),
+            SpriteAtlas.spriteFontKey(d.y()), d.y(), cachedColor(d.tintRgb()), null, null, null, false);
+    }
+
+    /**
+     * Z-order-preserving text run coalescer: groups non-overlapping non-bold text draws on the same
+     * text line sharing identical {@code (micro, shadow, shift, colorRgb)} so {@link Line#emit} merges
+     * them into a single JSON component.
+     */
+    private void emitCoalescedText(Line[] lines) {
+        int n = textDraws.size();
+        if (n == 0) return;
+        StringBuilder enc = new StringBuilder(64);
+        if (n <= 2) {
+            for (int i = 0; i < n; i++) emitTextDraw(lines, textDraws.get(i), enc);
+            return;
+        }
+        int[] lineIdx = new int[n];
+        long[] styleKeys = new long[n];
+        int[] widths = new int[n];
+        for (int i = 0; i < n; i++) {
+            TextDraw td = textDraws.get(i);
+            int y = td.y();
+            lineIdx[i] = y / DialogFonts.LINE_HEIGHT;
+            styleKeys[i] = textStyleKey(td.micro(), td.bold(), td.shadow(), y % DialogFonts.LINE_HEIGHT, td.colorRgb());
+            widths[i] = td.micro() ? DialogFonts.measureMicro(td.text()) : DialogFonts.measure(td.text(), td.bold());
+        }
+        boolean[] emitted = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            if (emitted[i]) continue;
+            TextDraw head = textDraws.get(i);
+            emitted[i] = true;
+            emitTextDraw(lines, head, enc);
+            if (head.bold()) continue;
+            int targetLine = lineIdx[i];
+            long targetKey = styleKeys[i];
+            for (int j = i + 1; j < n; j++) {
+                if (emitted[j] || lineIdx[j] != targetLine || styleKeys[j] != targetKey) continue;
+                TextDraw cand = textDraws.get(j);
+                if (cand.bold()) continue;
+                int cx = cand.x(), cw = widths[j];
+                boolean blocked = false;
+                for (int k = i + 1; k < j; k++) {
+                    if (emitted[k] || lineIdx[k] != targetLine) continue;
+                    TextDraw prev = textDraws.get(k);
+                    if (cx < prev.x() + widths[k] && cx + cw > prev.x()) {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (!blocked) {
+                    emitted[j] = true;
+                    emitTextDraw(lines, cand, enc);
+                }
+            }
+        }
+    }
+
+    private static void emitTextDraw(Line[] lines, TextDraw td, StringBuilder enc) {
+        int y = td.y(), idx = y / DialogFonts.LINE_HEIGHT, shift = y % DialogFonts.LINE_HEIGHT,
+            sp = td.micro() ? DialogFonts.MICRO_SPACE : 4, curX = td.x();
+        Line line = lines[idx]; if (line == null) lines[idx] = line = new Line();
+        Key font = td.micro() ? DialogFonts.microKey(shift) : DialogFonts.textKey(shift);
+        ShadowColor sh = td.shadow() ? DEFAULT_SHADOW : null; TextColor col = cachedColor(td.colorRgb()); String s = td.text();
+        long styleKey = textStyleKey(td.micro(), td.bold(), td.shadow(), shift, td.colorRgb());
+        if (!td.bold()) {
+            enc.setLength(0); int adv = 0;
+            for (int j = 0, len = s.length(); j < len; j++) {
+                char ch = s.charAt(j);
+                if (ch == ' ') { enc.append(DialogFonts.space(sp)); adv += sp; }
+                else { enc.append(ch); adv += td.micro() ? DialogFonts.microCharAdvance(ch) : DialogFonts.charWidth(ch, false); }
+            }
+            line.emit(enc.toString(), adv, curX, font, -1, col, null, null, sh, false, styleKey);
+        } else for (int st = 0, len = s.length(); st < len; ) {
+            if (s.charAt(st) == ' ') { curX += sp; st++; continue; }
+            int end = st; while (end < len && s.charAt(end) != ' ') end++;
+            String w = s.substring(st, end); int adv = DialogFonts.measure(w, true);
+            line.emit(w, adv, curX, font, -1, col, null, null, sh, true, styleKey); curX += adv; st = end;
+        }
+    }
+
     public Component compile() {
         Component cached = cachedCompiled;
         if (cached != null) return cached;
@@ -1066,7 +1190,7 @@ public final class PixelCanvas {
         Line[] lines = new Line[lastLine + 1];
         Line line0 = lines[0] = new Line();
 
-        for (SpriteDraw d : spriteDraws) line0.emit(d.sprite().glyph(), d.sprite().advance(), d.x(), SpriteAtlas.spriteFontKey(d.y()), d.y(), cachedColor(d.tintRgb()), null, null, null, false);
+        emitCoalescedSprites(line0);
         for (HitEntry entry : hitEntries) line0.emit(entry.hitSprite().glyph(), entry.hitSprite().advance(), entry.x(), SpriteAtlas.spriteFontKey(entry.y()), -1,
             null, entry.click().toClickEvent(), entry.hover(), null, false);
 
@@ -1076,28 +1200,7 @@ public final class PixelCanvas {
             line.emitObject(draw.component(), OBJECT_ADVANCE, draw.x());
         }
 
-        StringBuilder enc = new StringBuilder(64);
-        for (TextDraw td : textDraws) {
-            int y = td.y(), idx = y / DialogFonts.LINE_HEIGHT, shift = y % DialogFonts.LINE_HEIGHT, sp = td.micro() ? DialogFonts.MICRO_SPACE : 4, curX = td.x();
-            Line line = lines[idx]; if (line == null) lines[idx] = line = new Line();
-            Key font = td.micro() ? DialogFonts.microKey(shift) : DialogFonts.textKey(shift);
-            ShadowColor sh = td.shadow() ? DEFAULT_SHADOW : null; TextColor col = cachedColor(td.colorRgb()); String s = td.text();
-            long styleKey = textStyleKey(td.micro(), td.bold(), td.shadow(), shift, td.colorRgb());
-            if (!td.bold()) {
-                enc.setLength(0); int adv = 0;
-                for (int j = 0, len = s.length(); j < len; j++) {
-                    char ch = s.charAt(j);
-                    if (ch == ' ') { enc.append(DialogFonts.space(sp)); adv += sp; }
-                    else { enc.append(ch); adv += td.micro() ? DialogFonts.microCharAdvance(ch) : DialogFonts.charWidth(ch, false); }
-                }
-                line.emit(enc.toString(), adv, curX, font, -1, col, null, null, sh, false, styleKey);
-            } else for (int st = 0, len = s.length(); st < len; ) {
-                if (s.charAt(st) == ' ') { curX += sp; st++; continue; }
-                int end = st; while (end < len && s.charAt(end) != ' ') end++;
-                String w = s.substring(st, end); int adv = DialogFonts.measure(w, true);
-                line.emit(w, adv, curX, font, -1, col, null, null, sh, true, styleKey); curX += adv; st = end;
-            }
-        }
+        emitCoalescedText(lines);
 
         if (debugWireframe) emitDebugWireframe(lines, line0);
 
@@ -1215,6 +1318,15 @@ public final class PixelCanvas {
                 int dx = x - cursor;
                 if (dx == 0) { run.append(chars); cursor += adv; return; }
                 if (!bold && click == null && hover == null) { run.append(DialogFonts.space(dx)).append(chars); cursor = x + adv; return; }
+            }
+            if (!b && ck == null && hv == null) {
+                int dx = x - cursor;
+                flush();
+                font = f; plainY = yIdx; color = c; click = null; hover = null; shadow = sh; bold = false; textStyleKey = styleKey;
+                if (dx != 0) run.append(DialogFonts.space(dx));
+                run.append(chars);
+                cursor = x + adv;
+                return;
             }
             moveTo(x); flush();
             font = f; plainY = yIdx; color = c; click = ck; hover = hv; shadow = sh; bold = b; textStyleKey = styleKey;

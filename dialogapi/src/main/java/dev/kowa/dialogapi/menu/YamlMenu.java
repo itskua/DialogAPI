@@ -2,13 +2,20 @@ package dev.kowa.dialogapi.menu;
 
 import dev.kowa.dialogapi.animation.DialogAnimations;
 import dev.kowa.dialogapi.animation.DialogAnimations.LoopMode;
+import dev.kowa.dialogapi.api.DialogTheme;
 import dev.kowa.dialogapi.api.DialogViewport;
 import dev.kowa.dialogapi.api.PlaceholderApiBridge;
+import dev.kowa.dialogapi.api.ThemePalette;
 import dev.kowa.dialogapi.api.dialog.DialogButtonSpec;
 import dev.kowa.dialogapi.api.dialog.DialogInputSpec;
 import dev.kowa.dialogapi.api.dialog.DialogTypeSpec;
 import dev.kowa.dialogapi.api.dialog.ItemBodySpec;
 import dev.kowa.dialogapi.canvas.PixelCanvas;
+import dev.kowa.dialogapi.menu.layout.ButtonWidget;
+import dev.kowa.dialogapi.menu.layout.DividerWidget;
+import dev.kowa.dialogapi.menu.layout.LayoutCompiler;
+import dev.kowa.dialogapi.menu.layout.PartialExpander;
+import dev.kowa.dialogapi.menu.layout.ThemedBoxWidget;
 import dev.kowa.dialogapi.menu.widget.*;
 import dev.kowa.dialogapi.pack.*;
 import net.kyori.adventure.key.Key;
@@ -514,14 +521,20 @@ public final class YamlMenu {
         private final boolean hasPapi;
         private final String[] literals;
         private final String[] keys;
+        private final String themeToken;
 
         public Val(String raw, String key, boolean dyn, int intVal, boolean boolVal) {
+            this(raw, key, dyn, intVal, boolVal, null);
+        }
+
+        private Val(String raw, String key, boolean dyn, int intVal, boolean boolVal, String themeToken) {
             this.raw = raw;
             this.key = key;
             this.dyn = dyn;
             this.intVal = intVal;
             this.boolVal = boolVal;
             this.hasPapi = raw != null && raw.indexOf('%') >= 0;
+            this.themeToken = themeToken;
             if (dyn && key == null && raw != null && raw.indexOf('{') >= 0) {
                 int len = raw.length();
                 ArrayList<String> lits = new ArrayList<>(4);
@@ -566,7 +579,12 @@ public final class YamlMenu {
             boolean d = k != null || (raw != null && raw.indexOf('{') >= 0);
             if (d || kind == 0) return new Val(raw == null ? "" : raw, k, d, defInt, defBool);
             if (kind == 1) { try { return new Val(raw, null, false, Integer.parseInt(raw.trim()), false); } catch (Exception e) { return new Val(raw, null, false, defInt, false); } }
-            if (kind == 2) return new Val(raw, null, false, parseColor(raw, defInt, false), false);
+            if (kind == 2) {
+                if (ThemePalette.isTokenRef(raw)) {
+                    return new Val(raw, null, false, defInt & 0xFFFFFF, false, raw.trim());
+                }
+                return new Val(raw, null, false, parseColor(raw, defInt, false), false);
+            }
             return new Val(raw, null, false, 0, raw == null || raw.isBlank() ? defBool : Boolean.parseBoolean(raw.trim()));
         }
 
@@ -583,9 +601,10 @@ public final class YamlMenu {
             try { return Integer.parseInt(asStr(st).trim()); } catch (Exception e) { return intVal; }
         }
         public int asCol(Map<String, Object> st) {
+            if (themeToken != null) return ThemePalette.fromState(st).resolveToken(themeToken, intVal);
             if (!dyn) return intVal;
             if (key != null && st != null && st.get(key) instanceof Number n) return n.intValue() & 0xFFFFFF;
-            return parseColor(asStr(st), intVal, false);
+            return ThemePalette.fromState(st).resolveColor(asStr(st), intVal);
         }
         public boolean asBool(Map<String, Object> st) {
             if (!dyn) return boolVal;
@@ -650,7 +669,7 @@ public final class YamlMenu {
     }
     public record TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
                          int[] tintFrames, int frameTicks, LoopMode loop,
-                         boolean wrap, int lineHeight, int maxLines) implements Element {
+                         boolean wrap, int lineHeight, int maxLines, boolean shadowExplicit) implements Element {
         public TextEl {
             tintFrames = tintFrames == null ? new int[0] : tintFrames.clone();
             frameTicks = Math.max(1, frameTicks);
@@ -659,9 +678,15 @@ public final class YamlMenu {
             maxLines = Math.max(0, maxLines);
         }
         public TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
+                      int[] tintFrames, int frameTicks, LoopMode loop,
+                      boolean wrap, int lineHeight, int maxLines) {
+            this(text, x, y, color, align, micro, bold, shadow, maxW, when, tintFrames, frameTicks, loop,
+                wrap, lineHeight, maxLines, false);
+        }
+        public TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
                       int[] tintFrames, int frameTicks, LoopMode loop) {
             this(text, x, y, color, align, micro, bold, shadow, maxW, when, tintFrames, frameTicks, loop,
-                false, micro ? 7 : 10, 0);
+                false, micro ? 7 : 10, 0, false);
         }
         public TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when) {
             this(text, x, y, color, align, micro, bold, shadow, maxW, when, new int[0], 10, LoopMode.LOOP);
@@ -801,6 +826,8 @@ public final class YamlMenu {
     private final String command;
     private final List<String> aliases;
     private final String commandDescription;
+    private final String themeId;
+    private final boolean themeLocked;
     private final Map<String, Object> stateDefaults;
     private final List<InlineSprite> inlineSprites;
     private final Element[] elements;
@@ -812,12 +839,14 @@ public final class YamlMenu {
 
     private YamlMenu(String id, int w, int h, boolean hideFooter, int refreshTicks, String permission, boolean commandOpenable,
                      String command, List<String> aliases, String commandDescription,
+                     String themeId, boolean themeLocked,
                      Map<String, Object> def, List<InlineSprite> sp, Element[] els,
                      List<InputDef> inputDefs, List<ItemBodyDef> itemDefs, List<ButtonDef> buttonDefs,
                      DialogTypeDef rootDialogType, Map<String, BreakpointPlan> breakpoints) {
         this.id = id; this.width = w; this.height = h; this.hideFooter = hideFooter; this.refreshTicks = refreshTicks;
         this.permission = permission; this.commandOpenable = commandOpenable;
         this.command = command; this.aliases = aliases; this.commandDescription = commandDescription;
+        this.themeId = themeId; this.themeLocked = themeLocked;
         this.stateDefaults = def; this.inlineSprites = sp; this.elements = els;
         this.inputDefs = inputDefs; this.itemDefs = itemDefs; this.buttonDefs = buttonDefs;
         this.rootPlan = new BreakpointPlan(w, h, hideFooter, els, inputDefs, itemDefs, buttonDefs, rootDialogType);
@@ -838,8 +867,11 @@ public final class YamlMenu {
     public String command() { return command; }
     public List<String> aliases() { return aliases; }
     public String commandDescription() { return commandDescription; }
+    public String themeId() { return themeId; }
+    public boolean themeLocked() { return themeLocked; }
     public Map<String, Object> stateDefaults() { return stateDefaults; }
     public boolean hasBreakpoints() { return !breakpoints.isEmpty(); }
+    public boolean responsive() { return !breakpoints.isEmpty(); }
     public Set<String> breakpointIds() { return breakpoints.keySet(); }
     public String dialogType() { return rootPlan.dialogType().type(); }
 
@@ -868,13 +900,34 @@ public final class YamlMenu {
     }
 
     public static YamlMenu load(Path file) throws IOException {
-        try (Reader r = Files.newBufferedReader(file)) { return load(r, file.getFileName().toString().replaceFirst("\\.ya?ml$", "").toLowerCase(Locale.ROOT)); }
+        return load(file, Map.of());
+    }
+
+    public static YamlMenu load(Path file, Map<String, List<Map<?, ?>>> globalPartials) throws IOException {
+        try (Reader r = Files.newBufferedReader(file)) {
+            return load(r, file.getFileName().toString().replaceFirst("\\.ya?ml$", "").toLowerCase(Locale.ROOT), globalPartials);
+        }
     }
 
     public static YamlMenu load(Reader reader, String fallbackId) {
+        return load(reader, fallbackId, Map.of());
+    }
+
+    public static YamlMenu load(Reader reader, String fallbackId, Map<String, List<Map<?, ?>>> globalPartials) {
         YamlConfiguration cfg = YamlConfiguration.loadConfiguration(reader);
         String rawId = cfg.getString("id", fallbackId), id = (rawId == null || rawId.isBlank()) ? fallbackId : rawId;
         String menuId = id.toLowerCase(Locale.ROOT);
+
+        String rawTheme = cfg.getString("theme", null);
+        String parsedTheme = rawTheme == null ? null : ThemePalette.normalizeId(rawTheme);
+        String themeId = parsedTheme == null || parsedTheme.isEmpty() ? null : parsedTheme;
+        boolean themeLocked = cfg.getBoolean("theme-locked", false);
+        boolean responsive = cfg.getBoolean("responsive", false);
+        boolean autoHeight = cfg.getBoolean("auto-height", false);
+
+        Map<String, List<Map<?, ?>>> localTemplates =
+            PartialExpander.parseLocalTemplates(cfg.getConfigurationSection("templates"));
+        Map<String, List<Map<?, ?>>> partials = globalPartials == null ? Map.of() : globalPartials;
 
         Map<String, ConfigurationSection> breakpointSections = new LinkedHashMap<>();
         ConfigurationSection bpRoot = cfg.getConfigurationSection("breakpoints");
@@ -965,40 +1018,79 @@ public final class YamlMenu {
                 sprites.add(new InlineSprite(spriteId, new PackIO.CachedPng(img, PackIO.encodePng(img), SpriteAtlas.computeAdvance(img)), displayHeight));
             }
         }
-        List<Element> elems = parseElements(cfg.getMapList("elements"), mh, 0);
-        Element[] elementArr = elems.toArray(Element[]::new);
         List<InputDef> inputDefs = List.copyOf(parseInputDefs(cfg));
         List<ItemBodyDef> itemDefs = List.copyOf(parseItemDefs(cfg));
         List<ButtonDef> submitDefs = List.copyOf(parseButtonDefs(cfg, "submit"));
         List<ButtonDef> buttonsDefs = List.copyOf(parseButtonDefs(cfg, "buttons"));
         List<ButtonDef> buttonDefs = concatButtonDefs(submitDefs, buttonsDefs);
         DialogTypeDef rootDialogType = parseDialogTypeDef(cfg, null);
-
         boolean rootHideFooter = cfg.getBoolean("hide-footer", true);
+
+        List<Map<?, ?>> expandedRoot = PartialExpander.expand(cfg.getMapList("elements"), localTemplates, partials);
+        DialogViewport rootVp = mw <= DialogTheme.COMPACT_WIDTH ? DialogViewport.COMPACT : DialogViewport.WIDE;
+        List<Element> elems;
         Map<String, BreakpointPlan> breakpoints = new LinkedHashMap<>();
-        for (Map.Entry<String, ConfigurationSection> entry : breakpointSections.entrySet()) {
-            String bpKey = entry.getKey();
-            ConfigurationSection bp = entry.getValue();
-            int bw = breakpointWidth(bpKey, bp);
-            int bh = breakpointHeight(bpKey, bp);
-            validateBreakpointSize(bpKey, bw, bh);
-            boolean bpHideFooter = bp.get("hide-footer") != null ? bp.getBoolean("hide-footer", rootHideFooter) : rootHideFooter;
-            List<Element> bpElems = parseElements(bp.getMapList("elements"), bh, 0);
-            Element[] bpElementArr = bpElems.toArray(Element[]::new);
-            List<InputDef> bpInputs = bp.contains("inputs") ? List.copyOf(parseInputDefs(bp)) : inputDefs;
-            List<ItemBodyDef> bpItems = bp.contains("items") ? List.copyOf(parseItemDefs(bp)) : itemDefs;
-            List<ButtonDef> bpButtons;
-            boolean hasSubmit = bp.contains("submit"), hasButtons = bp.contains("buttons");
-            if (hasSubmit || hasButtons) {
-                List<ButtonDef> bpSubmit = hasSubmit ? parseButtonDefs(bp, "submit") : submitDefs;
-                List<ButtonDef> bpButtonList = hasButtons ? parseButtonDefs(bp, "buttons") : buttonsDefs;
-                bpButtons = concatButtonDefs(bpSubmit, bpButtonList);
-            } else {
-                bpButtons = buttonDefs;
+
+        if (!breakpointSections.isEmpty()) {
+            LayoutCompiler.CompiledLayout rootCompiled = LayoutCompiler.compile(expandedRoot, mw, mh, rootVp);
+            elems = parseElements(rootCompiled.elements(), mh, 0);
+            for (Map.Entry<String, ConfigurationSection> entry : breakpointSections.entrySet()) {
+                String bpKey = entry.getKey();
+                ConfigurationSection bp = entry.getValue();
+                int bw = breakpointWidth(bpKey, bp);
+                DialogViewport bpVp = DialogViewport.parseOrNull(bpKey);
+                if (bpVp == null) bpVp = bw <= DialogTheme.COMPACT_WIDTH ? DialogViewport.COMPACT : DialogViewport.WIDE;
+                boolean bpHasHeight = bp.contains("height") && bp.get("height") != null;
+                int provisionalBh = breakpointHeight(bpKey, bp);
+                List<Map<?, ?>> bpExpanded = PartialExpander.expand(bp.getMapList("elements"), localTemplates, partials);
+                LayoutCompiler.CompiledLayout bpCompiled = LayoutCompiler.compile(bpExpanded, bw, provisionalBh, bpVp);
+                int bh = provisionalBh;
+                if (autoHeight || (!bpHasHeight && usesLayoutContainers(bpExpanded))) {
+                    int upper = bpVp == DialogViewport.WIDE ? DialogTheme.WIDE_HEIGHT : 248;
+                    bh = Math.max(40, Math.min(upper, bpCompiled.contentBottomY() + 8));
+                    bpCompiled = LayoutCompiler.compile(bpExpanded, bw, bh, bpVp);
+                }
+                validateBreakpointSize(bpKey, bw, bh);
+                boolean bpHideFooter = bp.get("hide-footer") != null ? bp.getBoolean("hide-footer", rootHideFooter) : rootHideFooter;
+                List<Element> bpElems = parseElements(bpCompiled.elements(), bh, 0);
+                Element[] bpElementArr = bpElems.toArray(Element[]::new);
+                List<InputDef> bpInputs = bp.contains("inputs") ? List.copyOf(parseInputDefs(bp)) : inputDefs;
+                List<ItemBodyDef> bpItems = bp.contains("items") ? List.copyOf(parseItemDefs(bp)) : itemDefs;
+                List<ButtonDef> bpButtons;
+                boolean hasSubmit = bp.contains("submit"), hasButtons = bp.contains("buttons");
+                if (hasSubmit || hasButtons) {
+                    List<ButtonDef> bpSubmit = hasSubmit ? parseButtonDefs(bp, "submit") : submitDefs;
+                    List<ButtonDef> bpButtonList = hasButtons ? parseButtonDefs(bp, "buttons") : buttonsDefs;
+                    bpButtons = concatButtonDefs(bpSubmit, bpButtonList);
+                } else {
+                    bpButtons = buttonDefs;
+                }
+                DialogTypeDef bpDialogType = parseDialogTypeDef(bp, cfg);
+                breakpoints.put(bpKey, new BreakpointPlan(bw, bh, bpHideFooter, bpElementArr, bpInputs, bpItems, bpButtons, bpDialogType));
             }
-            DialogTypeDef bpDialogType = parseDialogTypeDef(bp, cfg);
-            breakpoints.put(bpKey, new BreakpointPlan(bw, bh, bpHideFooter, bpElementArr, bpInputs, bpItems, bpButtons, bpDialogType));
+        } else if (responsive) {
+            int compactH = resolveResponsiveHeight(cfg, "compact-height", expandedRoot,
+                DialogTheme.COMPACT_WIDTH, DialogViewport.COMPACT, DialogTheme.COMPACT_HEIGHT, 264);
+            int wideH = resolveResponsiveHeight(cfg, "wide-height", expandedRoot,
+                DialogTheme.WIDE_WIDTH, DialogViewport.WIDE, DialogTheme.WIDE_HEIGHT, 288);
+            LayoutCompiler.CompiledLayout compactCompiled = LayoutCompiler.compile(
+                expandedRoot, DialogTheme.COMPACT_WIDTH, compactH, DialogViewport.COMPACT);
+            LayoutCompiler.CompiledLayout wideCompiled = LayoutCompiler.compile(
+                expandedRoot, DialogTheme.WIDE_WIDTH, wideH, DialogViewport.WIDE);
+            List<Element> compactElems = parseElements(compactCompiled.elements(), compactH, 0);
+            List<Element> wideElems = parseElements(wideCompiled.elements(), wideH, 0);
+            breakpoints.put("compact", new BreakpointPlan(DialogTheme.COMPACT_WIDTH, compactH, rootHideFooter,
+                compactElems.toArray(Element[]::new), inputDefs, itemDefs, buttonDefs, rootDialogType));
+            breakpoints.put("wide", new BreakpointPlan(DialogTheme.WIDE_WIDTH, wideH, rootHideFooter,
+                wideElems.toArray(Element[]::new), inputDefs, itemDefs, buttonDefs, rootDialogType));
+            elems = compactElems;
+            if (rootWidthRaw == null) mw = DialogTheme.COMPACT_WIDTH;
+            if (rootHeightRaw == null) mh = compactH;
+        } else {
+            LayoutCompiler.CompiledLayout rootCompiled = LayoutCompiler.compile(expandedRoot, mw, mh, rootVp);
+            elems = parseElements(rootCompiled.elements(), mh, 0);
         }
+        Element[] elementArr = elems.toArray(Element[]::new);
 
         int rawRefresh = cfg.getInt("refresh-ticks", 0);
         int refresh = rawRefresh > 0 ? Math.max(5, rawRefresh) : 0;
@@ -1020,8 +1112,35 @@ public final class YamlMenu {
         String commandDescription = rawCommandDescription == null || rawCommandDescription.isBlank()
             ? "Opens the " + menuId + " DialogAPI menu" : rawCommandDescription.trim();
         return new YamlMenu(menuId, mw, mh, rootHideFooter, refresh,
-            permission, commandOpenable, command, aliases, commandDescription, defaults, sprites, elementArr,
-            inputDefs, itemDefs, buttonDefs, rootDialogType, breakpoints);
+            permission, commandOpenable, command, aliases, commandDescription, themeId, themeLocked,
+            defaults, sprites, elementArr, inputDefs, itemDefs, buttonDefs, rootDialogType, breakpoints);
+    }
+
+    private static boolean usesLayoutContainers(List<Map<?, ?>> elements) {
+        if (elements == null) return false;
+        for (Map<?, ?> el : elements) {
+            if (el == null) continue;
+            String type = str(el, "type", "sprite").trim().toLowerCase(Locale.ROOT);
+            switch (type) {
+                case "spacer", "column", "vstack", "stack", "row", "hstack", "grid", "card" -> { return true; }
+                default -> {}
+            }
+        }
+        return false;
+    }
+
+    private static int resolveResponsiveHeight(ConfigurationSection cfg, String heightKey,
+                                               List<Map<?, ?>> elements, int width, DialogViewport vp,
+                                               int defaultHeight, int maxHeight) {
+        LayoutCompiler.CompiledLayout provisional = LayoutCompiler.compile(elements, width, defaultHeight, vp);
+        int height;
+        if (cfg.contains(heightKey) && cfg.get(heightKey) != null) {
+            height = cfg.getInt(heightKey, defaultHeight);
+        } else {
+            height = Math.max(48, Math.min(maxHeight, provisional.contentBottomY() + 6));
+        }
+        validateBreakpointSize(vp.id(), width, height);
+        return height;
     }
 
     private static int breakpointWidth(String key, ConfigurationSection sec) {
@@ -1119,11 +1238,12 @@ public final class YamlMenu {
                     if (lineHeight < 1) throw new IllegalArgumentException("Text line-height must be >= 1: " + lineHeight);
                     int maxLines = num(m, "max-lines", 0);
                     if (maxLines < 0) throw new IllegalArgumentException("Text max-lines must be >= 0: " + maxLines);
+                    boolean shadowExplicit = m.containsKey("shadow") && m.get("shadow") != null;
                     elems.add(new TextEl(Val.of(str(m, "text", ""), 0, 0, false), xVal, y,
                         Val.of(str(m, "color", "#F4F6FA"), 2, 0xF4F6FA, false), PixelCanvas.Align.valueOf(str(m, "align", "left").toUpperCase(Locale.ROOT)),
                         micro, Val.of(str(m, "bold", "false"), 3, 0, false), Val.of(str(m, "shadow", "true"), 3, 0, true),
                         num(m, "max-width", 0), c, tintFrames, frameTicks, loop,
-                        bool(m, "wrap", false), lineHeight, maxLines));
+                        bool(m, "wrap", false), lineHeight, maxLines, shadowExplicit));
                 }
                 case "bar" -> {
                     if (m.get("width") != null) {
@@ -1216,6 +1336,9 @@ public final class YamlMenu {
                     elems.add(new RepeatEl(items, count, as, indexAs, columns, dx, dy, offsetX, offsetY,
                         offset, limit, c, childEls));
                 }
+                case "box" -> elems.add(new WidgetEl(ThemedBoxWidget.parse(m, mh)));
+                case "button" -> elems.add(new WidgetEl(ButtonWidget.parse(m, mh)));
+                case "divider" -> elems.add(new WidgetEl(DividerWidget.parse(m, mh)));
                 case "dropdown" -> elems.add(new WidgetEl(DropdownWidget.parse(m, mh)));
                 case "toggle" -> elems.add(new WidgetEl(ToggleWidget.parse(m, mh)));
                 case "stepper" -> elems.add(new WidgetEl(StepperWidget.parse(m, mh)));
@@ -2004,8 +2127,16 @@ public final class YamlMenu {
     public PixelCanvas render(SpriteAtlas atlas, Map<String, Object> state, Player player) {
         String vpKey = viewportKeyOf(state);
         BreakpointPlan plan = planFor(vpKey);
-        Map<String, Object> effectiveState = state != null && state.containsKey("viewport")
-            ? state : new ViewportStateOverlay(state, vpKey);
+        boolean needViewportOverlay = state == null || !state.containsKey("viewport");
+        boolean needThemeOverlay = this.themeId != null && (state == null || !state.containsKey(ThemePalette.STATE_KEY));
+        Map<String, Object> effectiveState;
+        if (!needViewportOverlay && !needThemeOverlay) {
+            effectiveState = state;
+        } else {
+            String overlayThemeId = needThemeOverlay ? this.themeId : null;
+            ThemePalette overlayTheme = needThemeOverlay ? ThemePalette.builtInOrNull(this.themeId) : null;
+            effectiveState = new ViewportStateOverlay(state, vpKey, overlayThemeId, overlayTheme);
+        }
         PixelCanvas c = new PixelCanvas(atlas, plan.width(), plan.height());
         plan.dialogType().apply(c, effectiveState, player);
         long tick = effectiveState.get("tick") instanceof Number n ? n.longValue() : 0L;
@@ -2038,34 +2169,55 @@ public final class YamlMenu {
         return c;
     }
 
-    /** Zero-copy state overlay injecting the resolved {@code viewport} key during YAML rendering. */
+    /** Zero-copy state overlay injecting the resolved {@code viewport} and menu-theme defaults during YAML rendering. */
     private static final class ViewportStateOverlay extends AbstractMap<String, Object> {
         private final Map<String, Object> delegate;
         private final String viewport;
+        private final String themeId;
+        private final ThemePalette themeOverride;
 
         ViewportStateOverlay(Map<String, Object> delegate, String viewport) {
+            this(delegate, viewport, null, null);
+        }
+
+        ViewportStateOverlay(Map<String, Object> delegate, String viewport, String themeId, ThemePalette themeOverride) {
             this.delegate = delegate;
             this.viewport = viewport;
+            this.themeId = themeId;
+            this.themeOverride = themeOverride;
         }
 
         @Override public Object get(Object key) {
             if ("viewport".equals(key)) return viewport;
+            if (ThemePalette.STATE_KEY.equals(key) && themeOverride != null) return themeOverride;
+            if ("theme".equals(key) && themeId != null) {
+                Object existing = delegate == null ? null : delegate.get("theme");
+                return existing == null ? themeId : existing;
+            }
             return delegate == null ? null : delegate.get(key);
         }
 
         @Override public boolean containsKey(Object key) {
             if ("viewport".equals(key)) return true;
+            if (ThemePalette.STATE_KEY.equals(key) && themeOverride != null) return true;
+            if ("theme".equals(key) && themeId != null && (delegate == null || !delegate.containsKey("theme"))) return true;
             return delegate != null && delegate.containsKey(key);
         }
 
         @Override public int size() {
-            return (delegate == null ? 0 : delegate.size()) + 1;
+            int size = delegate == null ? 0 : delegate.size();
+            if (delegate == null || !delegate.containsKey("viewport")) size++;
+            if (themeOverride != null && (delegate == null || !delegate.containsKey(ThemePalette.STATE_KEY))) size++;
+            if (themeId != null && (delegate == null || !delegate.containsKey("theme"))) size++;
+            return size;
         }
 
         @Override public Set<Map.Entry<String, Object>> entrySet() {
             LinkedHashMap<String, Object> copy = new LinkedHashMap<>();
             if (delegate != null) copy.putAll(delegate);
             copy.put("viewport", viewport);
+            if (themeOverride != null) copy.put(ThemePalette.STATE_KEY, themeOverride);
+            if (themeId != null && !copy.containsKey("theme")) copy.put("theme", themeId);
             return Collections.unmodifiableMap(copy).entrySet();
         }
     }
@@ -2226,7 +2378,9 @@ public final class YamlMenu {
                 int ty = t.y().asInt(state);
                 if (!yInBounds(root, target, ty)) return;
                 boolean bold = t.bold().asBool(state);
-                boolean shadow = t.shadow().asBool(state);
+                boolean shadow = t.shadowExplicit()
+                    ? t.shadow().asBool(state)
+                    : ThemePalette.fromState(state).textShadow();
                 int color = t.tintFrames().length > 0
                     ? DialogAnimations.cycleColor(t.tintFrames(), tick, t.frameTicks(), t.loop())
                     : t.color().asCol(state);
