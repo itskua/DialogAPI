@@ -1,6 +1,6 @@
 # Formal invariants, proofs, and counterexample audit
 
-This document formalizes the layout, font, shader, caching, concurrency, HTTP, Nexo merge, access-control, and lifecycle invariants of DialogAPI (`dialogapi/`), Oathbound (`addons/oathbound/`), Wayfinder (`addons/wayfinder/`), and DialogAPI-Skript (`addons/DialogAPI-Skript/`) for Paper 1.21.11 through 26.4 (pack formats `75` to `104`) and Nexo 1.30+. Each theorem pairs with a seeded property-based test (`PT-01` through `PT-14`) in the test suite invoked by `./gradlew testAll testPaper26All verifyAbi`.
+This document formalizes the layout, font, shader, caching, concurrency, HTTP, Nexo merge, access-control, lifecycle, dialog-input, native hitbox interaction, structural fingerprinting, and Java 21 ABI invariants of DialogAPI (`dialogapi/`), Oathbound (`addons/oathbound/`), Wayfinder (`addons/wayfinder/`), and DialogAPI-Skript (`addons/DialogAPI-Skript/`) for Paper 1.21.11 through 26.4 (pack formats `75` to `104`) and Nexo 1.30+. Sections 1 through 15 each pair with a seeded property-based test (`PT-01` through `PT-14`) in the test suite invoked by `./gradlew testAll testPaper26All verifyAbi`; Sections 16 through 18 formalize Phase 2 input security, structural fingerprinting, and Java 21 ABI guarantees verified by the same test suites and `:verifyAbi`.
 
 Run the universal verification command `./gradlew testAll testPaper26All verifyAbi --no-daemon`: `testAll` runs every module on the JDK 21 toolchain against Paper 1.21.11, `testPaper26All` runs every module on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled universal Java 21 JAR, and `verifyAbi` requires class file major version `65` and resolves external references against the Paper 26.3 / Adventure 5.2.0 classpath. The suite includes `LiveAndAnimationPropertiesTest` for `DialogAnimations`, animated YAML menus, built-in tile and map sprites, tile-grid drawing, and live session lifecycle, and `WayfinderMapPropertiesTest` for Wayfinder map rendering and waypoint behavior, alongside the property tests cited below.
 
@@ -21,7 +21,10 @@ Run the universal verification command `./gradlew testAll testPaper26All verifyA
 13. [HTTP `PackSnapshot` atomicity and RFC 9110 semantics](#13-http-packsnapshot-atomicity-and-rfc-9110-semantics)
 14. [Nexo merge preservation, overlay deduplication, and listener lifecycle](#14-nexo-merge-preservation-overlay-deduplication-and-listener-lifecycle)
 15. [Access control, click rate limiting, fallback allowlists, and pack-output hygiene](#15-access-control-click-rate-limiting-fallback-allowlists-and-pack-output-hygiene)
-16. [Counterexample and regression matrix](#16-counterexample-and-regression-matrix)
+16. [Security, input validation, and action integrity](#16-security-input-validation-and-action-integrity)
+17. [Structural fingerprinting and live-frame deduplication](#17-structural-fingerprinting-and-live-frame-deduplication)
+18. [Universal Java 21 ABI compatibility](#18-universal-java-21-abi-compatibility)
+19. [Counterexample and regression matrix](#19-counterexample-and-regression-matrix)
 
 ## 1. Canvas geometry and non-wrap bound
 
@@ -57,9 +60,9 @@ Verified over all 4,095 valid values and out-of-range sentinels in `CanvasAndFon
 
 ## 3. PixelCanvas cursor X conservation induction
 
-**Theorem (INV-03).** Let $L_i$ be any non-empty line (`lines[i].used == true`) of a compiled `PixelCanvas(atlas, W, H)`. After `L_i.finish(W)` completes, Minecraft's horizontal cursor on line $i$ equals $W$ pixels, and every sprite, hitbox, and text run starts at its target coordinate $x$.
+**Theorem (INV-03).** Let $L_i$ be any non-empty line (`lines[i].used == true`) of a compiled `PixelCanvas(atlas, W, H)`. After `L_i.finish(W)` completes, Minecraft's horizontal cursor on line $i$ equals $W$ pixels, and every sprite, hitbox, text run, player head, and atlas sprite starts at its target coordinate $x$. Player heads drawn with `drawPlayerHead` and atlas sprites drawn with `drawAtlasSprite` emit an Adventure `ObjectComponent` on line $\lfloor y / \texttt{DialogFonts.LINE\_HEIGHT} \rfloor$ (`LINE_HEIGHT = 9`) and advance the cursor by exactly `OBJECT_ADVANCE = 8` pixels.
 
-**Proof by induction on calls to `Line.emit` and `Line.moveTo`.**
+**Proof by induction on calls to `Line.emit`, `Line.emitObject`, and `Line.moveTo`.**
 
 Maintain the loop invariant $\mathcal{I}$. Let $C_{\text{sim}}$ be the cumulative pixel advance of all Adventure `Component` nodes appended to `out` plus all glyphs buffered in `run`. Then $C_{\text{sim}} = \texttt{cursor}$.
 
@@ -74,9 +77,10 @@ Maintain the loop invariant $\mathcal{I}$. Let $C_{\text{sim}}$ be the cumulativ
   - For bold text, each non-space word adds `measure(w, true) = sum(base(c) + 1)`, matching Minecraft's +1px bold bitmap advance while keeping space jumps outside bold spans.
   - On the fused same-style path, either $dx = 0$ or `!bold && click == null && hover == null` appends `DialogFonts.space(dx)` and `chars`, moving $C_{\text{sim}}$ to `x + adv = cursor'`.
   - On the style-change path, `moveTo(x)` moves $C_{\text{sim}}$ to `x`, `flush()` preserves $C_{\text{sim}}$, and buffering `chars` sets $C'_{\text{sim}} = x + \texttt{adv} = \texttt{cursor}'$.
+- **Inductive step for `emitObject(obj, adv, x)`.** Each `ObjectDraw` recorded by `drawPlayerHead` or `drawAtlasSprite` is emitted by `PixelCanvas.compile()` on line $i = \lfloor y / 9 \rfloor$ with `adv = OBJECT_ADVANCE = 8`. `moveTo(x)` brings $C_{\text{sim}} = \texttt{cursor} = x$ by the previous step; `flush()` transfers `run` to `out` without changing $C_{\text{sim}}$; appending the `ObjectComponent` `obj` advances $C_{\text{sim}}$ by the fixed 8 px object advance; and `cursor += adv` sets $\texttt{cursor}' = x + 8 = C'_{\text{sim}}$. Thus $\mathcal{I}$ holds.
 - **Termination.** `finish(W)` calls `moveTo(W)` and `flush()`. That empties `run` and sets $C_{\text{sim}} = W$. Because `lines[lastLine]` is marked `used = true`, the final line spans width `W` and anchors the dialog width to `(W, H)`. $\blacksquare$
 
-Verified by Minecraft font JSON and PNG simulation across 1,440 Oathbound states and 1,000 seeded fuzzed canvases in `CanvasAndFontPropertiesTest` and `OathboundUiPropertiesTest`.
+Verified by Minecraft font JSON and PNG simulation across 1,440 Oathbound states and 1,000 seeded fuzzed canvases in `CanvasAndFontPropertiesTest` and `OathboundUiPropertiesTest`; the extended `FontSimulator` models `ObjectComponent` nodes on line `y / DialogFonts.LINE_HEIGHT` with exact `OBJECT_ADVANCE = 8` px advance and cursor conservation.
 
 ## 4. Zero breakable ASCII spaces and line-splitting immunity
 
@@ -87,16 +91,20 @@ $$\texttt{PlainTextComponentSerializer.plainText().serialize(c)} \cap \{\text{U+
 1. Sprites and hitboxes emit only PUA codepoints in `U+E100..U+F8FF`, and cursor jumps emit only PUA codepoints in `U+E000..U+E02A`.
 2. Text and micro strings pass through `DialogFonts.normalizeText` or `DialogFonts.normalizeMicroText`, which drop every control character `c < 32 || c == 127`, removing `\r`, `\t`, and `\n` from inline text.
 3. In `PixelCanvas.compile()`, non-bold text replaces every `' '` (U+0020) with `DialogFonts.space(sp)` (`U+E002` for 4px vanilla space, `U+E001 U+E000` for 3px micro space). Bold text skips `' '` runs by incrementing `curX += sp` and emitting only non-space tokens via `moveTo(curX)`.
-4. Only explicit `Component.newline()` separators appear between the `lastLine + 1` rows. No U+0020 character enters the compiled component tree. $\blacksquare$
+4. `drawPlayerHead` and `drawAtlasSprite` emit `Component.object(...)` nodes (`ObjectComponent`) through `Line.emitObject`; these carry structured `ObjectContents` (player head or atlas sprite data) rather than literal text content and contribute zero U+0020, U+000D, or U+0009 characters.
+5. Only explicit `Component.newline()` separators appear between the `lastLine + 1` rows. No U+0020 character enters the compiled component tree. $\blacksquare$
+
+Verified by the extended `FontSimulator`, which confirms `ObjectComponent` node emission on line `y / DialogFonts.LINE_HEIGHT`, exact `OBJECT_ADVANCE = 8` px advance, and zero ASCII space characters in compiled canvases containing player heads and atlas sprites.
 
 ## 5. Inline space-run fusion safety
 
-**Invariant (INV-05).** `PixelCanvas.Line` fuses a horizontal cursor jump `DialogFonts.space(dx)` into the active `run` buffer only when `!bold && click == null && hover == null`.
+**Invariant (INV-05).** `PixelCanvas.Line` fuses a horizontal cursor jump `DialogFonts.space(dx)` into the active `run` buffer only when `!bold && click == null && hover == null`. `Line.emitObject` always flushes the active `run` before emitting an `ObjectComponent`, so `ObjectComponent`s are never fused with space runs. Every hit entry, including `HoverEvent.showItem` and native `ClickEvent`s (`open_url`, `copy_to_clipboard`, `suggest_command`), preserves its own isolated styled component.
 
 **Proof.**
-1. *Why `click == null && hover == null` is required.* Minecraft computes a component's interactive bounding box from the union of glyph boxes inside that styled `Component`. Appending `DialogFonts.space(dx)` inside a clickable hitbox component would stretch its click box across `[x_hit + adv_hit, x_next]` and trigger the wrong action on neighboring widgets. Flushing before `moveTo` isolates every `ClickEvent` and `HoverEvent` to its single hitbox glyph.
+1. *Why `click == null && hover == null` is required.* Minecraft computes a component's interactive bounding box from the union of glyph boxes inside that styled `Component`. Appending `DialogFonts.space(dx)` inside a clickable hitbox component would stretch its click box across `[x_hit + adv_hit, x_next]` and trigger the wrong action on neighboring widgets. Flushing before `moveTo` isolates every `ClickEvent` and `HoverEvent` to its single hitbox glyph. This applies equally to text tooltips (`HoverEvent.showText`), item hovers (`HoverEvent.showItem` from `addItemHitbox` / `itemHoverEvent`), and native client clicks (`HitClick.OpenUrl` -> `ClickEvent.openUrl`, `HitClick.CopyToClipboard` -> `ClickEvent.copyToClipboard`, `HitClick.SuggestCommand` -> `ClickEvent.suggestCommand`): each `HitEntry` carries a non-null click and optional hover, so both `emit` and `moveTo` flush before and after the hitbox glyph rather than fusing a cursor jump into the styled component.
 2. *Why `!bold` is required.* Bold styling alters bitmap glyph advance behavior in Minecraft's `Font.StringRenderOutput`. Flushing bold runs before `SPACE_STYLE` guarantees space glyphs always render with `bold = false` and exact advance `dx`.
-3. *Why plain fusion is sound.* Every font (`y*`, `t*`, `m*`) includes the same `SPACE_PROVIDER_JSON` (`U+E000..U+E02A`), and space glyphs draw no pixels so `color` and `shadow` have no visual effect on them. $\blacksquare$
+3. *Why plain fusion is sound.* Every font (`y*`, `t*`, `m*`) includes the same `SPACE_PROVIDER_JSON` (`U+E000..U+E02A`), and space glyphs draw no pixels so `color` and `shadow` have no visual effect on them.
+4. *Why `ObjectComponent` isolation is sound.* `Line.emitObject(obj, OBJECT_ADVANCE, x)` calls `moveTo(x)` and then `flush()` before `out.append(obj)`. Any buffered text or space run is therefore finalized into its own styled component before the object is appended; after appending, `run` is empty and the cursor advances by exactly `OBJECT_ADVANCE = 8`. A following `moveTo` or `emit` starts a fresh run, so player heads and atlas sprites can neither fuse into nor stretch an adjacent space run or click/hover bounding box. $\blacksquare$
 
 ## 6. Mojang bitmap font ascent and height condition
 
@@ -256,7 +264,51 @@ Verified across both `MergeStrategy` modes, repeated `k = 1..5` merges, language
 
 Verified in `CoreReworkTest` for menu permission and command-openable defaults, click rate limiting with exact `close` bypass and quit cleanup, fallback allowlisting, owner cleanup, and stale pack pruning.
 
-## 16. Counterexample and regression matrix
+## 16. Security, input validation, and action integrity
+
+**Invariant (INV-16).**
+1. **Strict URL validation.** `PixelCanvas.validateHttpUrl(String)` accepts only non-null URLs whose trimmed form contains no control characters (`c <= 0x1F` or `c == 0x7F`), no whitespace or space characters, parses as a valid `URI`, uses an `http` or `https` scheme (case-insensitive), and has a non-blank host. It rejects `javascript:`, `file:`, `data:`, missing or malformed schemes, control characters, embedded whitespace, malformed URIs, and missing hosts. `PixelCanvas.HitClick.OpenUrl` validates in its constructor; `addUrlHitbox` constructs `HitClick.OpenUrl`; YAML `open_url:` validates static values at load and dynamic values at render.
+2. **Input key validation.** `DialogInputSpec.validateKey(String)` requires a non-null, non-blank key matching `^[A-Za-z0-9_]+$` and rejects the reserved key `"action"`. Every `DialogInputSpec` variant validates its key in its compact constructor, `YamlMenu.parseInputDefs` validates YAML `inputs:` keys with the same function, and `PixelCanvas.addInput` rejects null inputs and duplicate keys.
+3. **Action whitelist and input scope.** For every compiled canvas,
+   $$\texttt{allowedActions()} = \{\texttt{"close"}\} \cup \{\textit{actionId} : \texttt{HitClick.Custom}(\textit{actionId}) \in \texttt{hitEntries}\} \cup \{\textit{actionId} : \texttt{DialogButtonSpec} \in \texttt{submitButtons}\}.$$
+   `DialogEngine.handleClickAction` rejects any declarative YAML action chain whose action string is not an exact member of the active session's allowlist, while native `HitClick` client actions (`OpenUrl`, `CopyToClipboard`, `SuggestCommand`) execute client-side and are never dispatched through the server action chain. Rendered `submit:` / `buttons:` button `actionId` values are registered through `addSubmitButton` into the same allowlist. At click dispatch, submitted input values are exposed to placeholder resolution as `input.<key>` keys alongside session state (`DialogEngine.resolveScope`); input values are not written into `session.state()` unless an action such as `set_state` explicitly writes them.
+4. **Input extraction tolerance.** `PaperDialogPlatform.extractInputsFromView(DialogResponseView, List<DialogInputSpec>)` skips missing or malformed fields without aborting extraction, coerces boolean, float, and text values with safe fallbacks, and returns an unmodifiable map; `DialogPlatform.extractInputValues` defaults to an empty map.
+
+**Proof.**
+1. `validateHttpUrl` (1) rejects any original character with `c <= 0x1F || c == 0x7F`, (2) trims and rejects blank strings, (3) rejects every remaining `Character.isWhitespace(c) || Character.isSpaceChar(c)` character, (4) constructs `new URI(trimmed)` and propagates syntax failure as `IllegalArgumentException`, (5) checks `scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https")` which rejects `javascript:`, `file:`, `data:`, and null/other schemes, and (6) requires a non-null, non-blank `uri.getHost()`. Only `http`/`https` URLs with a host can therefore escape as the returned trimmed string. `YamlMenu.load` calls `validateHttpUrl` for static hitbox actions starting with `open_url:`; at render time every `open_url:` action reaches `addUrlHitbox` -> `HitClick.OpenUrl` -> `validateHttpUrl`, so dynamic values are validated on the same path.
+2. All four `DialogInputSpec` record compact constructors call `validateKey(key)`, and `YamlMenu.parseInputDefs` calls `DialogInputSpec.validateKey(key)` before switching on type. The reserved-value check `"action".equals(key)` prevents an input key from colliding with the `action` field extracted from a `DialogResponseView` / click payload. `PixelCanvas.addInput` scans existing `inputs` for `existing.key().equals(input.key())` and throws before insertion, guaranteeing key uniqueness.
+3. `PixelCanvas.allowedActions()` starts with `"close"`, adds `custom.actionId()` only for `HitClick.Custom` entries, and adds every `DialogButtonSpec.actionId()`. `DialogEngine.handleClickAction` obtains the active session and returns without dispatching when `!session.allowedActions().contains(action)` on the declarative path. `PaperDialogPlatform.compileCanvas` registers submit buttons with `DialogAction.customClick(PixelCanvas.CLICK_ACTION_KEY, PixelCanvas.actionTag(btn.actionId()))`, so their `actionId` is both allowlisted and delivered to the click handler. `DialogEngine.resolveScope(ClickContext)` copies `ctx.state()` and then adds `"input." + key -> value` for each submitted input; built-in `open_menu`/`open`, `set_state`, `command`/`cmd`/`player_cmd`, `console`/`console_cmd`, `sound`, and `msg`/`message` call `YamlMenu.resolve(arg, resolveScope(ctx))`. The input map is stored in `ActiveSession.inputSpecs` and `ClickContext.inputs` / `DialogClickEvent.inputs`; only `set_state`, `toggle_state`, and the Java session state APIs mutate `session.state()`.
+4. `extractInputsFromView` iterates the supplied specs, wraps each `DialogResponseView` getter in `try/catch`, applies `BooleanInput` `onTrue`/`onFalse` or `"true"`/`"false"` fallback and finite-float parsing for `NumberRangeInput`, falls back between text/float/boolean for `TextInput`/`SingleOptionInput`, inserts only non-null values into a `LinkedHashMap`, and returns `Collections.unmodifiableMap(out)`. A missing or malformed field cannot prevent later specs from being extracted. $\blacksquare$
+
+## 17. Structural fingerprinting and live-frame deduplication
+
+**Invariant (INV-17).** For every `PixelCanvas` $c$, `fastSignature()` is a deterministic pure function of the canvas's rendered structure that returns `Long.toHexString(h1) + ':' + Long.toHexString(h2)` without invoking `compile()` or JSON serialization. The 128-bit mixed state covers, in order:
+
+- Canvas `width` and `height`, plus list counts for sprites, text, hit entries, inputs, item bodies, submit buttons, and object draws.
+- Every `SpriteDraw`: sprite codepoint, `x`, `y`, `tintRgb`, and glyph advance.
+- Every `TextDraw`: `x`, `y`, `colorRgb`, `micro`/`bold`/`shadow` flag bits, and every character of the text.
+- Every `HitEntry`: hit sprite codepoint, `x`, `y`, `w`, `h`, `clickTag` (`custom:<actionId>`, `url:<url>`, `copy:<text>`, or `suggest:<command>`), and `hoverTag` (`show_text` component text or `show_item` item key, count, NBT, and sorted data components).
+- Every `DialogInputSpec`: `key`, `label`, variant tag, and all variant fields (`TextInput` width/initial/maxLength/labelVisible/multilineMaxLines/multilineHeight; `NumberRangeInput` width/start/end/step/initial/labelFormat; `BooleanInput` initial/onTrue/onFalse; `SingleOptionInput` width/labelVisible and every `OptionEntry` id/display/initial).
+- Every `ItemBodySpec`: item tag (material key, amount, item meta hash), description string or null, description width, decoration/tooltip flags, width, and height.
+- Every `DialogButtonSpec`: label, tooltip string or null, width, and action ID.
+- Every `ObjectDraw`: `x`, `y`, and signature tag covering player head parameters (hat, source player UUID/name, contents id/name/texture, sorted profile properties) or atlas sprite keys (resolved default or explicit atlas key plus sprite key).
+
+**Proof.**
+`fastSignature()` traverses only the private `spriteDraws`, `textDraws`, `hitEntries`, `inputs`, `itemBodies`, `submitButtons`, and `objectDraws` lists plus `width`/`height`. Each field is passed through `mix1` (FNV-1a-style xor/multiply) and/or `mix2` (SplitMix-style mixing), with counts and null sentinels encoded so absent values differ from present values. Because the traversal order and inputs are fixed, two canvases with identical rendered structure always produce identical signatures, and every covered field is mixed into `h1`/`h2` before finalization; the signature is a 128-bit fingerprint rather than a mathematical injection. `DialogEngine` uses `fastSignature()` in `LiveRefreshTracker.shouldEmit(signature)` for live refresh deduplication and keys `liveDialogCache` by `(hideFooter ? "H:" : "V:") + signature`, so an input, item body, submit button, hover, native click, player head, or atlas sprite change is not omitted from the structural fingerprint and drives a new compiled dialog. $\blacksquare$
+
+Verified by the suite's `fastSignature` regression and fuzzing tests across full canvas heights, hover/click variants, dialog inputs, item bodies, submit buttons, and object-component draws.
+
+## 18. Universal Java 21 ABI compatibility
+
+**Invariant (INV-18).** Every universal JAR emitted by the build satisfies:
+1. **Java 21 bytecode.** All modules compile with the JDK 21 toolchain and release target 21, producing class file major version `65`; one JAR per plugin runs on Paper 1.21.11 through 26.4 on Java 21 or newer.
+2. **Cross-version binary references.** External references used by Phase 2 resolve compatibly across Paper 1.21.11 (Adventure 4.26.1) and Paper 26.3+ (Adventure 5.2.0), including `Component.object(ObjectContents)`, `ObjectContents.playerHead()`, `ObjectContents.sprite(Key)`, `ObjectContents.sprite(Key, Key)`, `HoverEvent.showItem` / `HoverEvent.ShowItem`, `ItemStack.asHoverEvent()`, and Paper dialog types `DialogInput` (text, number range, boolean, single option), `DialogBody` (`plainMessage`, `item`), `DialogType` (`notice`, `multiAction`), and `DialogResponseView`.
+3. **Verification coverage.** `testAll` executes the suite on JDK 21 against Paper 1.21.11, `testPaper26All` executes every module on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled Java 21 JAR, and `verifyAbi` runs the JDK 25 ABI verifier over every built JAR.
+
+**Proof.**
+The shared `build-logic` convention sets the Java toolchain and `options.release` to 21, so `javac` cannot emit references or class files that require a later runtime, and `AbiVerifier` enforces class file major version `65` on each JAR. `verifyAbi` resolves every external class and member reference in the universal JARs against the Paper 26.3 / Adventure 5.2.0 ABI classpath and fails on unresolved symbols; Paper-version-sensitive calls are concentrated behind the `DialogPlatform` seam and defensive runtime guards in `PaperDialogPlatform`, `DialogEngine`, `PixelCanvas`, and `YamlMenu`. The same compiled bytecode is exercised under both Paper 1.21.11 (Adventure 4.26.1) by `testAll` and Paper 26.3+ (Adventure 5.2.0) by `testPaper26All`, covering the input, body, hover, object-component, and response-view paths. Together these checks establish source-level Java 21 compatibility and binary-compatible linking across both supported Paper and Adventure lines. $\blacksquare$
+
+## 19. Counterexample and regression matrix
 
 ### Historical rendering and protocol regressions
 

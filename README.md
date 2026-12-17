@@ -14,6 +14,9 @@ Read the full documentation at [itskua.gitbook.io/dialogapi-docs](https://itskua
 - Ships one universal Java 21 JAR per plugin for Paper 1.21.11 through 26.4 on Java 21 or newer. The repository builds with Gradle 9.9.4 using shared conventions in `build-logic/` and the `gradle/libs.versions.toml` version catalog. `testAll` runs the Paper 1.21.11 / JDK 21 suite, `testPaper26All` runs the suite on JDK 25 against Paper 26.3 using the exact compiled Java 21 JAR, and `verifyAbi` checks bytecode major version `65` and Paper 26.3 / Adventure 5.2.0 ABI resolution.
 - Ships one resource pack layout for formats `75` through `104` (`min_format: 75`, `max_format: 104`). The universal pack shares the `oath_v75` and `oath_v97` shader overlays, so mixed-client ViaVersion servers render menus on 1.21.11 and 26.4 clients at the same time.
 - Loads declarative YAML menus from `plugins/DialogAPI/menus/*.yml` with sprites, inline boxes, regular and micro small-caps text, progress bars, click hitboxes, `{placeholder}` values, `when` conditions, and chained click actions.
+- Renders native Paper 1.21.11–26.4 dialog forms from Java or YAML with `DialogInputSpec` text and multiline fields, number range sliders, boolean toggles, and single-option selectors, `ItemBodySpec` item bodies, and `DialogButtonSpec` submit footers, then extracts typed `DialogResponseView` values through `DialogEngine.ClickContext`, `DialogClickEvent`, and `{input.<key>}` placeholders in YAML click actions.
+- Supports complete hitbox interactivity: text tooltips (`tooltip:`), item hovers (`PixelCanvas.addItemHitbox` / `HoverEvent.showItem`), and native client click actions (`open_url:` / `addUrlHitbox` with strict `http://` and `https://` validation, `copy:` / `addCopyHitbox`, and `suggest:` / `addSuggestHitbox`).
+- Draws live player heads (`PixelCanvas.drawPlayerHead` / `type: player_head`) and native atlas sprites (`PixelCanvas.drawAtlasSprite` / `type: atlas_sprite`) through Adventure `ObjectComponent` with an 8 px advance and zero resource-pack glyphs required.
 - Refreshes live menus on a tick interval with `refresh-ticks`. Built-in placeholders such as `{player}`, `{ping}`, `{online}`, `{world}`, `{x}`, `{y}`, `{z}`, `{biome}`, `{facing}`, and `{tick}` update on every refresh tick, and DialogAPI sends a new dialog only when the compiled frame changes.
 - Animates sprites and text from YAML with frame lists, tint frames, frame durations, and `loop`, `ping_pong`, or `once` playback.
 - Draws live map and radar layouts from Java with `PixelCanvas.drawTileGrid`, `drawDashedLine`, and `drawMarker` using the built-in `px_4`, `px_6`, `px_8`, arrow, pin, player, pulse, zoom, compass, and target sprites.
@@ -97,6 +100,50 @@ Oathbound loads its six class definitions from [`addons/oathbound/src/main/resou
    ```
    If Oathbound is installed, run `/class` to open the class chooser. If Wayfinder is installed, run `/map` to open the live interactive map and radar. If DialogAPI-Skript and Skript 2.17+ are installed, load the example at [`addons/DialogAPI-Skript/examples/shop.sk`](addons/DialogAPI-Skript/examples/shop.sk) and run `/shop`.
 
+5. Native Paper dialog features work alongside pixel UI in the same menu:
+   ```yaml
+   id: feedback
+   width: 360
+   height: 220
+   hide-footer: true
+
+   inputs:
+     - { type: text, key: hero, label: "Hero name", initial: "{player}", max-length: 24 }
+     - { type: range, key: rating, label: "Rating", min: 1, max: 5, step: 1, initial: 5 }
+     - { type: toggle, key: public, label: "Public", initial: true, on-true: "YES", on-false: "NO" }
+     - type: select
+       key: role
+       label: "Role"
+       options:
+         - { id: builder, display: "Builder", initial: true }
+         - miner
+
+   items:
+     - material: diamond
+       amount: 1
+       name: "Reward"
+       description: "Shown as a native item body."
+
+   submit:
+     - { label: "Submit feedback", width: 160, action: "callback:feedback_submit" }
+
+   elements:
+     - { type: player_head, x: 16, y: 16, hat: true }
+     - { type: atlas_sprite, atlas: "minecraft:blocks", sprite: "block/diamond_block", x: 40, y: 16 }
+     - { type: hitbox, x: 16, y: 48, width: 120, height: 18, action: "open_url:https://docs.papermc.io/", tooltip: "OPEN PAPER DOCS" }
+     - { type: hitbox, x: 148, y: 48, width: 120, height: 18, action: "copy:/dialogapi open feedback", tooltip: "COPY COMMAND" }
+   ```
+   Read typed input values in Java through `DialogEngine.ClickContext` or `DialogClickEvent`:
+   ```java
+   engine.registerCallback("feedback_submit", ctx -> {
+       String hero = ctx.inputText("hero");
+       Integer rating = ctx.inputInt("rating");
+       Boolean isPublic = ctx.inputBoolean("public");
+       ctx.engine().close(ctx.player());
+   });
+   ```
+   In YAML click actions, built-in actions (`set_state`, `msg`, `command`, `console`, `sound`, `open_menu`) expose submitted inputs as `{input.<key>}` placeholders without writing them into session state.
+
 ## Documentation
 
 Browse the live site at [itskua.gitbook.io/dialogapi-docs](https://itskua.gitbook.io/dialogapi-docs), or read the Markdown guides in this repository:
@@ -104,13 +151,13 @@ Browse the live site at [itskua.gitbook.io/dialogapi-docs](https://itskua.gitboo
 | Guide | What it covers |
 | --- | --- |
 | [Getting started](docs/GETTING_STARTED.md) | Requirements, building all four universal plugins with Gradle, `build-logic/`, and `gradle/libs.versions.toml`, installation, config files, and all `/dialogapi`, `/class`, `/skilltree`, and `/map` commands |
-| [YAML menus reference](docs/MENUS_YAML_REFERENCE.md) | Full `menus/*.yml` schema including `permission` and `command-openable`, inline sprites, elements, live placeholders, `refresh-ticks`, animations, `when` conditions, click actions, and a warps menu example |
+| [YAML menus reference](docs/MENUS_YAML_REFERENCE.md) | Full `menus/*.yml` schema including `permission` and `command-openable`, inline sprites, elements, native `inputs:`, `items:`, and `submit:`/`buttons:` sections, `{input.<key>}` action placeholders, hitbox tooltips and native actions, `player_head` and `atlas_sprite` elements, live placeholders, `refresh-ticks`, animations, `when` conditions, click actions, and a warps menu example |
 | [Skript addon guide](docs/SKRIPT.md) | Building script-defined menus and assets with DialogAPI-Skript, events, conditions, state updates, pack controls, and asset path safety |
 | [Custom assets and sprite atlas](docs/CUSTOM_ASSETS.md) | Drop-in PNGs, plugin sprite sheets, animated strips, icon Y-row ranges, built-in tile and map sprites, alpha-1 hitboxes, and engine limits |
-| [Java API guide](docs/JAVA_API.md) | Building plugins on `dev.kowa.dialogapi` with Maven publishing, `MenuOptions` access control, `PackHost` and `ActionHandler` SPIs, batch state updates, live menus, tile grids, dialog caching, and native fallback allowlists |
+| [Java API guide](docs/JAVA_API.md) | Building plugins on `dev.kowa.dialogapi` with Maven publishing, `MenuOptions` access control, `DialogInputSpec`/`ItemBodySpec`/`DialogButtonSpec`, typed input extraction, hitbox hovers and native click actions, `ObjectComponent` player heads and atlas sprites, `PackHost` and `ActionHandler` SPIs, batch state updates, live menus, tile grids, dialog caching, and native fallback allowlists |
 | [Nexo and pack hosting](docs/NEXO_AND_PACK_HOSTING.md) | All five `pack.hosting` modes, custom `PackHost` registrations, Nexo 1.30+ merging, built-in HTTP hosting, reverse proxies, external CDNs, and pack archive pruning |
 | [Multi-version shaders](docs/MULTI_VERSION_SHADERS.md) | The universal Java 21 JAR for Paper 1.21.11 through 26.4, `ShaderOverlayRegistry`, and the `oath_v75` and `oath_v97` shader overlays |
-| [Formal invariants and proofs](docs/INVARIANTS_AND_PROOFS.md) | Layout, font, shader, HTTP, and Nexo invariants with property-based verification tests |
+| [Formal invariants and proofs](docs/INVARIANTS_AND_PROOFS.md) | Layout, font, shader, HTTP, Nexo, input security, structural fingerprinting, and Java 21 ABI invariants with property-based verification tests |
 
 ## Upcoming features
 
