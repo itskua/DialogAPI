@@ -126,6 +126,12 @@ public final class ResourcePackBuilder {
         atlas.registerIcon("ico_info", pixelArt(new String[]{
             "........", "...##...", "........", "..####..", "...##...", "...##...", "..####..", "........"
         }));
+        atlas.registerIcon("ico_lock", pixelArt(new String[]{
+            "..####..", ".#....#.", ".#....#.", "########", "###..###", "###..###", "########", "........"
+        }));
+        atlas.registerIcon("ico_star", pixelArt(new String[]{
+            "...##...", "...##...", ".######.", "..####..", "..####..", ".##..##.", "#......#", "........"
+        }));
         atlas.registerSmoothBarIcons();
     }
 
@@ -181,6 +187,7 @@ public final class ResourcePackBuilder {
         for (int s = 0; s < DialogFonts.LINE_HEIGHT; s++) {
             pack.put("assets/" + DialogFonts.NAMESPACE + "/font/t" + s + ".json", DialogFonts.textFontJson(s));
             pack.put("assets/" + DialogFonts.NAMESPACE + "/font/m" + s + ".json", DialogFonts.microFontJson(s));
+            pack.put("assets/" + DialogFonts.NAMESPACE + "/font/l" + s + ".json", DialogFonts.largeFontJson(s));
         }
         pack.put(DialogFonts.MICRO_TEXTURE_PATH, DialogFonts.microSheetPng());
         atlas.writeToPack(pack);

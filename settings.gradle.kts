@@ -1,7 +1,5 @@
 import org.gradle.api.initialization.resolve.RepositoriesMode
 
-enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
-
 pluginManagement {
     includeBuild("build-logic")
     repositories {

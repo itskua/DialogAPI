@@ -1,0 +1,194 @@
+# DialogAPI Showcase — Interactive Pan & Zoom Radial Skill Tree + Scaled Title + Staggered Reveal
+# Copy into plugins/DialogAPI/menus/, run /dialogapi reload, then /ascension (or /dialogapi open demo_skill_tree).
+id: demo_skill_tree
+command: ascension
+aliases: [skillgraph]
+command-description: "Open the interactive pan-and-zoom radial skill ascension tree"
+theme: obsidian_cyan
+hide-footer: true
+enter-ticks: 2
+
+state-defaults:
+  sp: 5
+  selected: blade_1
+  cam_x: 0
+  cam_y: 0
+  zoom: 1
+  blade_1: 1
+  ward_1: 0
+  rift_1: 0
+  wind_1: 0
+  blade_2a: 0
+  blade_2b: 0
+  ward_2: 0
+  rift_2: 0
+  feedback: "CLICK ANY NODE TO INSPECT OR USE THE TOOLBAR TO PAN & ZOOM"
+
+breakpoints:
+  compact:
+    width: 348
+    height: 224
+    elements:
+      - { type: box, x: 4, y: 4, width: 340, height: 216, tone: surface, border: "$border_strong" }
+      - { type: text, text: "ASCENSION", x: 14, y: 10, color: "$text", large: true, bold: true }
+      - { type: text, text: "SP: {sp}", x: 266, y: 15, align: right, micro: true, color: "$gold" }
+      - { type: button, x: 272, y: 10, width: 46, height: 16, label: "WIDE", micro: true, tone: secondary, action: toggle_viewport, tooltip: "SWITCH TO WIDE VIEW" }
+      - { type: button, x: 322, y: 10, width: 16, height: 16, label: "X", micro: true, tone: ghost, action: close, tooltip: "CLOSE" }
+      - { type: divider, x: 12, y: 29, width: 324 }
+
+      - type: skill_tree
+        enter-delay: 1
+        x: 12
+        y: 33
+        width: 324
+        height: 122
+        node-size: 18
+        cam-x-key: cam_x
+        cam-y-key: cam_y
+        zoom-key: zoom
+        selected-key: selected
+        pan-step: 26
+        starfield: true
+        rings: [28, 60]
+        on-select: "sound:minecraft:ui.button.click:0.45:1.25"
+        nodes:
+          - { id: core, x: 0, y: 0, status: core, icon: ico_star, label: "CORE", tooltip: "ABYSSAL CORE\nOrigin of all ascension paths." }
+          - { id: blade_1, x: 0, y: -34, atlas: "minecraft:items", atlas-sprite: "item/iron_sword", label: "{blade_1}/3", unlocked-when: "blade_1 >= 1 && blade_1 < 3", status: "{blade_1 >= 3}", tooltip: "BLADE MASTERY ({blade_1}/3)\n+2 Melee Damage per rank." }
+          - { id: ward_1, x: -46, y: 0, atlas: "minecraft:items", atlas-sprite: "item/shield", label: "{ward_1}/3", unlocked-when: "ward_1 >= 1", available-when: "ward_1 == 0", tooltip: "AEGIS WARD ({ward_1}/3)\n+4% Damage Reduction per rank." }
+          - { id: rift_1, x: 46, y: 0, atlas: "minecraft:items", atlas-sprite: "item/ender_pearl", label: "{rift_1}/3", unlocked-when: "rift_1 >= 1", available-when: "rift_1 == 0", tooltip: "RIFT STEP ({rift_1}/3)\nShortens dash cooldown." }
+          - { id: wind_1, x: 0, y: 34, atlas: "minecraft:items", atlas-sprite: "item/feather", label: "{wind_1}/3", unlocked-when: "wind_1 >= 1", available-when: "wind_1 == 0", tooltip: "GALE STRIDE ({wind_1}/3)\n+5% Movement Speed per rank." }
+          - { id: blade_2a, x: -38, y: -66, atlas: "minecraft:items", atlas-sprite: "item/diamond_sword", label: "{blade_2a}/3", unlocked-when: "blade_2a >= 1", available-when: "blade_1 >= 1", locked-when: "blade_1 == 0", tooltip: "CRIMSON EDGE ({blade_2a}/3)\nRequires Blade Mastery Lv.1." }
+          - { id: blade_2b, x: 38, y: -66, atlas: "minecraft:items", atlas-sprite: "item/golden_sword", label: "{blade_2b}/3", unlocked-when: "blade_2b >= 1", available-when: "blade_1 >= 1", locked-when: "blade_1 == 0", tooltip: "SOLAR CLEAVE ({blade_2b}/3)\nRequires Blade Mastery Lv.1." }
+          - { id: ward_2, x: -92, y: 0, atlas: "minecraft:items", atlas-sprite: "item/netherite_chestplate", label: "{ward_2}/1", unlocked-when: "ward_2 >= 1", available-when: "ward_1 >= 1", locked-when: "ward_1 == 0", tooltip: "CITADEL BASTION ({ward_2}/1)\nRequires Aegis Ward Lv.1." }
+          - { id: rift_2, x: 92, y: 0, atlas: "minecraft:items", atlas-sprite: "item/amethyst_shard", label: "{rift_2}/1", unlocked-when: "rift_2 >= 1", available-when: "rift_1 >= 1", locked-when: "rift_1 == 0", tooltip: "VOID NOVA ({rift_2}/1)\nRequires Rift Step Lv.1." }
+        edges:
+          - { from: core, to: blade_1 }
+          - { from: core, to: ward_1 }
+          - { from: core, to: rift_1 }
+          - { from: core, to: wind_1 }
+          - { from: blade_1, to: blade_2a }
+          - { from: blade_1, to: blade_2b }
+          - { from: ward_1, to: ward_2 }
+          - { from: rift_1, to: rift_2 }
+
+      - { type: box, enter-delay: 2, x: 12, y: 159, width: 324, height: 56, tone: recess, border: "$border" }
+      - { type: text, enter-delay: 2, text: "ABYSSAL CORE [ORIGIN]", x: 20, y: 165, color: "$epic", bold: true, when: "selected == core" }
+      - { type: text, enter-delay: 2, text: "BLADE MASTERY - LV.{blade_1}/3", x: 20, y: 165, color: "$gold", bold: true, when: "selected == blade_1" }
+      - { type: text, enter-delay: 2, text: "AEGIS WARD - LV.{ward_1}/3", x: 20, y: 165, color: "$primary", bold: true, when: "selected == ward_1" }
+      - { type: text, enter-delay: 2, text: "RIFT STEP - LV.{rift_1}/3", x: 20, y: 165, color: "$epic", bold: true, when: "selected == rift_1" }
+      - { type: text, enter-delay: 2, text: "GALE STRIDE - LV.{wind_1}/3", x: 20, y: 165, color: "$success", bold: true, when: "selected == wind_1" }
+      - { type: text, enter-delay: 2, text: "CRIMSON EDGE - LV.{blade_2a}/3", x: 20, y: 165, color: "$danger", bold: true, when: "selected == blade_2a" }
+      - { type: text, enter-delay: 2, text: "SOLAR CLEAVE - LV.{blade_2b}/3", x: 20, y: 165, color: "$gold", bold: true, when: "selected == blade_2b" }
+      - { type: text, enter-delay: 2, text: "CITADEL BASTION - LV.{ward_2}/1", x: 20, y: 165, color: "$primary", bold: true, when: "selected == ward_2" }
+      - { type: text, enter-delay: 2, text: "VOID NOVA - LV.{rift_2}/1", x: 20, y: 165, color: "$epic", bold: true, when: "selected == rift_2" }
+
+      - { type: text, enter-delay: 2, text: "{feedback}", x: 20, y: 178, micro: true, color: "$text_secondary", max-width: 308 }
+
+      - { type: button, enter-delay: 2, x: 20, y: 190, width: 144, height: 18, label: "UPGRADE BLADE [1 SP]", micro: true, tone: primary, when: "selected == blade_1 && blade_1 < 3 && sp >= 1", action: "step_state:blade_1:1:0:3;step_state:sp:-1:0:99;set_state:feedback=BLADE MASTERY UPGRADED!;sound:minecraft:entity.player.levelup:0.6:1.3" }
+      - { type: button, enter-delay: 2, x: 20, y: 190, width: 144, height: 18, label: "UPGRADE WARD [1 SP]", micro: true, tone: primary, when: "selected == ward_1 && ward_1 < 3 && sp >= 1", action: "step_state:ward_1:1:0:3;step_state:sp:-1:0:99;set_state:feedback=AEGIS WARD UPGRADED!;sound:minecraft:entity.player.levelup:0.6:1.3" }
+      - { type: button, enter-delay: 2, x: 20, y: 190, width: 144, height: 18, label: "UPGRADE RIFT [1 SP]", micro: true, tone: primary, when: "selected == rift_1 && rift_1 < 3 && sp >= 1", action: "step_state:rift_1:1:0:3;step_state:sp:-1:0:99;set_state:feedback=RIFT STEP UPGRADED!;sound:minecraft:entity.player.levelup:0.6:1.3" }
+      - { type: button, enter-delay: 2, x: 20, y: 190, width: 144, height: 18, label: "UPGRADE WIND [1 SP]", micro: true, tone: primary, when: "selected == wind_1 && wind_1 < 3 && sp >= 1", action: "step_state:wind_1:1:0:3;step_state:sp:-1:0:99;set_state:feedback=GALE STRIDE UPGRADED!;sound:minecraft:entity.player.levelup:0.6:1.3" }
+      - { type: button, enter-delay: 2, x: 20, y: 190, width: 144, height: 18, label: "UPGRADE CRIMSON [1 SP]", micro: true, tone: primary, when: "selected == blade_2a && blade_1 >= 1 && blade_2a < 3 && sp >= 1", action: "step_state:blade_2a:1:0:3;step_state:sp:-1:0:99;set_state:feedback=CRIMSON EDGE UNLOCKED!;sound:minecraft:entity.player.levelup:0.6:1.35" }
+      - { type: button, enter-delay: 2, x: 20, y: 190, width: 144, height: 18, label: "UPGRADE SOLAR [1 SP]", micro: true, tone: primary, when: "selected == blade_2b && blade_1 >= 1 && blade_2b < 3 && sp >= 1", action: "step_state:blade_2b:1:0:3;step_state:sp:-1:0:99;set_state:feedback=SOLAR CLEAVE UNLOCKED!;sound:minecraft:entity.player.levelup:0.6:1.35" }
+      - { type: button, enter-delay: 2, x: 20, y: 190, width: 144, height: 18, label: "UNLOCK BASTION [1 SP]", micro: true, tone: primary, when: "selected == ward_2 && ward_1 >= 1 && ward_2 < 1 && sp >= 1", action: "step_state:ward_2:1:0:1;step_state:sp:-1:0:99;set_state:feedback=CITADEL BASTION MASTERED!;sound:minecraft:entity.player.levelup:0.6:1.4" }
+      - { type: button, enter-delay: 2, x: 20, y: 190, width: 144, height: 18, label: "UNLOCK VOID NOVA [1 SP]", micro: true, tone: primary, when: "selected == rift_2 && rift_1 >= 1 && rift_2 < 1 && sp >= 1", action: "step_state:rift_2:1:0:1;step_state:sp:-1:0:99;set_state:feedback=VOID NOVA MASTERED!;sound:minecraft:entity.player.levelup:0.6:1.4" }
+
+      - { type: button, enter-delay: 2, x: 256, y: 190, width: 72, height: 18, label: "RESPEC", micro: true, tone: secondary, action: "set_state:sp=5;set_state:blade_1=1;set_state:ward_1=0;set_state:rift_1=0;set_state:wind_1=0;set_state:blade_2a=0;set_state:blade_2b=0;set_state:ward_2=0;set_state:rift_2=0;set_state:cam_x=0;set_state:cam_y=0;set_state:zoom=1;set_state:feedback=POINTS REFUNDED;sound:minecraft:ui.button.click:0.5:0.9", tooltip: "REFUND ALL SKILL POINTS" }
+
+  wide:
+    width: 552
+    height: 264
+    elements:
+      - { type: box, x: 4, y: 4, width: 544, height: 256, tone: surface, border: "$border_strong" }
+      - { type: text, text: "SKILL ASCENSION", x: 16, y: 10, color: "$text", large: true, bold: true }
+      - { type: text, text: "SKILL POINTS: {sp}", x: 440, y: 15, align: right, micro: true, color: "$gold" }
+      - { type: button, x: 448, y: 10, width: 62, height: 16, label: "COMPACT", micro: true, tone: secondary, action: toggle_viewport, tooltip: "SWITCH TO COMPACT VIEW" }
+      - { type: button, x: 516, y: 10, width: 20, height: 16, label: "X", micro: true, tone: ghost, action: close, tooltip: "CLOSE" }
+      - { type: divider, x: 14, y: 30, width: 524 }
+
+      - type: skill_tree
+        enter-delay: 1
+        x: 14
+        y: 36
+        width: 336
+        height: 214
+        node-size: 18
+        cam-x-key: cam_x
+        cam-y-key: cam_y
+        zoom-key: zoom
+        selected-key: selected
+        pan-step: 28
+        starfield: true
+        rings: [30, 66]
+        on-select: "sound:minecraft:ui.button.click:0.45:1.25"
+        nodes:
+          - { id: core, x: 0, y: 0, status: core, icon: ico_star, label: "CORE", tooltip: "ABYSSAL CORE\nOrigin of all ascension paths." }
+          - { id: blade_1, x: 0, y: -38, atlas: "minecraft:items", atlas-sprite: "item/iron_sword", label: "{blade_1}/3", unlocked-when: "blade_1 >= 1", tooltip: "BLADE MASTERY ({blade_1}/3)\n+2 Melee Damage per rank." }
+          - { id: ward_1, x: -50, y: 0, atlas: "minecraft:items", atlas-sprite: "item/shield", label: "{ward_1}/3", unlocked-when: "ward_1 >= 1", available-when: "ward_1 == 0", tooltip: "AEGIS WARD ({ward_1}/3)\n+4% Damage Reduction per rank." }
+          - { id: rift_1, x: 50, y: 0, atlas: "minecraft:items", atlas-sprite: "item/ender_pearl", label: "{rift_1}/3", unlocked-when: "rift_1 >= 1", available-when: "rift_1 == 0", tooltip: "RIFT STEP ({rift_1}/3)\nShortens dash cooldown." }
+          - { id: wind_1, x: 0, y: 38, atlas: "minecraft:items", atlas-sprite: "item/feather", label: "{wind_1}/3", unlocked-when: "wind_1 >= 1", available-when: "wind_1 == 0", tooltip: "GALE STRIDE ({wind_1}/3)\n+5% Movement Speed per rank." }
+          - { id: blade_2a, x: -42, y: -74, atlas: "minecraft:items", atlas-sprite: "item/diamond_sword", label: "{blade_2a}/3", unlocked-when: "blade_2a >= 1", available-when: "blade_1 >= 1", locked-when: "blade_1 == 0", tooltip: "CRIMSON EDGE ({blade_2a}/3)\nRequires Blade Mastery Lv.1." }
+          - { id: blade_2b, x: 42, y: -74, atlas: "minecraft:items", atlas-sprite: "item/golden_sword", label: "{blade_2b}/3", unlocked-when: "blade_2b >= 1", available-when: "blade_1 >= 1", locked-when: "blade_1 == 0", tooltip: "SOLAR CLEAVE ({blade_2b}/3)\nRequires Blade Mastery Lv.1." }
+          - { id: ward_2, x: -98, y: 0, atlas: "minecraft:items", atlas-sprite: "item/netherite_chestplate", label: "{ward_2}/1", unlocked-when: "ward_2 >= 1", available-when: "ward_1 >= 1", locked-when: "ward_1 == 0", tooltip: "CITADEL BASTION ({ward_2}/1)\nRequires Aegis Ward Lv.1." }
+          - { id: rift_2, x: 98, y: 0, atlas: "minecraft:items", atlas-sprite: "item/amethyst_shard", label: "{rift_2}/1", unlocked-when: "rift_2 >= 1", available-when: "rift_1 >= 1", locked-when: "rift_1 == 0", tooltip: "VOID NOVA ({rift_2}/1)\nRequires Rift Step Lv.1." }
+        edges:
+          - { from: core, to: blade_1 }
+          - { from: core, to: ward_1 }
+          - { from: core, to: rift_1 }
+          - { from: core, to: wind_1 }
+          - { from: blade_1, to: blade_2a }
+          - { from: blade_1, to: blade_2b }
+          - { from: ward_1, to: ward_2 }
+          - { from: rift_1, to: rift_2 }
+
+      - { type: box, enter-delay: 2, x: 356, y: 36, width: 182, height: 214, tone: recess, border: "$border_strong" }
+      - { type: text, enter-delay: 2, text: "NODE INSPECTOR", x: 366, y: 46, micro: true, color: "$primary" }
+      - { type: divider, enter-delay: 2, x: 366, y: 56, width: 162 }
+
+      - { type: text, enter-delay: 2, text: "ABYSSAL CORE", x: 366, y: 64, color: "$epic", bold: true, when: "selected == core" }
+      - { type: text, enter-delay: 2, text: "Origin nexus powering all four elemental ascension branches.", x: 366, y: 80, wrap: true, max-width: 162, line-height: 10, max-lines: 4, color: "$text_secondary", when: "selected == core" }
+
+      - { type: text, enter-delay: 2, text: "BLADE MASTERY", x: 366, y: 64, color: "$gold", bold: true, when: "selected == blade_1" }
+      - { type: text, enter-delay: 2, text: "RANK: {blade_1} / 3", x: 366, y: 78, micro: true, color: "$primary", when: "selected == blade_1" }
+      - { type: text, enter-delay: 2, text: "Hones melee strikes with +2 attack damage per rank and unlocks Crimson Edge and Solar Cleave.", x: 366, y: 90, wrap: true, max-width: 162, line-height: 10, max-lines: 5, color: "$text_secondary", when: "selected == blade_1" }
+
+      - { type: text, enter-delay: 2, text: "AEGIS WARD", x: 366, y: 64, color: "$primary", bold: true, when: "selected == ward_1" }
+      - { type: text, enter-delay: 2, text: "RANK: {ward_1} / 3", x: 366, y: 78, micro: true, color: "$primary", when: "selected == ward_1" }
+      - { type: text, enter-delay: 2, text: "Fortifies armor plating for +4% damage reduction per rank and opens Citadel Bastion.", x: 366, y: 90, wrap: true, max-width: 162, line-height: 10, max-lines: 5, color: "$text_secondary", when: "selected == ward_1" }
+
+      - { type: text, enter-delay: 2, text: "RIFT STEP", x: 366, y: 64, color: "$epic", bold: true, when: "selected == rift_1" }
+      - { type: text, enter-delay: 2, text: "RANK: {rift_1} / 3", x: 366, y: 78, micro: true, color: "$primary", when: "selected == rift_1" }
+      - { type: text, enter-delay: 2, text: "Bends spatial trails to cut dash cooldowns and unlocks the Void Nova keystone.", x: 366, y: 90, wrap: true, max-width: 162, line-height: 10, max-lines: 5, color: "$text_secondary", when: "selected == rift_1" }
+
+      - { type: text, enter-delay: 2, text: "GALE STRIDE", x: 366, y: 64, color: "$success", bold: true, when: "selected == wind_1" }
+      - { type: text, enter-delay: 2, text: "RANK: {wind_1} / 3", x: 366, y: 78, micro: true, color: "$primary", when: "selected == wind_1" }
+      - { type: text, enter-delay: 2, text: "Channels tailwinds for +5% sprint speed and lighter fall landings.", x: 366, y: 90, wrap: true, max-width: 162, line-height: 10, max-lines: 5, color: "$text_secondary", when: "selected == wind_1" }
+
+      - { type: text, enter-delay: 2, text: "CRIMSON EDGE", x: 366, y: 64, color: "$danger", bold: true, when: "selected == blade_2a" }
+      - { type: text, enter-delay: 2, text: "RANK: {blade_2a} / 3", x: 366, y: 78, micro: true, color: "$primary", when: "selected == blade_2a" }
+      - { type: text, enter-delay: 2, text: "Critical strikes inflict bleeding wounds. Requires Blade Mastery Lv.1.", x: 366, y: 90, wrap: true, max-width: 162, line-height: 10, max-lines: 5, color: "$text_secondary", when: "selected == blade_2a" }
+
+      - { type: text, enter-delay: 2, text: "SOLAR CLEAVE", x: 366, y: 64, color: "$gold", bold: true, when: "selected == blade_2b" }
+      - { type: text, enter-delay: 2, text: "RANK: {blade_2b} / 3", x: 366, y: 78, micro: true, color: "$primary", when: "selected == blade_2b" }
+      - { type: text, enter-delay: 2, text: "Sweeping blows ignite nearby foes. Requires Blade Mastery Lv.1.", x: 366, y: 90, wrap: true, max-width: 162, line-height: 10, max-lines: 5, color: "$text_secondary", when: "selected == blade_2b" }
+
+      - { type: text, enter-delay: 2, text: "CITADEL BASTION", x: 366, y: 64, color: "$primary", bold: true, when: "selected == ward_2" }
+      - { type: text, enter-delay: 2, text: "KEYSTONE: {ward_2} / 1", x: 366, y: 78, micro: true, color: "$gold", when: "selected == ward_2" }
+      - { type: text, enter-delay: 2, text: "Grants knockback immunity while blocking. Requires Aegis Ward Lv.1.", x: 366, y: 90, wrap: true, max-width: 162, line-height: 10, max-lines: 5, color: "$text_secondary", when: "selected == ward_2" }
+
+      - { type: text, enter-delay: 2, text: "VOID NOVA", x: 366, y: 64, color: "$epic", bold: true, when: "selected == rift_2" }
+      - { type: text, enter-delay: 2, text: "KEYSTONE: {rift_2} / 1", x: 366, y: 78, micro: true, color: "$gold", when: "selected == rift_2" }
+      - { type: text, enter-delay: 2, text: "Unleashes a gravity pulse after every Rift Step. Requires Rift Step Lv.1.", x: 366, y: 90, wrap: true, max-width: 162, line-height: 10, max-lines: 5, color: "$text_secondary", when: "selected == rift_2" }
+
+      - { type: text, enter-delay: 2, text: "{feedback}", x: 366, y: 170, micro: true, color: "$gold", wrap: true, max-width: 162, line-height: 7, max-lines: 2 }
+
+      - { type: button, enter-delay: 2, x: 366, y: 196, width: 162, height: 20, label: "UPGRADE [1 SP]", tone: primary, when: "selected == blade_1 && blade_1 < 3 && sp >= 1", action: "step_state:blade_1:1:0:3;step_state:sp:-1:0:99;set_state:feedback=BLADE MASTERY UPGRADED!;sound:minecraft:entity.player.levelup:0.6:1.3" }
+      - { type: button, enter-delay: 2, x: 366, y: 196, width: 162, height: 20, label: "UPGRADE [1 SP]", tone: primary, when: "selected == ward_1 && ward_1 < 3 && sp >= 1", action: "step_state:ward_1:1:0:3;step_state:sp:-1:0:99;set_state:feedback=AEGIS WARD UPGRADED!;sound:minecraft:entity.player.levelup:0.6:1.3" }
+      - { type: button, enter-delay: 2, x: 366, y: 196, width: 162, height: 20, label: "UPGRADE [1 SP]", tone: primary, when: "selected == rift_1 && rift_1 < 3 && sp >= 1", action: "step_state:rift_1:1:0:3;step_state:sp:-1:0:99;set_state:feedback=RIFT STEP UPGRADED!;sound:minecraft:entity.player.levelup:0.6:1.3" }
+      - { type: button, enter-delay: 2, x: 366, y: 196, width: 162, height: 20, label: "UPGRADE [1 SP]", tone: primary, when: "selected == wind_1 && wind_1 < 3 && sp >= 1", action: "step_state:wind_1:1:0:3;step_state:sp:-1:0:99;set_state:feedback=GALE STRIDE UPGRADED!;sound:minecraft:entity.player.levelup:0.6:1.3" }
+      - { type: button, enter-delay: 2, x: 366, y: 196, width: 162, height: 20, label: "UPGRADE [1 SP]", tone: primary, when: "selected == blade_2a && blade_1 >= 1 && blade_2a < 3 && sp >= 1", action: "step_state:blade_2a:1:0:3;step_state:sp:-1:0:99;set_state:feedback=CRIMSON EDGE UNLOCKED!;sound:minecraft:entity.player.levelup:0.6:1.35" }
+      - { type: button, enter-delay: 2, x: 366, y: 196, width: 162, height: 20, label: "UPGRADE [1 SP]", tone: primary, when: "selected == blade_2b && blade_1 >= 1 && blade_2b < 3 && sp >= 1", action: "step_state:blade_2b:1:0:3;step_state:sp:-1:0:99;set_state:feedback=SOLAR CLEAVE UNLOCKED!;sound:minecraft:entity.player.levelup:0.6:1.35" }
+      - { type: button, enter-delay: 2, x: 366, y: 196, width: 162, height: 20, label: "UNLOCK KEYSTONE [1 SP]", micro: true, tone: primary, when: "selected == ward_2 && ward_1 >= 1 && ward_2 < 1 && sp >= 1", action: "step_state:ward_2:1:0:1;step_state:sp:-1:0:99;set_state:feedback=CITADEL BASTION MASTERED!;sound:minecraft:entity.player.levelup:0.6:1.4" }
+      - { type: button, enter-delay: 2, x: 366, y: 196, width: 162, height: 20, label: "UNLOCK KEYSTONE [1 SP]", micro: true, tone: primary, when: "selected == rift_2 && rift_1 >= 1 && rift_2 < 1 && sp >= 1", action: "step_state:rift_2:1:0:1;step_state:sp:-1:0:99;set_state:feedback=VOID NOVA MASTERED!;sound:minecraft:entity.player.levelup:0.6:1.4" }
+
+      - { type: button, enter-delay: 2, x: 366, y: 222, width: 162, height: 20, label: "RESPEC ALL POINTS", micro: true, tone: secondary, action: "set_state:sp=5;set_state:blade_1=1;set_state:ward_1=0;set_state:rift_1=0;set_state:wind_1=0;set_state:blade_2a=0;set_state:blade_2b=0;set_state:ward_2=0;set_state:rift_2=0;set_state:cam_x=0;set_state:cam_y=0;set_state:zoom=1;set_state:feedback=ALL SKILL POINTS REFUNDED;sound:minecraft:ui.button.click:0.5:0.9", tooltip: "REFUND ALL SP AND RECENTER" }

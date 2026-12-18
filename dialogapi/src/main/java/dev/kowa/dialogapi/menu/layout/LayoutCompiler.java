@@ -88,7 +88,8 @@ public final class LayoutCompiler {
             case "divider" -> 1;
             case "text" -> estimateTextHeight(child, safeWidth);
             case "button" -> 20;
-            case "toggle", "stepper", "segmented", "tabs", "pager", "dropdown" -> 18;
+            case "toggle", "stepper", "slider", "segmented", "tabs", "pager", "dropdown" -> 18;
+            case "graph", "skill_tree" -> 140;
             case "checkbox" -> 16;
             case "radio" -> estimateRadioHeight(child);
             case "toast" -> 20;
@@ -453,20 +454,24 @@ public final class LayoutCompiler {
 
     private static int estimateTextHeight(Map<?, ?> el, int availWidth) {
         boolean micro = bool(el, "micro", false);
+        boolean large = !micro && (bool(el, "large", false)
+            || "large".equalsIgnoreCase(str(el, "size", ""))
+            || num(el, "scale", 1) >= 2);
         boolean wrap = bool(el, "wrap", false);
-        if (!wrap) return micro ? 8 : 10;
+        if (!wrap) return micro ? 8 : (large ? 18 : 10);
 
-        int lineHeight = num(el, "line-height", micro ? 7 : 10);
+        int lineHeight = num(el, "line-height", micro ? 7 : (large ? 18 : 10));
         if (lineHeight < 1) lineHeight = 1;
         int maxLines = num(el, "max-lines", 0);
         int maxWidth = num(el, "max-width", 0);
         if (maxWidth <= 0) maxWidth = Math.max(0, availWidth);
-        if (maxWidth <= 0) return micro ? 8 : 10;
+        if (maxWidth <= 0) return micro ? 8 : (large ? 18 : 10);
 
         String text = str(el, "text", "");
         List<String> lines = micro
             ? DialogFonts.wrapMicro(text, maxWidth)
-            : DialogFonts.wrap(text, maxWidth, bool(el, "bold", false));
+            : (large ? DialogFonts.wrapLarge(text, maxWidth, bool(el, "bold", false))
+                : DialogFonts.wrap(text, maxWidth, bool(el, "bold", false)));
         int count = Math.max(1, lines.size());
         if (maxLines > 0) count = Math.min(count, maxLines);
         return Math.max(1, count * lineHeight);

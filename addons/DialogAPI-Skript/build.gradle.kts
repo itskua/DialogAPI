@@ -17,8 +17,8 @@ base {
 }
 
 dependencies {
-    compileOnly(projects.dialogapi)
-    testImplementation(projects.dialogapi)
+    compileOnly(project(":dialogapi"))
+    testImplementation(project(":dialogapi"))
 
     compileOnly(catalogLibrary("paper-api-1-21-11"))
     testImplementation(catalogLibrary("paper-api-1-21-11"))
@@ -30,10 +30,10 @@ dependencies {
     testRuntimeOnly(catalogLibrary("junit-platform-launcher"))
 
     "paper26TestImplementation"(catalogLibrary("skript"))
-    "paper26TestImplementation"(projects.dialogapi)
+    "paper26TestImplementation"(project(":dialogapi"))
 
     addProvider("abiRuntimeClasspath", catalogLibrary("skript"))
-    add("abiRuntimeClasspath", projects.dialogapi)
+    add("abiRuntimeClasspath", project(":dialogapi"))
 }
 
 tasks.named("testPaper26") {
