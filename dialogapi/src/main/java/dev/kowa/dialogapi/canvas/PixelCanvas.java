@@ -39,7 +39,11 @@ public final class PixelCanvas {
     static { for (int y = 0; y < SpriteAtlas.MAX_CANVAS_HEIGHT; y++) PLAIN_Y_STYLES[y] = Style.style().font(SpriteAtlas.spriteFontKey(y)).build(); }
 
     public record SpriteDraw(SpriteAtlas.Sprite sprite, int x, int y, int tintRgb) {}
-    public record TextDraw(String text, int x, int y, int colorRgb, boolean micro, boolean bold, boolean shadow) {}
+    public record TextDraw(String text, int x, int y, int colorRgb, boolean micro, boolean bold, boolean shadow, boolean large) {
+        public TextDraw(String text, int x, int y, int colorRgb, boolean micro, boolean bold, boolean shadow) {
+            this(text, x, y, colorRgb, micro, bold, shadow, false);
+        }
+    }
     public record HitRegion(SpriteAtlas.Sprite hitSprite, String actionId, int x, int y, int w, int h, Component tooltip) {
         public boolean contains(int px, int py) { return px >= x && px < x + w && py >= y && py < y + h; }
     }
@@ -282,7 +286,32 @@ public final class PixelCanvas {
 
     public void drawMicro(String text, int x, int y, int rgb, boolean shadow, Align align) {
         checkY(y); String norm = DialogFonts.normalizeMicroText(text);
-        if (!norm.isEmpty()) { textDraws.add(new TextDraw(norm, alignX(x, DialogFonts.measureMicro(norm), align), y, rgb & 0xFFFFFF, true, false, shadow)); cachedCompiled = null; }
+        if (!norm.isEmpty()) { textDraws.add(new TextDraw(norm, alignX(x, DialogFonts.measureMicro(norm), align), y, rgb & 0xFFFFFF, true, false, shadow, false)); cachedCompiled = null; }
+    }
+
+    /** Draws 2x scaled display text (16px tall using {@code l0..l8} bitmap fonts). */
+    public void drawLargeText(String text, int x, int y, int rgb, boolean bold, boolean shadow, Align align) {
+        checkY(y); String norm = DialogFonts.normalizeText(text);
+        if (!norm.isEmpty()) { textDraws.add(new TextDraw(norm, alignX(x, DialogFonts.measureLarge(norm, bold), align), y, rgb & 0xFFFFFF, false, bold, shadow, true)); cachedCompiled = null; }
+    }
+
+    /** Wraps 2x scaled display text to {@code maxWidth} and draws up to {@code maxLines} lines; returns lines drawn. */
+    public int drawWrappedLargeText(String text, int x, int y, int maxWidth, int lineHeight, int maxLines,
+                                    int rgb, boolean bold, boolean shadow, Align align) {
+        if (maxWidth <= 0) throw new IllegalArgumentException("maxWidth must be > 0: " + maxWidth);
+        if (lineHeight <= 0) throw new IllegalArgumentException("lineHeight must be > 0: " + lineHeight);
+        if (text == null || text.isEmpty() || maxLines <= 0) return 0;
+        if (y < 0) throw new IllegalArgumentException("Y out of canvas bounds: " + y);
+        if (y >= height) return 0;
+        List<String> lines = DialogFonts.wrapLarge(text, maxWidth, bold);
+        int drawn = 0;
+        for (int i = 0; i < lines.size() && i < maxLines; i++) {
+            long lyLong = (long) y + (long) i * (long) lineHeight;
+            if (lyLong >= height) break;
+            drawLargeText(lines.get(i), x, (int) lyLong, rgb, bold, shadow, align);
+            drawn++;
+        }
+        return drawn;
     }
 
     /** Wraps ASCII text to {@code maxWidth} and draws up to {@code maxLines} lines; returns lines drawn. */
@@ -324,6 +353,16 @@ public final class PixelCanvas {
     }
 
     public SubCanvas subCanvas(int offsetX, int offsetY) { return new SubCanvas(this, offsetX, offsetY); }
+
+    /** Creates a clipped camera viewport over {@code (clipX, clipY, clipWidth, clipHeight)} with world camera {@code (camX, camY, zoom)}. */
+    public Viewport viewport(int clipX, int clipY, int clipWidth, int clipHeight, double camX, double camY, double zoom) {
+        return new Viewport(this, clipX, clipY, clipWidth, clipHeight, camX, camY, zoom);
+    }
+
+    /** Creates a clipped 1:1 viewport centered at world origin {@code (0, 0)}. */
+    public Viewport viewport(int clipX, int clipY, int clipWidth, int clipHeight) {
+        return new Viewport(this, clipX, clipY, clipWidth, clipHeight, 0.0d, 0.0d, 1.0d);
+    }
 
     public void drawPlayerHead(Player player, int x, int y, boolean hat) {
         checkY(y);
@@ -600,8 +639,9 @@ public final class PixelCanvas {
     public void occludeRegion(int rx, int ry, int rw, int rh) {
         if (rw <= 0 || rh <= 0) return;
         textDraws.removeIf(td -> {
-            int tw = td.micro() ? DialogFonts.measureMicro(td.text()) : DialogFonts.measure(td.text(), td.bold());
-            int th = td.micro() ? 6 : 8;
+            int tw = td.micro() ? DialogFonts.measureMicro(td.text())
+                : (td.large() ? DialogFonts.measureLarge(td.text(), td.bold()) : DialogFonts.measure(td.text(), td.bold()));
+            int th = td.micro() ? 6 : (td.large() ? DialogFonts.LARGE_HEIGHT : 8);
             return intersects(rx, ry, rw, rh, td.x(), td.y(), tw, th);
         });
         objectDraws.removeIf(od -> intersects(rx, ry, rw, rh, od.x(), od.y(), OBJECT_ADVANCE, OBJECT_ADVANCE));
@@ -759,9 +799,10 @@ public final class PixelCanvas {
         return built;
     }
 
-    private static long textStyleKey(boolean micro, boolean bold, boolean shadow, int shift, int rgb) {
+    private static long textStyleKey(boolean micro, boolean bold, boolean shadow, boolean large, int shift, int rgb) {
         long key = (micro ? 1L : 0L) | (bold ? 2L : 0L) | (shadow ? 4L : 0L)
             | (((long) shift & 0x3FL) << 3)
+            | (large ? (1L << 10) : 0L)
             | (((long) (rgb & 0xFFFFFF)) << 16);
         if ((rgb & 0xFFFFFF) == 0xFFFFFF) key |= 1L << 40;
         return key;
@@ -859,7 +900,7 @@ public final class PixelCanvas {
         }
         for (int i = 0, n = textDraws.size(); i < n; i++) {
             TextDraw td = textDraws.get(i);
-            int flags = (td.micro() ? 1 : 0) | (td.bold() ? 2 : 0) | (td.shadow() ? 4 : 0);
+            int flags = (td.micro() ? 1 : 0) | (td.bold() ? 2 : 0) | (td.shadow() ? 4 : 0) | (td.large() ? 8 : 0);
             long packed = (((long) (td.x() & 0xFFFF)) << 40) ^ (((long) (td.y() & 0xFFFF)) << 24) ^ (td.colorRgb() & 0xFFFFFFL);
             h1 = mix1(h1, packed ^ flags);
             h2 = mix2(h2, packed);
@@ -1042,7 +1083,7 @@ public final class PixelCanvas {
         Key font = DialogFonts.microKey(shift);
         TextColor col = cachedColor(color);
         ShadowColor sh = DEFAULT_SHADOW;
-        long styleKey = textStyleKey(true, false, true, shift, color);
+        long styleKey = textStyleKey(true, false, true, false, shift, color);
         StringBuilder enc = new StringBuilder(tag.length() + 4);
         int adv = 0;
         for (int j = 0, len = tag.length(); j < len; j++) {
@@ -1126,8 +1167,9 @@ public final class PixelCanvas {
             TextDraw td = textDraws.get(i);
             int y = td.y();
             lineIdx[i] = y / DialogFonts.LINE_HEIGHT;
-            styleKeys[i] = textStyleKey(td.micro(), td.bold(), td.shadow(), y % DialogFonts.LINE_HEIGHT, td.colorRgb());
-            widths[i] = td.micro() ? DialogFonts.measureMicro(td.text()) : DialogFonts.measure(td.text(), td.bold());
+            styleKeys[i] = textStyleKey(td.micro(), td.bold(), td.shadow(), td.large(), y % DialogFonts.LINE_HEIGHT, td.colorRgb());
+            widths[i] = td.micro() ? DialogFonts.measureMicro(td.text())
+                : (td.large() ? DialogFonts.measureLarge(td.text(), td.bold()) : DialogFonts.measure(td.text(), td.bold()));
         }
         boolean[] emitted = new boolean[n];
         for (int i = 0; i < n; i++) {
@@ -1162,23 +1204,28 @@ public final class PixelCanvas {
 
     private static void emitTextDraw(Line[] lines, TextDraw td, StringBuilder enc) {
         int y = td.y(), idx = y / DialogFonts.LINE_HEIGHT, shift = y % DialogFonts.LINE_HEIGHT,
-            sp = td.micro() ? DialogFonts.MICRO_SPACE : 4, curX = td.x();
+            sp = td.micro() ? DialogFonts.MICRO_SPACE : (td.large() ? DialogFonts.LARGE_SPACE : 4), curX = td.x();
         Line line = lines[idx]; if (line == null) lines[idx] = line = new Line();
-        Key font = td.micro() ? DialogFonts.microKey(shift) : DialogFonts.textKey(shift);
+        Key font = td.micro() ? DialogFonts.microKey(shift) : (td.large() ? DialogFonts.largeKey(shift) : DialogFonts.textKey(shift));
         ShadowColor sh = td.shadow() ? DEFAULT_SHADOW : null; TextColor col = cachedColor(td.colorRgb()); String s = td.text();
-        long styleKey = textStyleKey(td.micro(), td.bold(), td.shadow(), shift, td.colorRgb());
+        long styleKey = textStyleKey(td.micro(), td.bold(), td.shadow(), td.large(), shift, td.colorRgb());
         if (!td.bold()) {
             enc.setLength(0); int adv = 0;
             for (int j = 0, len = s.length(); j < len; j++) {
                 char ch = s.charAt(j);
                 if (ch == ' ') { enc.append(DialogFonts.space(sp)); adv += sp; }
-                else { enc.append(ch); adv += td.micro() ? DialogFonts.microCharAdvance(ch) : DialogFonts.charWidth(ch, false); }
+                else {
+                    enc.append(ch);
+                    adv += td.micro() ? DialogFonts.microCharAdvance(ch)
+                        : (td.large() ? DialogFonts.largeCharWidth(ch, false) : DialogFonts.charWidth(ch, false));
+                }
             }
             line.emit(enc.toString(), adv, curX, font, -1, col, null, null, sh, false, styleKey);
         } else for (int st = 0, len = s.length(); st < len; ) {
             if (s.charAt(st) == ' ') { curX += sp; st++; continue; }
             int end = st; while (end < len && s.charAt(end) != ' ') end++;
-            String w = s.substring(st, end); int adv = DialogFonts.measure(w, true);
+            String w = s.substring(st, end);
+            int adv = td.large() ? DialogFonts.measureLarge(w, true) : DialogFonts.measure(w, true);
             line.emit(w, adv, curX, font, -1, col, null, null, sh, true, styleKey); curX += adv; st = end;
         }
     }
@@ -1233,6 +1280,14 @@ public final class PixelCanvas {
 
         public SubCanvas subCanvas(int dx, int dy) { return new SubCanvas(root, offsetX + dx, offsetY + dy); }
 
+        public Viewport viewport(int clipX, int clipY, int clipWidth, int clipHeight, double camX, double camY, double zoom) {
+            return new Viewport(root, offsetX + clipX, offsetY + clipY, clipWidth, clipHeight, camX, camY, zoom);
+        }
+
+        public Viewport viewport(int clipX, int clipY, int clipWidth, int clipHeight) {
+            return new Viewport(root, offsetX + clipX, offsetY + clipY, clipWidth, clipHeight, 0.0d, 0.0d, 1.0d);
+        }
+
         public void drawSprite(String id, int x, int y, int tintRgb) { root.drawSprite(id, offsetX + x, offsetY + y, tintRgb); }
         public void drawSprite(SpriteAtlas.Sprite s, int x, int y, int tintRgb) { root.drawSprite(s, offsetX + x, offsetY + y, tintRgb); }
         public void drawBar(int x, int y, int filled, int rgb) { root.drawBar(offsetX + x, offsetY + y, filled, rgb); }
@@ -1248,6 +1303,13 @@ public final class PixelCanvas {
         }
         public void drawMicro(String text, int x, int y, int rgb, boolean shadow, Align align) {
             root.drawMicro(text, offsetX + x, offsetY + y, rgb, shadow, align);
+        }
+        public void drawLargeText(String text, int x, int y, int rgb, boolean bold, boolean shadow, Align align) {
+            root.drawLargeText(text, offsetX + x, offsetY + y, rgb, bold, shadow, align);
+        }
+        public int drawWrappedLargeText(String text, int x, int y, int maxWidth, int lineHeight, int maxLines,
+                                        int rgb, boolean bold, boolean shadow, Align align) {
+            return root.drawWrappedLargeText(text, offsetX + x, offsetY + y, maxWidth, lineHeight, maxLines, rgb, bold, shadow, align);
         }
         public int drawWrappedText(String text, int x, int y, int maxWidth, int lineHeight, int maxLines,
                                    int rgb, boolean bold, boolean shadow, Align align) {
@@ -1298,6 +1360,207 @@ public final class PixelCanvas {
         }
         public void addSuggestHitbox(SpriteAtlas.Sprite s, int x, int y, String command, Component tooltip) {
             root.addSuggestHitbox(s, offsetX + x, offsetY + y, command, tooltip);
+        }
+    }
+
+    /**
+     * Bounds-clipped camera viewport over a {@link PixelCanvas}. Projects world coordinates
+     * {@code (wx, wy)} through camera center {@code (camX, camY)} and {@code zoom} into screen space,
+     * discarding or clipping any draw call that falls outside {@code [clipX, clipX + clipWidth) x [clipY, clipY + clipHeight)}.
+     */
+    public static final class Viewport {
+        private final PixelCanvas root;
+        private final int clipX, clipY, clipWidth, clipHeight;
+        private final double camX, camY, zoom;
+
+        public Viewport(PixelCanvas root, int clipX, int clipY, int clipWidth, int clipHeight,
+                        double camX, double camY, double zoom) {
+            if (root == null) throw new IllegalArgumentException("Viewport root must not be null");
+            if (!Double.isFinite(camX) || !Double.isFinite(camY)) {
+                throw new IllegalArgumentException("Camera position must be finite: (" + camX + ", " + camY + ")");
+            }
+            if (!Double.isFinite(zoom) || zoom <= 0.0d) {
+                throw new IllegalArgumentException("Camera zoom must be finite and > 0: " + zoom);
+            }
+            this.root = root;
+            int x0 = Math.max(0, clipX);
+            int y0 = Math.max(0, clipY);
+            int x1 = Math.min(root.width(), clipX + Math.max(0, clipWidth));
+            int y1 = Math.min(root.height(), clipY + Math.max(0, clipHeight));
+            this.clipX = x0;
+            this.clipY = y0;
+            this.clipWidth = Math.max(0, x1 - x0);
+            this.clipHeight = Math.max(0, y1 - y0);
+            this.camX = camX;
+            this.camY = camY;
+            this.zoom = zoom;
+        }
+
+        public PixelCanvas root() { return root; }
+        public int clipX() { return clipX; }
+        public int clipY() { return clipY; }
+        public int clipWidth() { return clipWidth; }
+        public int clipHeight() { return clipHeight; }
+        public double camX() { return camX; }
+        public double camY() { return camY; }
+        public double zoom() { return zoom; }
+        public boolean isEmpty() { return clipWidth <= 0 || clipHeight <= 0; }
+
+        public int screenX(double worldX) {
+            return clipX + clipWidth / 2 + (int) Math.round((worldX - camX) * zoom);
+        }
+
+        public int screenY(double worldY) {
+            return clipY + clipHeight / 2 + (int) Math.round((worldY - camY) * zoom);
+        }
+
+        public boolean containsPoint(int sx, int sy) {
+            return !isEmpty() && sx >= clipX && sx < clipX + clipWidth && sy >= clipY && sy < clipY + clipHeight;
+        }
+
+        public boolean containsRect(int sx, int sy, int sw, int sh) {
+            return !isEmpty() && sw > 0 && sh > 0
+                && sx >= clipX && sy >= clipY
+                && (long) sx + (long) sw <= (long) clipX + (long) clipWidth
+                && (long) sy + (long) sh <= (long) clipY + (long) clipHeight;
+        }
+
+        public void drawClippedSolidRect(int sx, int sy, int sw, int sh, int rgb) {
+            if (isEmpty() || sw <= 0 || sh <= 0) return;
+            int x0 = Math.max(clipX, sx);
+            int y0 = Math.max(clipY, sy);
+            int x1 = Math.min(clipX + clipWidth, sx + sw);
+            int y1 = Math.min(clipY + clipHeight, sy + sh);
+            if (x1 <= x0 || y1 <= y0) return;
+            root.drawSolidRect(x0, y0, x1 - x0, y1 - y0, rgb);
+        }
+
+        public void drawClippedSprite(SpriteAtlas.Sprite s, int sx, int sy, int tintRgb) {
+            if (s == null || isEmpty()) return;
+            if (!containsRect(sx, sy, s.width(), s.height())) return;
+            if (!root.atlas.isBoundAtY(s, sy)) return;
+            root.drawSprite(s, sx, sy, tintRgb);
+        }
+
+        public void drawClippedSprite(String id, int sx, int sy, int tintRgb) {
+            if (id == null || isEmpty()) return;
+            drawClippedSprite(root.atlas.getOrNull(id), sx, sy, tintRgb);
+        }
+
+        public void drawClippedAtlasSprite(Key atlasKey, Key spriteKey, int sx, int sy) {
+            if (spriteKey == null || isEmpty()) return;
+            if (!containsRect(sx, sy, OBJECT_ADVANCE, OBJECT_ADVANCE)) return;
+            root.drawAtlasSprite(atlasKey, spriteKey, sx, sy);
+        }
+
+        public void drawClippedText(String text, int sx, int sy, int rgb, boolean bold, boolean shadow, Align align) {
+            if (text == null || text.isEmpty() || isEmpty()) return;
+            String norm = DialogFonts.normalizeText(text);
+            if (norm.isEmpty()) return;
+            int w = DialogFonts.measure(norm, bold);
+            int ax = alignX(sx, w, align);
+            if (!containsRect(ax, sy, Math.max(1, w), 8)) return;
+            root.drawText(norm, sx, sy, rgb, bold, shadow, align);
+        }
+
+        public void drawClippedMicro(String text, int sx, int sy, int rgb, boolean shadow, Align align) {
+            if (text == null || text.isEmpty() || isEmpty()) return;
+            String norm = DialogFonts.normalizeMicroText(text);
+            if (norm.isEmpty()) return;
+            int w = DialogFonts.measureMicro(norm);
+            int ax = alignX(sx, w, align);
+            if (!containsRect(ax, sy, Math.max(1, w), 6)) return;
+            root.drawMicro(norm, sx, sy, rgb, shadow, align);
+        }
+
+        public void drawClippedDashedLine(int x0, int y0, int x1, int y1, int dotSize, int stepPx, int rgb) {
+            if (isEmpty()) return;
+            int size = dotSize <= 1 ? 1 : (dotSize <= 2 ? 2 : (dotSize <= 4 ? 4 : (dotSize <= 6 ? 6 : 8)));
+            SpriteAtlas.Sprite dot = root.atlas.getOrNull("px_" + size);
+            if (dot == null) dot = root.atlas.getOrNull("px_4");
+            if (dot == null) return;
+            int step = Math.max(1, stepPx);
+            double dx = x1 - x0, dy = y1 - y0;
+            double dist = Math.hypot(dx, dy);
+            int segments = dist <= 0.0d ? 0 : Math.max(1, (int) Math.round(dist / step));
+            int count = segments + 1;
+            int color = rgb & 0xFFFFFF;
+            for (int i = 0; i < count; i++) {
+                double t = segments == 0 ? 0.0d : (double) i / (double) segments;
+                int px = (int) Math.round(x0 + dx * t) - dot.width() / 2;
+                int py = (int) Math.round(y0 + dy * t) - dot.height() / 2;
+                if (!containsRect(px, py, dot.width(), dot.height())) continue;
+                if (!root.atlas.isBoundAtY(dot, py)) continue;
+                root.drawSprite(dot, px, py, color);
+            }
+        }
+
+        public void addClippedHitbox(SpriteAtlas.Sprite s, int sx, int sy, String actionId, Component tooltip) {
+            if (s == null || actionId == null || isEmpty()) return;
+            if (!containsRect(sx, sy, s.width(), s.height())) return;
+            if (!root.atlas.isBoundAtY(s, sy)) return;
+            root.addHitbox(s, sx, sy, actionId, tooltip);
+        }
+
+        public void drawWorldDashedLine(double wx0, double wy0, double wx1, double wy1, int dotSize, int stepPx, int rgb) {
+            if (isEmpty()) return;
+            drawClippedDashedLine(screenX(wx0), screenY(wy0), screenX(wx1), screenY(wy1), dotSize, stepPx, rgb);
+        }
+
+        /** Draws a dotted/dashed circle ring centered at world {@code (cx, cy)} clipped strictly inside the viewport. */
+        public void drawWorldCircleRing(double cx, double cy, double worldRadius, int dotSize, int stepPx, int rgb) {
+            if (isEmpty() || !Double.isFinite(worldRadius) || worldRadius <= 0.0d) return;
+            int size = dotSize <= 1 ? 1 : (dotSize <= 2 ? 2 : 4);
+            SpriteAtlas.Sprite dot = root.atlas.getOrNull("px_" + size);
+            if (dot == null) return;
+            double screenR = worldRadius * zoom;
+            if (screenR < 2.0d) return;
+            int scx = screenX(cx), scy = screenY(cy);
+            int step = Math.max(2, stepPx);
+            int count = Math.clamp((int) Math.round((2.0d * Math.PI * screenR) / step), 12, 96);
+            int color = rgb & 0xFFFFFF;
+            for (int i = 0; i < count; i++) {
+                double angle = (2.0d * Math.PI * i) / count;
+                int px = scx + (int) Math.round(Math.cos(angle) * screenR) - dot.width() / 2;
+                int py = scy + (int) Math.round(Math.sin(angle) * screenR) - dot.height() / 2;
+                if (!containsRect(px, py, dot.width(), dot.height())) continue;
+                if (!root.atlas.isBoundAtY(dot, py)) continue;
+                root.drawSprite(dot, px, py, color);
+            }
+        }
+
+        public void drawWorldSpriteCentered(SpriteAtlas.Sprite s, double wx, double wy, int tintRgb) {
+            if (s == null || isEmpty()) return;
+            int sx = screenX(wx) - s.width() / 2;
+            int sy = screenY(wy) - s.height() / 2;
+            drawClippedSprite(s, sx, sy, tintRgb);
+        }
+
+        public void drawWorldSpriteCentered(String id, double wx, double wy, int tintRgb) {
+            if (id == null || isEmpty()) return;
+            drawWorldSpriteCentered(root.atlas.getOrNull(id), wx, wy, tintRgb);
+        }
+
+        public void drawWorldAtlasSpriteCentered(Key atlasKey, Key spriteKey, double wx, double wy) {
+            if (spriteKey == null || isEmpty()) return;
+            drawClippedAtlasSprite(atlasKey, spriteKey, screenX(wx) - OBJECT_ADVANCE / 2, screenY(wy) - OBJECT_ADVANCE / 2);
+        }
+
+        public void drawWorldText(String text, double wx, double wy, int rgb, boolean bold, boolean shadow, Align align) {
+            if (isEmpty()) return;
+            drawClippedText(text, screenX(wx), screenY(wy), rgb, bold, shadow, align);
+        }
+
+        public void drawWorldMicro(String text, double wx, double wy, int rgb, boolean shadow, Align align) {
+            if (isEmpty()) return;
+            drawClippedMicro(text, screenX(wx), screenY(wy), rgb, shadow, align);
+        }
+
+        public void addWorldHitboxCentered(SpriteAtlas.Sprite s, double wx, double wy, String actionId, Component tooltip) {
+            if (s == null || actionId == null || isEmpty()) return;
+            int sx = screenX(wx) - s.width() / 2;
+            int sy = screenY(wy) - s.height() / 2;
+            addClippedHitbox(s, sx, sy, actionId, tooltip);
         }
     }
 

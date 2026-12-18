@@ -653,7 +653,14 @@ public final class YamlMenu {
             this(id, cached, displayHeight, false, null, 0, 0, 0, 0, 0, 0, false);
         }
     }
-    public sealed interface Element permits SpriteEl, TextEl, BarEl, HitboxEl, PlayerHeadEl, AtlasSpriteEl, SmoothBarEl, NineSliceEl, RepeatEl, WidgetEl { Condition when(); }
+    public sealed interface Element permits SpriteEl, TextEl, BarEl, HitboxEl, PlayerHeadEl, AtlasSpriteEl, SmoothBarEl, NineSliceEl, RepeatEl, WidgetEl, DelayedEl { Condition when(); }
+    public record DelayedEl(int enterDelay, Element inner) implements Element {
+        public DelayedEl {
+            enterDelay = Math.max(0, enterDelay);
+            if (inner == null) throw new IllegalArgumentException("DelayedEl inner element must not be null");
+        }
+        @Override public Condition when() { return inner.when(); }
+    }
     public record SpriteEl(Val sprite, Val x, Val y, Val tint, Condition when,
                            List<String> frames, int[] tintFrames, int frameTicks, LoopMode loop) implements Element {
         public SpriteEl {
@@ -669,24 +676,33 @@ public final class YamlMenu {
     }
     public record TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
                          int[] tintFrames, int frameTicks, LoopMode loop,
-                         boolean wrap, int lineHeight, int maxLines, boolean shadowExplicit) implements Element {
+                         boolean wrap, int lineHeight, int maxLines, boolean shadowExplicit,
+                         boolean large, int typewriterChars) implements Element {
         public TextEl {
             tintFrames = tintFrames == null ? new int[0] : tintFrames.clone();
             frameTicks = Math.max(1, frameTicks);
             loop = loop == null ? LoopMode.LOOP : loop;
             lineHeight = Math.max(1, lineHeight);
             maxLines = Math.max(0, maxLines);
+            large = !micro && large;
+            typewriterChars = Math.max(0, typewriterChars);
+        }
+        public TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
+                      int[] tintFrames, int frameTicks, LoopMode loop,
+                      boolean wrap, int lineHeight, int maxLines, boolean shadowExplicit) {
+            this(text, x, y, color, align, micro, bold, shadow, maxW, when, tintFrames, frameTicks, loop,
+                wrap, lineHeight, maxLines, shadowExplicit, false, 0);
         }
         public TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
                       int[] tintFrames, int frameTicks, LoopMode loop,
                       boolean wrap, int lineHeight, int maxLines) {
             this(text, x, y, color, align, micro, bold, shadow, maxW, when, tintFrames, frameTicks, loop,
-                wrap, lineHeight, maxLines, false);
+                wrap, lineHeight, maxLines, false, false, 0);
         }
         public TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
                       int[] tintFrames, int frameTicks, LoopMode loop) {
             this(text, x, y, color, align, micro, bold, shadow, maxW, when, tintFrames, frameTicks, loop,
-                false, micro ? 7 : 10, 0, false);
+                false, micro ? 7 : 10, 0, false, false, 0);
         }
         public TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when) {
             this(text, x, y, color, align, micro, bold, shadow, maxW, when, new int[0], 10, LoopMode.LOOP);
@@ -821,6 +837,8 @@ public final class YamlMenu {
     private final int width, height;
     private final boolean hideFooter;
     private final int refreshTicks;
+    private final int enterTicks;
+    private final int enterDurationTicks;
     private final String permission;
     private final boolean commandOpenable;
     private final String command;
@@ -837,13 +855,15 @@ public final class YamlMenu {
     private final Map<String, BreakpointPlan> breakpoints;
     private final BreakpointPlan rootPlan;
 
-    private YamlMenu(String id, int w, int h, boolean hideFooter, int refreshTicks, String permission, boolean commandOpenable,
+    private YamlMenu(String id, int w, int h, boolean hideFooter, int refreshTicks, int enterTicks, int enterDurationTicks,
+                     String permission, boolean commandOpenable,
                      String command, List<String> aliases, String commandDescription,
                      String themeId, boolean themeLocked,
                      Map<String, Object> def, List<InlineSprite> sp, Element[] els,
                      List<InputDef> inputDefs, List<ItemBodyDef> itemDefs, List<ButtonDef> buttonDefs,
                      DialogTypeDef rootDialogType, Map<String, BreakpointPlan> breakpoints) {
         this.id = id; this.width = w; this.height = h; this.hideFooter = hideFooter; this.refreshTicks = refreshTicks;
+        this.enterTicks = enterTicks; this.enterDurationTicks = enterDurationTicks;
         this.permission = permission; this.commandOpenable = commandOpenable;
         this.command = command; this.aliases = aliases; this.commandDescription = commandDescription;
         this.themeId = themeId; this.themeLocked = themeLocked;
@@ -859,6 +879,8 @@ public final class YamlMenu {
     public int height() { return height; }
     public boolean hideFooter() { return hideFooter; }
     public int refreshTicks() { return refreshTicks; }
+    public int enterTicks() { return enterTicks; }
+    public int enterDurationTicks() { return enterDurationTicks; }
     public String permission() { return permission; }
     public boolean commandOpenable() { return commandOpenable; }
     public boolean isCommandOpenable() { return commandOpenable; }
@@ -1101,6 +1123,18 @@ public final class YamlMenu {
             }
             if (minFrameTicks != Integer.MAX_VALUE) refresh = Math.max(5, minFrameTicks);
         }
+        int computedEnterDuration = maxEnterFrameTick(elementArr, 0);
+        for (BreakpointPlan plan : breakpoints.values()) {
+            computedEnterDuration = Math.max(computedEnterDuration, maxEnterFrameTick(plan.elements(), 0));
+        }
+        int rawEnterDuration = cfg.getInt("enter-duration", 0);
+        int enterDuration = rawEnterDuration > 0
+            ? Math.min(120, rawEnterDuration)
+            : Math.min(120, computedEnterDuration);
+        int rawEnterTicks = cfg.getInt("enter-ticks", 0);
+        int enterTicks = enterDuration > 0
+            ? (rawEnterTicks > 0 ? Math.clamp(rawEnterTicks, 2, 20) : 2)
+            : 0;
         String rawPermission = cfg.getString("permission", null);
         String permission = rawPermission == null || rawPermission.isBlank() ? null : rawPermission.trim();
         boolean commandOpenable = true;
@@ -1111,7 +1145,7 @@ public final class YamlMenu {
         String rawCommandDescription = cfg.getString("command-description", null);
         String commandDescription = rawCommandDescription == null || rawCommandDescription.isBlank()
             ? "Opens the " + menuId + " DialogAPI menu" : rawCommandDescription.trim();
-        return new YamlMenu(menuId, mw, mh, rootHideFooter, refresh,
+        return new YamlMenu(menuId, mw, mh, rootHideFooter, refresh, enterTicks, enterDuration,
             permission, commandOpenable, command, aliases, commandDescription, themeId, themeLocked,
             defaults, sprites, elementArr, inputDefs, itemDefs, buttonDefs, rootDialogType, breakpoints);
     }
@@ -1220,6 +1254,8 @@ public final class YamlMenu {
             Val xVal = Val.of(str(m, "x", "0"), 1, 0, false);
             Val y = Val.of(str(m, "y", "0"), 1, 0, false);
             if (!y.dyn() && (y.intVal() < 0 || y.intVal() >= mh)) throw new IllegalArgumentException("Element Y out of range: " + y.intVal());
+            int enterDelay = Math.max(0, num(m, "enter-delay", 0));
+            int beforeCount = elems.size();
             switch (str(m, "type", "sprite").toLowerCase(Locale.ROOT)) {
                 case "sprite" -> {
                     List<String> frames = stringList(m, "frames");
@@ -1234,16 +1270,20 @@ public final class YamlMenu {
                     int frameTicks = Math.max(1, num(m, "frame-ticks", 10));
                     LoopMode loop = DialogAnimations.parseLoopMode(str(m, "loop", "loop"));
                     boolean micro = bool(m, "micro", false);
-                    int lineHeight = num(m, "line-height", micro ? 7 : 10);
+                    boolean large = !micro && (bool(m, "large", false)
+                        || "large".equalsIgnoreCase(str(m, "size", ""))
+                        || num(m, "scale", 1) >= 2);
+                    int lineHeight = num(m, "line-height", micro ? 7 : (large ? 18 : 10));
                     if (lineHeight < 1) throw new IllegalArgumentException("Text line-height must be >= 1: " + lineHeight);
                     int maxLines = num(m, "max-lines", 0);
                     if (maxLines < 0) throw new IllegalArgumentException("Text max-lines must be >= 0: " + maxLines);
                     boolean shadowExplicit = m.containsKey("shadow") && m.get("shadow") != null;
+                    int typewriterChars = parseTypewriterChars(m.get("typewriter"));
                     elems.add(new TextEl(Val.of(str(m, "text", ""), 0, 0, false), xVal, y,
                         Val.of(str(m, "color", "#F4F6FA"), 2, 0xF4F6FA, false), PixelCanvas.Align.valueOf(str(m, "align", "left").toUpperCase(Locale.ROOT)),
                         micro, Val.of(str(m, "bold", "false"), 3, 0, false), Val.of(str(m, "shadow", "true"), 3, 0, true),
                         num(m, "max-width", 0), c, tintFrames, frameTicks, loop,
-                        bool(m, "wrap", false), lineHeight, maxLines, shadowExplicit));
+                        bool(m, "wrap", false), lineHeight, maxLines, shadowExplicit, large, typewriterChars));
                 }
                 case "bar" -> {
                     if (m.get("width") != null) {
@@ -1342,6 +1382,8 @@ public final class YamlMenu {
                 case "dropdown" -> elems.add(new WidgetEl(DropdownWidget.parse(m, mh)));
                 case "toggle" -> elems.add(new WidgetEl(ToggleWidget.parse(m, mh)));
                 case "stepper" -> elems.add(new WidgetEl(StepperWidget.parse(m, mh)));
+                case "slider" -> elems.add(new WidgetEl(SliderWidget.parse(m, mh)));
+                case "graph", "skill_tree" -> elems.add(new WidgetEl(GraphWidget.parse(m, mh)));
                 case "segmented" -> elems.add(new WidgetEl(SegmentedWidget.parse(m, mh)));
                 case "checkbox" -> elems.add(new WidgetEl(CheckboxWidget.parse(m, mh)));
                 case "radio" -> elems.add(new WidgetEl(RadioWidget.parse(m, mh)));
@@ -1368,14 +1410,51 @@ public final class YamlMenu {
                     for (ItemSlotWidget slot : ItemSlotWidget.parseGrid(m, mh)) elems.add(new WidgetEl(slot));
                 }
             }
+            if (enterDelay > 0) {
+                for (int k = beforeCount; k < elems.size(); k++) {
+                    elems.set(k, new DelayedEl(enterDelay, elems.get(k)));
+                }
+            }
         }
         return elems;
+    }
+
+    private static int parseTypewriterChars(Object raw) {
+        if (raw == null) return 0;
+        if (raw instanceof Boolean b) return b ? 2 : 0;
+        if (raw instanceof Number n) return Math.max(0, n.intValue());
+        String s = String.valueOf(raw).trim().toLowerCase(Locale.ROOT);
+        if (s.isEmpty() || "false".equals(s) || "0".equals(s)) return 0;
+        if ("true".equals(s)) return 2;
+        try { return Math.max(0, Integer.parseInt(s)); }
+        catch (NumberFormatException ignored) { return 0; }
+    }
+
+    private static int maxEnterFrameTick(Element[] elements, int inheritedDelay) {
+        int max = 0;
+        for (Element el : elements) {
+            if (el instanceof DelayedEl d) {
+                int combined = inheritedDelay + d.enterDelay();
+                max = Math.max(max, combined);
+                max = Math.max(max, maxEnterFrameTick(new Element[]{d.inner()}, combined));
+            } else if (el instanceof TextEl t && t.typewriterChars() > 0) {
+                String raw = t.text() == null || t.text().raw() == null ? "" : t.text().raw();
+                int estLen = t.text() != null && t.text().dyn() ? Math.max(raw.length(), 48) : raw.length();
+                max = Math.max(max, DialogAnimations.typewriterFrames(estLen, inheritedDelay, t.typewriterChars()));
+            } else if (el instanceof RepeatEl r) {
+                max = Math.max(max, maxEnterFrameTick(r.elements().toArray(Element[]::new), inheritedDelay));
+            } else if (el instanceof WidgetEl we && we.widget() instanceof AccordionWidget acc) {
+                max = Math.max(max, maxEnterFrameTick(acc.children().toArray(Element[]::new), inheritedDelay));
+            }
+        }
+        return max;
     }
 
     private static int minAnimatedFrameTicks(Element[] elements) {
         int min = Integer.MAX_VALUE;
         for (Element el : elements) {
-            if (el instanceof SpriteEl s && s.animated()) min = Math.min(min, s.frameTicks());
+            if (el instanceof DelayedEl d) min = Math.min(min, minAnimatedFrameTicks(new Element[]{d.inner()}));
+            else if (el instanceof SpriteEl s && s.animated()) min = Math.min(min, s.frameTicks());
             else if (el instanceof TextEl t && t.animated()) min = Math.min(min, t.frameTicks());
             else if (el instanceof RepeatEl r) min = Math.min(min, minAnimatedFrameTicks(r.elements().toArray(Element[]::new)));
             else if (el instanceof WidgetEl we && we.widget() instanceof AccordionWidget acc)
@@ -2033,6 +2112,7 @@ public final class YamlMenu {
             case PlayerHeadEl ignored -> {}
             case AtlasSpriteEl ignored -> {}
             case RepeatEl r -> contributeRepeat(atlas, r, baseOffsetX, baseOffsetY, planWidth, planHeight);
+            case DelayedEl d -> contributeElement(atlas, d.inner(), baseOffsetX, baseOffsetY, planWidth, planHeight);
             case WidgetEl we -> we.widget().contributeToAtlas(atlas, baseOffsetX, baseOffsetY, planWidth, planHeight,
                 new Widget.ChildHost() {
                     @Override public void contribute(SpriteAtlas childAtlas, Element child, int childOffsetY, int childPlanHeight) {
@@ -2374,6 +2454,7 @@ public final class YamlMenu {
             }
             case TextEl t -> {
                 String txt = applyPapi(t.text().asStr(state), player);
+                if (t.typewriterChars() > 0) txt = DialogAnimations.typewriter(txt, tick, 0, t.typewriterChars());
                 if (txt.isEmpty()) return;
                 int ty = t.y().asInt(state);
                 if (!yInBounds(root, target, ty)) return;
@@ -2388,12 +2469,14 @@ public final class YamlMenu {
                 if (t.wrap() && t.maxW() > 0) {
                     int maxLines = t.maxLines() > 0 ? t.maxLines() : Integer.MAX_VALUE;
                     if (t.micro()) target.drawWrappedMicro(txt, tx, ty, t.maxW(), t.lineHeight(), maxLines, color, shadow, t.align());
+                    else if (t.large()) target.drawWrappedLargeText(txt, tx, ty, t.maxW(), t.lineHeight(), maxLines, color, bold, shadow, t.align());
                     else target.drawWrappedText(txt, tx, ty, t.maxW(), t.lineHeight(), maxLines, color, bold, shadow, t.align());
                 } else {
                     if (t.maxW() > 0) txt = t.micro()
                         ? DialogFonts.truncateMicro(txt, t.maxW())
-                        : DialogFonts.truncate(txt, t.maxW(), bold);
+                        : (t.large() ? DialogFonts.truncateLarge(txt, t.maxW(), bold) : DialogFonts.truncate(txt, t.maxW(), bold));
                     if (t.micro()) target.drawMicro(txt, tx, ty, color, shadow, t.align());
+                    else if (t.large()) target.drawLargeText(txt, tx, ty, color, bold, shadow, t.align());
                     else target.drawText(txt, tx, ty, color, bold, shadow, t.align());
                 }
             }
@@ -2425,6 +2508,11 @@ public final class YamlMenu {
                 else target.drawAtlasSprite(spriteKey, ax, ay);
             }
             case RepeatEl r -> renderRepeat(root, target, atlas, state, player, tick, r, renderHost);
+            case DelayedEl d -> {
+                if (DialogAnimations.isEntered(tick, d.enterDelay())) {
+                    renderElement(root, target, atlas, state, player, tick - d.enterDelay(), d.inner(), renderHost);
+                }
+            }
             case WidgetEl we -> {
                 Widget w = we.widget();
                 w.renderBase(root, target, atlas, state, player, tick, renderHost);

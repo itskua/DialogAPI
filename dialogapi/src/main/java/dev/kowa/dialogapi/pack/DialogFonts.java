@@ -9,11 +9,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.IntUnaryOperator;
 
-/** Unified font metrics &amp; pack definitions: O(1) SpaceFont table (-1024..+1024), shifted vanilla ASCII (t0..t8), and pre-baked micro small-caps (m0..m8). */
+/** Unified font metrics &amp; pack definitions: O(1) SpaceFont table (-1024..+1024), shifted vanilla ASCII (t0..t8), 2x display ASCII (l0..l8), and pre-baked micro small-caps (m0..m8). */
 public final class DialogFonts {
 
     public static final String NAMESPACE = "dialogapi";
-    public static final int LINE_HEIGHT = 9, MICRO_SPACE = 3;
+    public static final int LINE_HEIGHT = 9, MICRO_SPACE = 3, LARGE_HEIGHT = 16, LARGE_SPACE = 8;
     public static final Key SPACE_KEY = Key.key(NAMESPACE, "space");
     public static final String MICRO_TEXTURE_PATH = "assets/" + NAMESPACE + "/textures/font/micro_caps.png";
 
@@ -28,8 +28,8 @@ public final class DialogFonts {
     private static final String MICRO_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-/%:.,!?()[]|'\"&·★☆◀▶<>";
     private static final byte[] MICRO_PNG = PackIO.readResourceBytes(DialogFonts.class, "/assets/micro_caps.png");
     private static final byte[] MICRO_ADV = new byte[128];
-    private static final Key[] TEXT_KEYS = new Key[LINE_HEIGHT], MICRO_KEYS = new Key[LINE_HEIGHT];
-    private static final String[] TEXT_JSONS = new String[LINE_HEIGHT], MICRO_JSONS = new String[LINE_HEIGHT];
+    private static final Key[] TEXT_KEYS = new Key[LINE_HEIGHT], MICRO_KEYS = new Key[LINE_HEIGHT], LARGE_KEYS = new Key[LINE_HEIGHT];
+    private static final String[] TEXT_JSONS = new String[LINE_HEIGHT], MICRO_JSONS = new String[LINE_HEIGHT], LARGE_JSONS = new String[LINE_HEIGHT];
 
     static {
         for (int dx = -RADIUS; dx <= RADIUS; dx++) SPACE_TABLE[dx + RADIUS] = encodeSpace(dx);
@@ -59,11 +59,13 @@ public final class DialogFonts {
         }
         String microJson = new Gson().toJson(mRows);
         for (int s = 0; s < LINE_HEIGHT; s++) {
-            TEXT_KEYS[s] = Key.key(NAMESPACE, "t" + s); MICRO_KEYS[s] = Key.key(NAMESPACE, "m" + s);
+            TEXT_KEYS[s] = Key.key(NAMESPACE, "t" + s); MICRO_KEYS[s] = Key.key(NAMESPACE, "m" + s); LARGE_KEYS[s] = Key.key(NAMESPACE, "l" + s);
             TEXT_JSONS[s] = "{\"providers\":[" + SPACE_PROVIDER_JSON + ",{\"type\":\"space\",\"advances\":{\" \":4}},"
                 + "{\"type\":\"bitmap\",\"file\":\"minecraft:font/ascii.png\",\"height\":8,\"ascent\":" + (7 - s) + ",\"chars\":" + asciiJson + "}]}";
             MICRO_JSONS[s] = "{\"providers\":[" + SPACE_PROVIDER_JSON + ",{\"type\":\"space\",\"advances\":{\" \":" + MICRO_SPACE + "}},"
                 + "{\"type\":\"bitmap\",\"file\":\"" + NAMESPACE + ":font/micro_caps.png\",\"height\":8,\"ascent\":" + (7 - s) + ",\"chars\":" + microJson + "}]}";
+            LARGE_JSONS[s] = "{\"providers\":[" + SPACE_PROVIDER_JSON + ",{\"type\":\"space\",\"advances\":{\" \":" + LARGE_SPACE + "}},"
+                + "{\"type\":\"bitmap\",\"file\":\"minecraft:font/ascii.png\",\"height\":" + LARGE_HEIGHT + ",\"ascent\":" + (7 - s) + ",\"chars\":" + asciiJson + "}]}";
         }
     }
 
@@ -88,8 +90,10 @@ public final class DialogFonts {
     public static String spaceFontJson() { return SPACE_FONT_JSON; }
     public static Key textKey(int shift) { return TEXT_KEYS[checkShift(shift)]; }
     public static Key microKey(int shift) { return MICRO_KEYS[checkShift(shift)]; }
+    public static Key largeKey(int shift) { return LARGE_KEYS[checkShift(shift)]; }
     public static String textFontJson(int shift) { return TEXT_JSONS[checkShift(shift)]; }
     public static String microFontJson(int shift) { return MICRO_JSONS[checkShift(shift)]; }
+    public static String largeFontJson(int shift) { return LARGE_JSONS[checkShift(shift)]; }
     public static byte[] microSheetPng() { return MICRO_PNG; }
 
     public static char normalizeTextChar(char c) {
@@ -120,7 +124,59 @@ public final class DialogFonts {
         return (bold && m != ' ') ? base + 1 : base;
     }
 
+    public static int largeCharWidth(char c, boolean bold) {
+        char m = normalizeTextChar(c); if (m == 0) return 0;
+        if (m == ' ') return LARGE_SPACE;
+        int base = (m >= 32 && m <= 126) ? ((ASCII_ADV[m - 32] - 1) * 2 + 1) : 3;
+        return bold ? base + 1 : base;
+    }
+
     public static int measure(String text, boolean bold) { if (text == null) return 0; int w = 0; for (int i = 0; i < text.length(); i++) w += charWidth(text.charAt(i), bold); return w; }
+
+    public static int measureLarge(String text, boolean bold) { if (text == null) return 0; int w = 0; for (int i = 0; i < text.length(); i++) w += largeCharWidth(text.charAt(i), bold); return w; }
+
+    public static String truncateLarge(String text, int maxWidth, boolean bold) {
+        if (maxWidth <= 0) return "";
+        String s = normalizeText(text); if (measureLarge(s, bold) <= maxWidth) return s;
+        int ell = measureLarge("..", bold), limit = ell <= maxWidth ? maxWidth - ell : maxWidth, w = 0;
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) { int cw = largeCharWidth(s.charAt(i), bold); if (w + cw > limit) break; sb.append(s.charAt(i)); w += cw; }
+        return ell <= maxWidth ? sb.append("..").toString() : sb.toString();
+    }
+
+    public static List<String> wrapLarge(String text, int maxWidth, boolean bold) {
+        if (maxWidth <= 0) throw new IllegalArgumentException("maxWidth must be > 0: " + maxWidth);
+        if (text == null) return List.of();
+        List<String> lines = new ArrayList<>();
+        int len = text.length(), lineStart = 0;
+        for (int pos = 0; pos <= len; pos++) {
+            if (pos < len && text.charAt(pos) != '\n') continue;
+            String p = normalizeText(text.substring(lineStart, pos)).trim();
+            lineStart = pos + 1;
+            if (p.isEmpty()) { lines.add(""); continue; }
+            StringBuilder cur = new StringBuilder(); int curW = 0;
+            int plen = p.length(), wi = 0;
+            while (wi < plen) {
+                while (wi < plen && p.charAt(wi) == ' ') wi++;
+                if (wi >= plen) break;
+                int wend = wi;
+                while (wend < plen && p.charAt(wend) != ' ') wend++;
+                String word = p.substring(wi, wend);
+                wi = wend;
+                int ww = measureLarge(word, bold);
+                if (!cur.isEmpty() && curW + LARGE_SPACE + ww <= maxWidth) { cur.append(' ').append(word); curW += LARGE_SPACE + ww; continue; }
+                if (!cur.isEmpty()) { lines.add(cur.toString()); cur.setLength(0); curW = 0; }
+                if (ww <= maxWidth) { cur.append(word); curW = ww; continue; }
+                for (int i = 0; i < word.length(); i++) {
+                    char ch = word.charAt(i); int cw = largeCharWidth(ch, bold);
+                    if (!cur.isEmpty() && curW + cw > maxWidth) { lines.add(cur.toString()); cur.setLength(0); curW = 0; }
+                    cur.append(ch); curW += cw;
+                }
+            }
+            if (!cur.isEmpty()) lines.add(cur.toString());
+        }
+        return lines;
+    }
 
     public static String truncate(String text, int maxWidth, boolean bold) {
         if (maxWidth <= 0) return "";

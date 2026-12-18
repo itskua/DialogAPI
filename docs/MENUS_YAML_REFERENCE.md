@@ -26,6 +26,8 @@ compact-height: 232      # Optional; explicit responsive COMPACT height (<= 248 
 wide-height: 208         # Optional; explicit responsive WIDE height (<= 288)
 hide-footer: true        # Optional; default true, requires pack.include-chrome-shaders: true
 refresh-ticks: 0         # Optional; live refresh interval in ticks, minimum effective value 5
+enter-ticks: 2           # Optional; one-shot opening-reveal cadence in ticks (2..20)
+enter-duration: 0        # Optional; override auto-computed one-shot opening frame count
 permission: null         # Optional; permission node required for /dialogapi open
 command-openable: true   # Optional; alias public:, false hides the menu from /dialogapi open
 command: null            # Optional; registers /<command> to open this menu

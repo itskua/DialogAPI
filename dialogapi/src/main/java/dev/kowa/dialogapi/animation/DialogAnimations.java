@@ -69,6 +69,44 @@ public final class DialogAnimations {
         return colors[frameIndex(tick, colors.length, ticksPerFrame, mode)] & 0xFFFFFF;
     }
 
+    /** Returns {@code true} once {@code tick} has reached or passed {@code enterDelay} (clamped to {@code >= 0}). */
+    public static boolean isEntered(long tick, int enterDelay) {
+        return tick >= Math.max(0, enterDelay);
+    }
+
+    /** Eased one-shot entrance progress in {@code [0.0, 1.0]} starting at {@code enterDelay} over {@code durationTicks}. */
+    public static double enterProgress(long tick, int enterDelay, int durationTicks, Easing easing) {
+        int delay = Math.max(0, enterDelay);
+        if (tick < delay) return 0.0d;
+        if (durationTicks <= 0) return 1.0d;
+        double t = (double) (tick - delay) / (double) durationTicks;
+        return ease(t, easing);
+    }
+
+    /**
+     * Deterministic prefix reveal for typewriter text animations.
+     * Returns an empty string before {@code startTick}, reveals {@code charsPerTick} additional characters per frame
+     * starting at {@code startTick}, and returns the full {@code text} once complete.
+     */
+    public static String typewriter(String text, long tick, int startTick, int charsPerTick) {
+        if (text == null || text.isEmpty()) return "";
+        int start = Math.max(0, startTick);
+        if (tick < start) return "";
+        int rate = Math.max(1, charsPerTick);
+        long elapsedFrames = (tick - start) + 1L;
+        long chars = elapsedFrames > (text.length() / rate) + 1L ? text.length() : elapsedFrames * rate;
+        int visible = (int) Math.min(text.length(), Math.max(0L, chars));
+        return visible >= text.length() ? text : text.substring(0, visible);
+    }
+
+    /** Returns the number of frame ticks needed to finish revealing {@code length} characters at {@code charsPerTick}. */
+    public static int typewriterFrames(int length, int startTick, int charsPerTick) {
+        if (length <= 0) return Math.max(0, startTick);
+        int rate = Math.max(1, charsPerTick);
+        int steps = (length + rate - 1) / rate;
+        return Math.max(0, startTick) + Math.max(0, steps - 1);
+    }
+
     /** Case-insensitive loop mode parser supporting {@code loop}, {@code ping_pong}/{@code pingpong}, and {@code once}; defaults to LOOP. */
     public static LoopMode parseLoopMode(String raw) {
         if (raw == null) return LoopMode.LOOP;

@@ -193,23 +193,41 @@ public final class DialogEngine {
         private long frameTick;
         private long nextRefreshTick;
         private String lastSignature;
+        private final long maxFrameTick;
 
         public LiveRefreshTracker(int refreshTicks) {
             this.refreshTicks = normalizeRefreshTicks(refreshTicks);
             this.nextRefreshTick = this.refreshTicks;
+            this.maxFrameTick = -1L;
         }
 
         public LiveRefreshTracker(int refreshTicks, long nextRefreshTick, String lastSignature) {
             this.refreshTicks = normalizeRefreshTicks(refreshTicks);
             this.nextRefreshTick = nextRefreshTick;
             this.lastSignature = lastSignature;
+            this.maxFrameTick = -1L;
+        }
+
+        private LiveRefreshTracker(int refreshTicks, long nextRefreshTick, String lastSignature, long maxFrameTick, boolean bounded) {
+            this.refreshTicks = bounded ? normalizeEnterTicks(refreshTicks) : normalizeRefreshTicks(refreshTicks);
+            this.nextRefreshTick = nextRefreshTick;
+            this.lastSignature = lastSignature;
+            this.maxFrameTick = bounded ? Math.clamp(maxFrameTick, 1L, 120L) : -1L;
+        }
+
+        /** Creates a bounded one-shot entrance refresh tracker that automatically stops at {@code maxFrameTick}. */
+        public static LiveRefreshTracker oneShot(int enterTicks, long nextRefreshTick, String lastSignature, long maxFrameTick) {
+            return new LiveRefreshTracker(enterTicks, nextRefreshTick, lastSignature, maxFrameTick, true);
         }
 
         public synchronized int refreshTicks() { return refreshTicks; }
         public synchronized long frameTick() { return frameTick; }
         public synchronized long nextRefreshTick() { return nextRefreshTick; }
         public synchronized String lastSignature() { return lastSignature; }
-        public synchronized boolean isDue(long currentTick) { return currentTick >= nextRefreshTick; }
+        public synchronized long maxFrameTick() { return maxFrameTick; }
+        public synchronized boolean isOneShot() { return maxFrameTick >= 0L; }
+        public synchronized boolean isFinished() { return maxFrameTick >= 0L && frameTick >= maxFrameTick; }
+        public synchronized boolean isDue(long currentTick) { return !isFinished() && currentTick >= nextRefreshTick; }
 
         public synchronized long beginRefresh(long currentTick) {
             frameTick++;
@@ -1232,6 +1250,11 @@ public final class DialogEngine {
         return rawRefreshTicks <= 0 ? 5 : Math.max(5, rawRefreshTicks);
     }
 
+    /** Normalizes one-shot opening-reveal tick cadence into the bounded range {@code [2, 20]}. */
+    public static int normalizeEnterTicks(int rawEnterTicks) {
+        return rawEnterTicks <= 0 ? 2 : Math.clamp(rawEnterTicks, 2, 20);
+    }
+
     /** Builds the refreshed built-in live placeholders from a player without throwing on headless/proxy players. */
     public static Map<String, Object> buildLivePlaceholders(Player player, long frameTick) {
         return buildLivePlaceholders(player, frameTick, null);
@@ -1346,7 +1369,16 @@ public final class DialogEngine {
         YamlMenu yaml = yamlMenus.get(id); RegisteredMenu reg = menus.get(id);
         if (yaml == null && reg == null) throw new IllegalArgumentException("Unknown DialogAPI menu: " + menuId);
         int refreshTicks = reg != null && reg.refreshTicks() > 0 ? reg.refreshTicks() : (yaml != null ? yaml.refreshTicks() : 0);
-        openInternal(player, id, yaml, reg, initialState, refreshTicks > 0 ? normalizeRefreshTicks(refreshTicks) : 0, refreshTicks > 0);
+        if (refreshTicks > 0) {
+            openInternal(player, id, yaml, reg, initialState, normalizeRefreshTicks(refreshTicks), true,
+                initialState == null || initialState.isEmpty() ? Set.of() : Set.copyOf(initialState.keySet()), -1L);
+        } else if (yaml != null && yaml.enterDurationTicks() > 0) {
+            openInternal(player, id, yaml, reg, initialState, normalizeEnterTicks(yaml.enterTicks()), true,
+                initialState == null || initialState.isEmpty() ? Set.of() : Set.copyOf(initialState.keySet()),
+                yaml.enterDurationTicks());
+        } else {
+            openInternal(player, id, yaml, reg, initialState, 0, false);
+        }
     }
 
     public void openLive(Player player, String menuId, Map<String, Object> initialState, int refreshTicks) {
@@ -1381,8 +1413,9 @@ public final class DialogEngine {
         ActiveSession current = sessions.get(uid);
         if (current != null) {
             LiveRefreshTracker tracker = liveSessions.get(uid);
+            boolean continuousLive = tracker != null && !tracker.isOneShot();
             HistoryEntry entry = new HistoryEntry(current.menuId(), new LinkedHashMap<>(current.state()),
-                tracker != null, tracker != null ? tracker.refreshTicks() : 0, current.pinnedKeys());
+                continuousLive, continuousLive ? tracker.refreshTicks() : 0, current.pinnedKeys());
             Deque<HistoryEntry> deque = navHistory.computeIfAbsent(uid, k -> new ArrayDeque<>());
             synchronized (deque) {
                 while (deque.size() >= MAX_HISTORY_DEPTH) deque.pollFirst();
@@ -1464,6 +1497,12 @@ public final class DialogEngine {
 
     private void openInternal(Player player, String id, YamlMenu yaml, RegisteredMenu reg,
                               Map<String, Object> initialState, int refreshTicks, boolean live, Set<String> pinnedKeys) {
+        openInternal(player, id, yaml, reg, initialState, refreshTicks, live, pinnedKeys, -1L);
+    }
+
+    private void openInternal(Player player, String id, YamlMenu yaml, RegisteredMenu reg,
+                              Map<String, Object> initialState, int refreshTicks, boolean live, Set<String> pinnedKeys,
+                              long maxFrameTick) {
         Map<String, Object> state = new LinkedHashMap<>();
         if (yaml != null) state.putAll(yaml.stateDefaults());
         if (reg != null) state.putAll(reg.stateDefaults());
@@ -1512,7 +1551,9 @@ public final class DialogEngine {
         biomeCaches.put(uid, biomeCache);
         sessions.put(uid, new ActiveSession(id, state, allowed, player, inputSpecs, safePinned));
         if (live && refreshTicks > 0) {
-            LiveRefreshTracker tracker = new LiveRefreshTracker(refreshTicks, liveTickClock.get() + refreshTicks, signature);
+            LiveRefreshTracker tracker = maxFrameTick > 0L
+                ? LiveRefreshTracker.oneShot(refreshTicks, liveTickClock.get() + normalizeEnterTicks(refreshTicks), signature, maxFrameTick)
+                : new LiveRefreshTracker(refreshTicks, liveTickClock.get() + refreshTicks, signature);
             liveSessions.put(uid, tracker);
             ensureLiveTask();
         } else {
@@ -1531,10 +1572,12 @@ public final class DialogEngine {
             LiveRefreshTracker tracker = entry.getValue();
             ActiveSession session = sessions.get(uid);
             if (session == null) { liveSessions.remove(uid, tracker); continue; }
+            if (tracker.isFinished()) { liveSessions.remove(uid, tracker); continue; }
             if (!tracker.isDue(now)) continue;
             if (!refreshingLive.add(uid)) continue;
             try {
                 refreshLiveSession(uid, session, tracker, now);
+                if (tracker.isFinished()) liveSessions.remove(uid, tracker);
             } catch (Throwable ex) {
                 try { logger().warning("Live refresh failed for " + session.menuId() + ": " + ex.getMessage()); } catch (Throwable ignored) {}
             } finally {
@@ -1987,7 +2030,8 @@ public final class DialogEngine {
         applyCustomPlaceholders(p, session.state(), session.pinnedKeys());
         session.state().put("theme", activeTheme.id());
         session.state().put(ThemePalette.STATE_KEY, activeTheme);
-        MenuContext ctx = new MenuContext(p, id, session.state(), atlas, loaded, 0L);
+        long preservedTick = session.state().get("tick") instanceof Number n ? n.longValue() : 0L;
+        MenuContext ctx = new MenuContext(p, id, session.state(), atlas, loaded, preservedTick);
         Dialog dialog;
         Set<String> allowed;
         List<DialogInputSpec> inputSpecs = List.of();
