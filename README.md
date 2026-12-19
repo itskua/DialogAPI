@@ -38,8 +38,8 @@ Read the full documentation at [itskua.gitbook.io/dialogui](https://itskua.gitbo
 ```text
 server/
 └── plugins/
-    ├── DialogUI-2.2.0.jar               # Core Plugin (Required) — Paper 1.21.11-26.4, Java 21+
-    ├── DialogUI-Skript-2.2.0.jar        # Official Addon (Optional) — requires DialogUI + Skript 2.17+
+    ├── DialogUI-3.0.0.jar               # Core Plugin (Required) — Paper 1.21.11-26.4, Java 21+
+    ├── DialogUI-Skript-3.0.0.jar        # Official Addon (Optional) — requires DialogUI + Skript 2.17+
     ├── DialogUI/
     │   ├── config.yml                    # Default theme, pack hosting, HTTP bind and URL, shaders, cache, click rate limit
     │   ├── menus/
@@ -67,10 +67,10 @@ server/
 
    `testAll` runs the Paper 1.21.11 / JDK 21 test suite, `testPaper26All` runs the suite on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled universal Java 21 JAR, and `verifyAbi` checks class file major version `65` and resolves external references against Paper 26.3 / Adventure 5.2.0. The `stageDist` task copies two universal JARs into `dist/`:
 
-   - `dist/DialogUI-2.2.0.jar` — Core Plugin (Required)
-   - `dist/addons/DialogUI-Skript-2.2.0.jar` — Official Addon (Optional, requires DialogUI + Skript 2.17+)
+   - `dist/DialogUI-3.0.0.jar` — Core Plugin (Required)
+   - `dist/addons/DialogUI-Skript-3.0.0.jar` — Official Addon (Optional, requires DialogUI + Skript 2.17+)
 
-   The version comes from `mod.version=2.2.0` in `gradle.properties`. Each universal JAR runs on Paper 1.21.11 through 26.4 with Java 21 or newer. Copy `DialogUI-2.2.0.jar` and any optional addons you want into your server's `plugins/` folder. The core module also publishes `dev.kowa.dialogui:dialogui:2.2.0` to the local Maven repository with `./gradlew :dialogui:publishToMavenLocal`.
+   The version comes from `mod.version=3.0.0` in `gradle.properties`. Each universal JAR runs on Paper 1.21.11 through 26.4 with Java 21 or newer. Copy `DialogUI-3.0.0.jar` and any optional addons you want into your server's `plugins/` folder. The core module also publishes `dev.kowa.dialogui:dialogui:3.0.0` to the local Maven repository with `./gradlew :dialogui:publishToMavenLocal`.
 
 2. Start the server once:
    - If Nexo 1.30+ is installed, keep `pack.hosting: auto` in `plugins/DialogUI/config.yml`. DialogUI merges its pack into Nexo and leaves the built-in HTTP server off.

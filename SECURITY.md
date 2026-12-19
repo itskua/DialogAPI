@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-DialogUI and DialogUI-Skript receive security fixes on the latest `2.x` release line. Each plugin ships one universal Java 21 JAR that runs on Paper 1.21.11 through 26.4 with Java 21 or newer.
+DialogUI and DialogUI-Skript receive security fixes on the latest `3.x` release line. Each plugin ships one universal Java 21 JAR that runs on Paper 1.21.11 through 26.4 with Java 21 or newer.
 
 ## Release integrity and verification
 
@@ -15,14 +15,14 @@ Verify the downloaded JAR files against the SHA-256 hashes in the release notes 
 
 ```bash
 sha256sum \
-  DialogUI-2.2.0.jar \
-  DialogUI-Skript-2.2.0.jar
+  DialogUI-3.0.0.jar \
+  DialogUI-Skript-3.0.0.jar
 ```
 
 On Windows PowerShell:
 
 ```powershell
-Get-FileHash DialogUI-2.2.0.jar, DialogUI-Skript-2.2.0.jar -Algorithm SHA256
+Get-FileHash DialogUI-3.0.0.jar, DialogUI-Skript-3.0.0.jar -Algorithm SHA256
 ```
 
 Release CI builds with `./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon`. `testAll` runs the Paper 1.21.11 test suite on JDK 21, `testPaper26All` runs the suite on JDK 25 against Paper `26.3.build.277-stable` using the exact compiled universal Java 21 JAR, and `verifyAbi` parses every JAR with `java.lang.classfile` to require class file major version `65` and resolves all external classes, fields, and methods against the Paper 26.3 / Adventure 5.2.0 target classpath.

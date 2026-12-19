@@ -22,13 +22,13 @@ The repository is a single universal Java 21 multi-project build. The core plugi
 
 ```kotlin
 dependencies {
-    compileOnly(projects.dialogui)
+    compileOnly(project(":dialogui"))
 }
 ```
 
 `addons/DialogUI-Skript/build.gradle.kts` uses that pattern.
 
-The core module group is `dev.kowa.dialogui`, and its Maven coordinates are `dev.kowa.dialogui:dialogui:<mod.version>`, for example `dev.kowa.dialogui:dialogui:2.2.0`. `:dialogui` configures `maven-publish` with sources and javadoc JARs and POM metadata; install it into the local Maven repository with `./gradlew :dialogui:publishToMavenLocal`. The JAR filename is `DialogUI-2.2.0.jar`.
+The core module group is `dev.kowa.dialogui`, and its Maven coordinates are `dev.kowa.dialogui:dialogui:<mod.version>`, for example `dev.kowa.dialogui:dialogui:3.0.0`. `:dialogui` configures `maven-publish` with sources and javadoc JARs and POM metadata; install it into the local Maven repository with `./gradlew :dialogui:publishToMavenLocal`. The JAR filename is `DialogUI-3.0.0.jar`.
 
 External consumers can depend on the local publication while compiling against Paper 1.21.11 on Java 21:
 
@@ -48,7 +48,7 @@ java {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
-    compileOnly("dev.kowa.dialogui:dialogui:2.2.0")
+    compileOnly("dev.kowa.dialogui:dialogui:3.0.0")
 }
 ```
 
@@ -851,6 +851,6 @@ DialogEngine.FallbackRenderer fallback = new DialogEngine.FallbackRenderer() {
 
 ## Reference implementation: DialogUI-Skript
 
-The [Skript addon guide](SKRIPT.md) documents the `DialogUI-Skript` module in `addons/DialogUI-Skript/`, which builds and registers DialogUI menus and assets from scripts. Its module wiring in [`addons/DialogUI-Skript/build.gradle.kts`](../addons/DialogUI-Skript/build.gradle.kts) uses the same `compileOnly(projects.dialogui)` and `dialogui.plugin-conventions` pattern available to companion plugins.
+The [Skript addon guide](SKRIPT.md) documents the `DialogUI-Skript` module in `addons/DialogUI-Skript/`, which builds and registers DialogUI menus and assets from scripts. Its module wiring in [`addons/DialogUI-Skript/build.gradle.kts`](../addons/DialogUI-Skript/build.gradle.kts) uses the same `compileOnly(project(":dialogui"))` and `dialogui.plugin-conventions` pattern available to companion plugins.
 
 For pure-YAML examples covering menus, forms, responsive auto-layout, themes, reusable partials, and declarative commands, see the files in `dialogui/examples/`.

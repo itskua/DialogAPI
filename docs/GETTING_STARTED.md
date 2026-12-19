@@ -16,7 +16,7 @@ This guide covers requirements, building DialogUI and DialogUI-Skript from sourc
 
 ## Building from source
 
-The repository is a Gradle 9.9.4 multi-project build using shared convention plugins in `build-logic/` and the dependency versions in `gradle/libs.versions.toml`. The core plugin lives in `dialogui/`, and the official addon lives under `addons/DialogUI-Skript/`. The root `gradle.properties` sets `mod.version=2.2.0`.
+The repository is a Gradle 9.9.4 multi-project build using shared convention plugins in `build-logic/` and the dependency versions in `gradle/libs.versions.toml`. The core plugin lives in `dialogui/`, and the official addon lives under `addons/DialogUI-Skript/`. The root `gradle.properties` sets `mod.version=3.0.0`.
 
 ```bash
 git clone https://github.com/itskua/DialogUI.git
@@ -31,7 +31,7 @@ cd DialogUI
 
 Gradle compiles every module with the Java 21 toolchain and runs `testPaper26All` and `verifyAbi` with the Java 25 toolchain; the Foojay resolver downloads missing toolchains. Dependencies resolve from `https://repo.papermc.io/repository/maven-public/`, `https://repo.nexomc.com/releases` (Nexo `1.30.0`), and `https://repo.skriptlang.org/releases` (Skript `2.17.2`). The version catalog declares `paper-api` `1.21.11-R0.1-SNAPSHOT` and `26.3.build.277-stable`.
 
-The core module configures `maven-publish` with sources and javadoc JARs and POM metadata for `dev.kowa.dialogui:dialogui:2.2.0`. Install it into the local Maven repository with:
+The core module configures `maven-publish` with sources and javadoc JARs and POM metadata for `dev.kowa.dialogui:dialogui:3.0.0`. Install it into the local Maven repository with:
 
 ```bash
 ./gradlew :dialogui:publishToMavenLocal
@@ -43,13 +43,13 @@ DialogUI and DialogUI-Skript each ship one universal JAR that runs on Paper 1.21
 
 | Artifact | Class | Requirements |
 | --- | --- | --- |
-| `dist/DialogUI-2.2.0.jar` | Core Plugin (Required) | Paper 1.21.11 through 26.4, Java 21+ |
-| `dist/addons/DialogUI-Skript-2.2.0.jar` | Official Addon (Optional) | DialogUI + Skript 2.17+ |
+| `dist/DialogUI-3.0.0.jar` | Core Plugin (Required) | Paper 1.21.11 through 26.4, Java 21+ |
+| `dist/addons/DialogUI-Skript-3.0.0.jar` | Official Addon (Optional) | DialogUI + Skript 2.17+ |
 
 ## Server installation
 
-1. Copy `DialogUI-2.2.0.jar` into your server's `plugins/` folder.
-2. Copy `DialogUI-Skript-2.2.0.jar` and a Skript 2.17+ JAR (tested with `Skript-2.17.2.jar`) into `plugins/` if you want script-authored menus. DialogUI-Skript declares `depend: [DialogUI, Skript]`.
+1. Copy `DialogUI-3.0.0.jar` into your server's `plugins/` folder.
+2. Copy `DialogUI-Skript-3.0.0.jar` and a Skript 2.17+ JAR (tested with `Skript-2.17.2.jar`) into `plugins/` if you want script-authored menus. DialogUI-Skript declares `depend: [DialogUI, Skript]`.
 3. Start the server once to generate the default configs, starter menus, and resource pack.
 
 ### Startup lifecycle and generated files
@@ -68,8 +68,8 @@ After first boot with DialogUI and Skript installed, the `plugins/` tree looks l
 
 ```text
 plugins/
-├── DialogUI-2.2.0.jar
-├── DialogUI-Skript-2.2.0.jar
+├── DialogUI-3.0.0.jar
+├── DialogUI-Skript-3.0.0.jar
 ├── Skript-2.17.2.jar
 ├── DialogUI/
 │   ├── config.yml

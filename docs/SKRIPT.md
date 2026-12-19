@@ -4,19 +4,19 @@ DialogUI-Skript is the Skript addon for DialogUI. It lives in `addons/DialogUI-S
 
 The repository ships one universal Java 21 JAR for the addon:
 
-- `DialogUI-Skript-2.2.0.jar` for Paper 1.21.11 through 26.4 on Java 21 or newer
+- `DialogUI-Skript-3.0.0.jar` for Paper 1.21.11 through 26.4 on Java 21 or newer
 
 ## Requirements
 
 | Requirement | Version |
 | --- | --- |
-| DialogUI | Same version universal JAR (`DialogUI-2.2.0.jar`) |
+| DialogUI | Same version universal JAR (`DialogUI-3.0.0.jar`) |
 | Skript | 2.17+ (tested with 2.17.2) |
 | Server | Paper 1.21.11 through 26.4 on Java 21 or newer |
 
 Skript 2.17.2 supports Paper 1.21.5 through 26.3. On Paper 26.4, use a newer Skript build that supports 26.4; Skript 2.17.2 itself fails to enable on Paper 26.4 before any addon loads.
 
-Install `DialogUI-2.2.0.jar`, `DialogUI-Skript-2.2.0.jar`, and the Skript JAR in `plugins/`. `plugin.yml` declares `depend: [DialogUI, Skript]`, so Paper enables both before DialogUI-Skript.
+Install `DialogUI-3.0.0.jar`, `DialogUI-Skript-3.0.0.jar`, and the Skript JAR in `plugins/`. `plugin.yml` declares `depend: [DialogUI, Skript]`, so Paper enables both before DialogUI-Skript.
 
 ## Quick start
 
