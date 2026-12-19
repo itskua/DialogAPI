@@ -1,0 +1,1358 @@
+# DialogUI showcase hub — three-tab launcher for each demo capability (compact 348x222 & wide 552x264).
+id: showcase_hub
+width: 348
+height: 222
+hide-footer: true
+command: showcase
+aliases: [demos, hub]
+
+state-defaults:
+  hub_tab: "core"
+
+sprites:
+  - { id: hub_frame_c, shape: rounded_box, width: 340, height: 214, fill: "#11141C", border: "#252C3E", sheen: "#181D29" }
+  - { id: hub_frame_w, shape: rounded_box, width: 544, height: 256, fill: "#11141C", border: "#252C3E", sheen: "#181D29" }
+  - { id: hub_rule_c, shape: solid_rect, width: 320, height: 1, fill: "#22293B" }
+  - { id: hub_rule_w, shape: solid_rect, width: 524, height: 1, fill: "#22293B" }
+  - { id: hub_card_c, shape: rounded_box, width: 156, height: 56, fill: "#0D1017", border: "#252C3E", sheen: "#141822" }
+  - { id: hub_card_w, shape: rounded_box, width: 257, height: 72, fill: "#0D1017", border: "#252C3E", sheen: "#141822" }
+  - { id: hub_back, shape: rounded_box, width: 54, height: 18, fill: "#181D29", border: "#4CC9F0", sheen: "#1E2433" }
+  - { id: hub_pill, shape: rounded_box, width: 58, height: 18, fill: "#181D29", border: "#4CC9F0", sheen: "#1E2433" }
+  - { id: hub_close, shape: rounded_box, width: 18, height: 18, fill: "#181D29", border: "#2F3952", sheen: "#1E2433" }
+  - { id: hub_btn_primary_c, shape: rounded_box, width: 156, height: 20, fill: "#181D29", border: "#4CC9F0", sheen: "#1E2433" }
+  - { id: hub_btn_secondary_c, shape: rounded_box, width: 156, height: 20, fill: "#181D29", border: "#2F3952", sheen: "#1E2433" }
+  - { id: hub_btn_primary_w, shape: rounded_box, width: 257, height: 20, fill: "#181D29", border: "#4CC9F0", sheen: "#1E2433" }
+  - { id: hub_btn_secondary_w, shape: rounded_box, width: 257, height: 20, fill: "#181D29", border: "#2F3952", sheen: "#1E2433" }
+
+breakpoints:
+  compact:
+    width: 348
+    height: 222
+    elements:
+      - type: sprite
+        sprite: hub_frame_c
+        x: 4
+        y: 4
+
+      # Header
+      - type: sprite
+        sprite: hub_back
+        x: 14
+        y: 10
+      - type: text
+        text: "< BACK"
+        x: 41
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+      - type: hitbox
+        x: 14
+        y: 10
+        width: 54
+        height: 18
+        action: "back"
+        tooltip: "RETURN TO PREVIOUS MENU"
+      - type: sprite
+        sprite: ico_diamond
+        x: 80
+        y: 15
+        tint: "#4CC9F0"
+      - type: text
+        text: "DIALOGUI SHOWCASE"
+        x: 92
+        y: 14
+        color: "#F4F6FA"
+        bold: true
+      - type: sprite
+        sprite: hub_pill
+        x: 252
+        y: 10
+      - type: text
+        text: "WIDE"
+        x: 281
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == compact"
+      - type: text
+        text: "COMPACT"
+        x: 281
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == wide"
+      - type: hitbox
+        x: 252
+        y: 10
+        width: 58
+        height: 18
+        action: "toggle_viewport"
+        tooltip: "SWITCH TO WIDE LAYOUT"
+      - type: sprite
+        sprite: hub_close
+        x: 316
+        y: 10
+      - type: sprite
+        sprite: ico_close
+        x: 321
+        y: 15
+      - type: hitbox
+        x: 316
+        y: 10
+        width: 18
+        height: 18
+        action: "close"
+        tooltip: "CLOSE SHOWCASE"
+      - type: sprite
+        sprite: hub_rule_c
+        x: 14
+        y: 33
+
+      # Tabs (320x18 at 14,38)
+      - type: tabs
+        key: hub_tab
+        x: 14
+        y: 38
+        width: 320
+        height: 18
+        gap: 4
+        tabs:
+          - { id: core, label: "CORE DEMOS", tooltip: "Core DialogUI demos" }
+          - { id: widgets, label: "WIDGETS & NATIVE", color: "#E8A855", tooltip: "Input widgets, overlays, loadout & native dialogs" }
+          - { id: v22, label: "V2.2", color: "#52D17B", tooltip: "Themes, responsive auto-layout & reusable partials" }
+
+      # ---- Core tab cards (y=62 and y=124, 156x56) ----
+
+      # Card 1: VISUALS (14,62, 156x56)
+      - type: sprite
+        sprite: hub_card_c
+        x: 14
+        y: 62
+        when: "hub_tab == core"
+      - type: text
+        text: "VISUALS & CANVAS"
+        x: 22
+        y: 68
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == core"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 154
+        y: 68
+        tint: "#4CC9F0"
+        when: "hub_tab == core"
+      - type: text
+        text: "CANVAS & SPRITES"
+        x: 22
+        y: 83
+        micro: true
+        color: "#4CC9F0"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: text
+        text: "HEADS, ATLAS, BARS"
+        x: 22
+        y: 95
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: text
+        text: "9-SLICE & ACTIONS"
+        x: 22
+        y: 105
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: hitbox
+        x: 14
+        y: 62
+        width: 156
+        height: 56
+        action: "push_menu:demo_visuals"
+        tooltip: "OPEN VISUALS & CANVAS DEMO"
+        when: "hub_tab == core"
+
+      # Card 2: NATIVE FORM (178,62, 156x56)
+      - type: sprite
+        sprite: hub_card_c
+        x: 178
+        y: 62
+        when: "hub_tab == core"
+      - type: text
+        text: "NATIVE FORM"
+        x: 186
+        y: 68
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == core"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 318
+        y: 68
+        tint: "#4CC9F0"
+        when: "hub_tab == core"
+      - type: text
+        text: "NATIVE INPUTS"
+        x: 186
+        y: 83
+        micro: true
+        color: "#4CC9F0"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: text
+        text: "TEXT, SLIDER, TOGGLE"
+        x: 186
+        y: 95
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: text
+        text: "SELECT & ITEM BODY"
+        x: 186
+        y: 105
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: hitbox
+        x: 178
+        y: 62
+        width: 156
+        height: 56
+        action: "push_menu:demo_form"
+        tooltip: "OPEN NATIVE FORM DEMO"
+        when: "hub_tab == core"
+
+      # Card 3: SETTINGS STACK (14,124, 156x56)
+      - type: sprite
+        sprite: hub_card_c
+        x: 14
+        y: 124
+        when: "hub_tab == core"
+      - type: text
+        text: "SETTINGS STACK"
+        x: 22
+        y: 130
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == core"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 154
+        y: 130
+        tint: "#4CC9F0"
+        when: "hub_tab == core"
+      - type: text
+        text: "NAV STACK & SFX"
+        x: 22
+        y: 145
+        micro: true
+        color: "#4CC9F0"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: text
+        text: "PUSH/POP, SOUNDS"
+        x: 22
+        y: 157
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: text
+        text: "& PREFERENCES"
+        x: 22
+        y: 167
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: hitbox
+        x: 14
+        y: 124
+        width: 156
+        height: 56
+        action: "push_menu:demo_settings"
+        tooltip: "OPEN SETTINGS STACK DEMO"
+        when: "hub_tab == core"
+
+      # Card 4: CLASS SELECTOR (178,124, 156x56)
+      - type: sprite
+        sprite: hub_card_c
+        x: 178
+        y: 124
+        when: "hub_tab == core"
+      - type: text
+        text: "CLASS SELECTOR"
+        x: 186
+        y: 130
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == core"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 318
+        y: 130
+        tint: "#4CC9F0"
+        when: "hub_tab == core"
+      - type: text
+        text: "RPG & MAPS"
+        x: 186
+        y: 145
+        micro: true
+        color: "#4CC9F0"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: text
+        text: "RPG CLASS PICKER"
+        x: 186
+        y: 157
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: text
+        text: "FULL CARD LAYOUT"
+        x: 186
+        y: 167
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == core"
+      - type: hitbox
+        x: 178
+        y: 124
+        width: 156
+        height: 56
+        action: "push_menu:class_selector"
+        tooltip: "OPEN RPG CLASS SELECTOR"
+        when: "hub_tab == core"
+
+      # ---- Widgets tab cards (y=62 and y=124, 156x56) ----
+
+      # Card 1: INPUT WIDGETS (14,62)
+      - type: sprite
+        sprite: hub_card_c
+        x: 14
+        y: 62
+        when: "hub_tab == widgets"
+      - type: text
+        text: "INPUT WIDGETS"
+        x: 22
+        y: 68
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == widgets"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 154
+        y: 68
+        tint: "#E8A855"
+        when: "hub_tab == widgets"
+      - type: text
+        text: "6 INPUT CONTROLS"
+        x: 22
+        y: 83
+        micro: true
+        color: "#E8A855"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: text
+        text: "DROPDOWN, STEPPER,"
+        x: 22
+        y: 95
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: text
+        text: "TOGGLES & RADIOS"
+        x: 22
+        y: 105
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: hitbox
+        x: 14
+        y: 62
+        width: 156
+        height: 56
+        action: "push_menu:demo_widgets"
+        tooltip: "OPEN INPUT WIDGETS DEMO"
+        when: "hub_tab == widgets"
+
+      # Card 2: OVERLAYS & MODALS (178,62)
+      - type: sprite
+        sprite: hub_card_c
+        x: 178
+        y: 62
+        when: "hub_tab == widgets"
+      - type: text
+        text: "OVERLAYS & MODALS"
+        x: 186
+        y: 68
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == widgets"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 318
+        y: 68
+        tint: "#E8A855"
+        when: "hub_tab == widgets"
+      - type: text
+        text: "TABS, TOAST, MODAL"
+        x: 186
+        y: 83
+        micro: true
+        color: "#E8A855"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: text
+        text: "ACCORDION & PAGER"
+        x: 186
+        y: 95
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: text
+        text: "CLEAN CONFIRM MODAL"
+        x: 186
+        y: 105
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: hitbox
+        x: 178
+        y: 62
+        width: 156
+        height: 56
+        action: "push_menu:demo_overlays"
+        tooltip: "OPEN OVERLAYS & MODALS DEMO"
+        when: "hub_tab == widgets"
+
+      # Card 3: RPG LOADOUT (14,124)
+      - type: sprite
+        sprite: hub_card_c
+        x: 14
+        y: 124
+        when: "hub_tab == widgets"
+      - type: text
+        text: "RPG LOADOUT"
+        x: 22
+        y: 130
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == widgets"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 154
+        y: 130
+        tint: "#E8A855"
+        when: "hub_tab == widgets"
+      - type: text
+        text: "ITEM SLOTS & GRID"
+        x: 22
+        y: 145
+        micro: true
+        color: "#E8A855"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: text
+        text: "RARITIES & STACKS"
+        x: 22
+        y: 157
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: text
+        text: "NATIVE HOVER LORE"
+        x: 22
+        y: 167
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: hitbox
+        x: 14
+        y: 124
+        width: 156
+        height: 56
+        action: "push_menu:demo_loadout"
+        tooltip: "OPEN RPG LOADOUT DEMO"
+        when: "hub_tab == widgets"
+
+      # Card 4: NATIVE DIALOGS (178,124)
+      - type: sprite
+        sprite: hub_card_c
+        x: 178
+        y: 124
+        when: "hub_tab == widgets"
+      - type: text
+        text: "NATIVE DIALOGS"
+        x: 186
+        y: 130
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == widgets"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 318
+        y: 130
+        tint: "#E8A855"
+        when: "hub_tab == widgets"
+      - type: text
+        text: "PROTOCOL SCREENS"
+        x: 186
+        y: 145
+        micro: true
+        color: "#E8A855"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: text
+        text: "CONFIRM, LINKS,"
+        x: 186
+        y: 157
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: text
+        text: "DIALOG LIST"
+        x: 186
+        y: 167
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == widgets"
+      - type: hitbox
+        x: 178
+        y: 124
+        width: 156
+        height: 56
+        action: "push_menu:demo_native_hub"
+        tooltip: "OPEN NATIVE DIALOGS HUB"
+        when: "hub_tab == widgets"
+
+      # ---- v2.2 tab cards (y=62, 156x56) ----
+
+      # Card 1: THEME STUDIO (14,62)
+      - type: sprite
+        sprite: hub_card_c
+        x: 14
+        y: 62
+        when: "hub_tab == v22"
+      - type: text
+        text: "THEME STUDIO"
+        x: 22
+        y: 68
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == v22"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 154
+        y: 68
+        tint: "#52D17B"
+        when: "hub_tab == v22"
+      - type: text
+        text: "6 LIVE THEMES"
+        x: 22
+        y: 83
+        micro: true
+        color: "#52D17B"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: text
+        text: "LIVE $TOKEN PALETTE"
+        x: 22
+        y: 95
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: text
+        text: "RESET & CLICK SFX"
+        x: 22
+        y: 105
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: hitbox
+        x: 14
+        y: 62
+        width: 156
+        height: 56
+        action: "push_menu:demo_themes"
+        tooltip: "OPEN THEME STUDIO DEMO"
+        when: "hub_tab == v22"
+
+      # Card 2: LAYOUT LAB (178,62)
+      - type: sprite
+        sprite: hub_card_c
+        x: 178
+        y: 62
+        when: "hub_tab == v22"
+      - type: text
+        text: "LAYOUT LAB"
+        x: 186
+        y: 68
+        color: "#F4F6FA"
+        bold: true
+        max-width: 120
+        when: "hub_tab == v22"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 318
+        y: 68
+        tint: "#52D17B"
+        when: "hub_tab == v22"
+      - type: text
+        text: "AUTO-LAYOUT ENGINE"
+        x: 186
+        y: 83
+        micro: true
+        color: "#52D17B"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: text
+        text: "COLUMN · ROW · GRID"
+        x: 186
+        y: 95
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: text
+        text: "FLEX & TEMPLATES"
+        x: 186
+        y: 105
+        micro: true
+        color: "#8C96B2"
+        max-width: 140
+        when: "hub_tab == v22"
+      - type: hitbox
+        x: 178
+        y: 62
+        width: 156
+        height: 56
+        action: "push_menu:demo_layout"
+        tooltip: "OPEN LAYOUT LAB DEMO"
+        when: "hub_tab == v22"
+
+      # Bottom action strip (y=188, h=20)
+      - type: sprite
+        sprite: hub_btn_primary_c
+        x: 14
+        y: 188
+      - type: text
+        text: "WAYFINDER NAV >"
+        x: 92
+        y: 194
+        align: center
+        color: "#4CC9F0"
+        bold: true
+      - type: hitbox
+        x: 14
+        y: 188
+        width: 156
+        height: 20
+        action: "push_menu:wayfinder"
+        tooltip: "OPEN WAYFINDER MAP DEMO"
+      - type: sprite
+        sprite: hub_btn_secondary_c
+        x: 178
+        y: 188
+      - type: text
+        text: "CLOSE"
+        x: 256
+        y: 194
+        align: center
+        color: "#C4CCE0"
+        bold: true
+      - type: hitbox
+        x: 178
+        y: 188
+        width: 156
+        height: 20
+        action: "close"
+        tooltip: "CLOSE SHOWCASE"
+
+  wide:
+    width: 552
+    height: 264
+    elements:
+      - type: sprite
+        sprite: hub_frame_w
+        x: 4
+        y: 4
+
+      # Header
+      - type: sprite
+        sprite: hub_back
+        x: 14
+        y: 10
+      - type: text
+        text: "< BACK"
+        x: 41
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+      - type: hitbox
+        x: 14
+        y: 10
+        width: 54
+        height: 18
+        action: "back"
+        tooltip: "RETURN TO PREVIOUS MENU"
+      - type: sprite
+        sprite: ico_diamond
+        x: 80
+        y: 15
+        tint: "#4CC9F0"
+      - type: text
+        text: "DIALOGUI SHOWCASE"
+        x: 92
+        y: 14
+        color: "#F4F6FA"
+        bold: true
+      - type: text
+        text: "FOCUSED DEMOS"
+        x: 262
+        y: 16
+        micro: true
+        color: "#8C96B2"
+      - type: sprite
+        sprite: hub_pill
+        x: 456
+        y: 10
+      - type: text
+        text: "WIDE"
+        x: 485
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == compact"
+      - type: text
+        text: "COMPACT"
+        x: 485
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == wide"
+      - type: hitbox
+        x: 456
+        y: 10
+        width: 58
+        height: 18
+        action: "toggle_viewport"
+        tooltip: "SWITCH TO COMPACT LAYOUT"
+      - type: sprite
+        sprite: hub_close
+        x: 520
+        y: 10
+      - type: sprite
+        sprite: ico_close
+        x: 525
+        y: 15
+      - type: hitbox
+        x: 520
+        y: 10
+        width: 18
+        height: 18
+        action: "close"
+        tooltip: "CLOSE SHOWCASE"
+      - type: sprite
+        sprite: hub_rule_w
+        x: 14
+        y: 33
+
+      # Tabs (524x20 at 14,38)
+      - type: tabs
+        key: hub_tab
+        x: 14
+        y: 38
+        width: 524
+        height: 20
+        gap: 4
+        tabs:
+          - { id: core, label: "CORE DEMOS", tooltip: "Core DialogUI demos" }
+          - { id: widgets, label: "WIDGETS & NATIVE", color: "#E8A855", tooltip: "Input widgets, overlays, loadout & native dialogs" }
+          - { id: v22, label: "V2.2", color: "#52D17B", tooltip: "Themes, responsive auto-layout & reusable partials" }
+
+      # ---- Core tab cards (y=66 and y=146, 257x72) ----
+
+      # Card 1: VISUALS & CANVAS (14,66)
+      - type: sprite
+        sprite: hub_card_w
+        x: 14
+        y: 66
+        when: "hub_tab == core"
+      - type: text
+        text: "VISUALS & CANVAS"
+        x: 24
+        y: 74
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == core"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 253
+        y: 74
+        tint: "#4CC9F0"
+        when: "hub_tab == core"
+      - type: text
+        text: "CANVAS PRIMITIVES · CLIENT ACTIONS"
+        x: 24
+        y: 90
+        micro: true
+        color: "#4CC9F0"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: text
+        text: "Heads, atlas sprites, bars & 9-slice UI"
+        x: 24
+        y: 105
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: text
+        text: "Open URLs, copy commands & suggest"
+        x: 24
+        y: 119
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: hitbox
+        x: 14
+        y: 66
+        width: 257
+        height: 72
+        action: "push_menu:demo_visuals"
+        tooltip: "OPEN VISUALS & CANVAS DEMO"
+        when: "hub_tab == core"
+
+      # Card 2: NATIVE FORM (281,66)
+      - type: sprite
+        sprite: hub_card_w
+        x: 281
+        y: 66
+        when: "hub_tab == core"
+      - type: text
+        text: "NATIVE FORM"
+        x: 291
+        y: 74
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == core"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 520
+        y: 74
+        tint: "#4CC9F0"
+        when: "hub_tab == core"
+      - type: text
+        text: "TEXT · SLIDER · TOGGLE · SELECT"
+        x: 291
+        y: 90
+        micro: true
+        color: "#4CC9F0"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: text
+        text: "Uncluttered native Minecraft inputs"
+        x: 291
+        y: 105
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: text
+        text: "Item body preview & submit buttons"
+        x: 291
+        y: 119
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: hitbox
+        x: 281
+        y: 66
+        width: 257
+        height: 72
+        action: "push_menu:demo_form"
+        tooltip: "OPEN NATIVE FORM DEMO"
+        when: "hub_tab == core"
+
+      # Card 3: SETTINGS STACK (14,146)
+      - type: sprite
+        sprite: hub_card_w
+        x: 14
+        y: 146
+        when: "hub_tab == core"
+      - type: text
+        text: "SETTINGS STACK"
+        x: 24
+        y: 154
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == core"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 253
+        y: 154
+        tint: "#4CC9F0"
+        when: "hub_tab == core"
+      - type: text
+        text: "NAV STACK · SOUNDS · VIEWPORT"
+        x: 24
+        y: 170
+        micro: true
+        color: "#4CC9F0"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: text
+        text: "Push & pop sub-menus preserving state"
+        x: 24
+        y: 185
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: text
+        text: "Click SFX, tone presets & motion toggles"
+        x: 24
+        y: 199
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: hitbox
+        x: 14
+        y: 146
+        width: 257
+        height: 72
+        action: "push_menu:demo_settings"
+        tooltip: "OPEN SETTINGS STACK DEMO"
+        when: "hub_tab == core"
+
+      # Card 4: CLASS SELECTOR (281,146)
+      - type: sprite
+        sprite: hub_card_w
+        x: 281
+        y: 146
+        when: "hub_tab == core"
+      - type: text
+        text: "CLASS SELECTOR"
+        x: 291
+        y: 154
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == core"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 520
+        y: 154
+        tint: "#4CC9F0"
+        when: "hub_tab == core"
+      - type: text
+        text: "RPG CARD GRID"
+        x: 291
+        y: 170
+        micro: true
+        color: "#4CC9F0"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: text
+        text: "Inspect RPG classes and pick your hero"
+        x: 291
+        y: 185
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: text
+        text: "Wayfinder map demo in the action bar"
+        x: 291
+        y: 199
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == core"
+      - type: hitbox
+        x: 281
+        y: 146
+        width: 257
+        height: 72
+        action: "push_menu:class_selector"
+        tooltip: "OPEN RPG CLASS SELECTOR"
+        when: "hub_tab == core"
+
+      # ---- Widgets tab cards (y=66 and y=146, 257x72) ----
+
+      # Card 1: INPUT WIDGETS (14,66)
+      - type: sprite
+        sprite: hub_card_w
+        x: 14
+        y: 66
+        when: "hub_tab == widgets"
+      - type: text
+        text: "INPUT WIDGETS"
+        x: 24
+        y: 74
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == widgets"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 253
+        y: 74
+        tint: "#E8A855"
+        when: "hub_tab == widgets"
+      - type: text
+        text: "6 INPUT CONTROLS · LIVE STATE"
+        x: 24
+        y: 90
+        micro: true
+        color: "#E8A855"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: text
+        text: "Dropdowns, steppers, toggles & radios"
+        x: 24
+        y: 105
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: text
+        text: "Segmented pills and clean checkboxes"
+        x: 24
+        y: 119
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: hitbox
+        x: 14
+        y: 66
+        width: 257
+        height: 72
+        action: "push_menu:demo_widgets"
+        tooltip: "OPEN INPUT WIDGETS DEMO"
+        when: "hub_tab == widgets"
+
+      # Card 2: OVERLAYS & MODALS (281,66)
+      - type: sprite
+        sprite: hub_card_w
+        x: 281
+        y: 66
+        when: "hub_tab == widgets"
+      - type: text
+        text: "OVERLAYS & MODALS"
+        x: 291
+        y: 74
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == widgets"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 520
+        y: 74
+        tint: "#E8A855"
+        when: "hub_tab == widgets"
+      - type: text
+        text: "TABS · TOAST · ACCORDION · PAGER"
+        x: 291
+        y: 90
+        micro: true
+        color: "#E8A855"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: text
+        text: "Interactive tabs, toast dismiss & pager"
+        x: 291
+        y: 105
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: text
+        text: "Collapsible section and confirm modal"
+        x: 291
+        y: 119
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: hitbox
+        x: 281
+        y: 66
+        width: 257
+        height: 72
+        action: "push_menu:demo_overlays"
+        tooltip: "OPEN OVERLAYS & MODALS DEMO"
+        when: "hub_tab == widgets"
+
+      # Card 3: RPG LOADOUT (14,146)
+      - type: sprite
+        sprite: hub_card_w
+        x: 14
+        y: 146
+        when: "hub_tab == widgets"
+      - type: text
+        text: "RPG LOADOUT"
+        x: 24
+        y: 154
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == widgets"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 253
+        y: 154
+        tint: "#E8A855"
+        when: "hub_tab == widgets"
+      - type: text
+        text: "ITEM SLOTS · GRID · RARITIES"
+        x: 24
+        y: 170
+        micro: true
+        color: "#E8A855"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: text
+        text: "All five rarities with badges and stacks"
+        x: 24
+        y: 185
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: text
+        text: "Native Minecraft item hover lore"
+        x: 24
+        y: 199
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: hitbox
+        x: 14
+        y: 146
+        width: 257
+        height: 72
+        action: "push_menu:demo_loadout"
+        tooltip: "OPEN RPG LOADOUT DEMO"
+        when: "hub_tab == widgets"
+
+      # Card 4: NATIVE DIALOGS (281,146)
+      - type: sprite
+        sprite: hub_card_w
+        x: 281
+        y: 146
+        when: "hub_tab == widgets"
+      - type: text
+        text: "NATIVE DIALOGS"
+        x: 291
+        y: 154
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == widgets"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 520
+        y: 154
+        tint: "#E8A855"
+        when: "hub_tab == widgets"
+      - type: text
+        text: "CONFIRMATION · LINKS · DIALOG LIST"
+        x: 291
+        y: 170
+        micro: true
+        color: "#E8A855"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: text
+        text: "Native protocol screens and confirmation"
+        x: 291
+        y: 185
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: text
+        text: "Server links hub and multi-action form"
+        x: 291
+        y: 199
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == widgets"
+      - type: hitbox
+        x: 281
+        y: 146
+        width: 257
+        height: 72
+        action: "push_menu:demo_native_hub"
+        tooltip: "OPEN NATIVE DIALOGS HUB"
+        when: "hub_tab == widgets"
+
+      # ---- v2.2 tab cards (y=66, 257x72) ----
+
+      # Card 1: THEME STUDIO (14,66)
+      - type: sprite
+        sprite: hub_card_w
+        x: 14
+        y: 66
+        when: "hub_tab == v22"
+      - type: text
+        text: "THEME STUDIO"
+        x: 24
+        y: 74
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == v22"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 253
+        y: 74
+        tint: "#52D17B"
+        when: "hub_tab == v22"
+      - type: text
+        text: "6 BUILT-IN THEMES · LIVE TOKENS"
+        x: 24
+        y: 90
+        micro: true
+        color: "#52D17B"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: text
+        text: "Recolors every card, widget and button live"
+        x: 24
+        y: 105
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: text
+        text: "Click-driven preview with reset and sound"
+        x: 24
+        y: 119
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: hitbox
+        x: 14
+        y: 66
+        width: 257
+        height: 72
+        action: "push_menu:demo_themes"
+        tooltip: "OPEN THEME STUDIO DEMO"
+        when: "hub_tab == v22"
+
+      # Card 2: LAYOUT LAB (281,66)
+      - type: sprite
+        sprite: hub_card_w
+        x: 281
+        y: 66
+        when: "hub_tab == v22"
+      - type: text
+        text: "LAYOUT LAB"
+        x: 291
+        y: 74
+        color: "#F4F6FA"
+        bold: true
+        max-width: 215
+        when: "hub_tab == v22"
+      - type: sprite
+        sprite: ico_arrow_e
+        x: 520
+        y: 74
+        tint: "#52D17B"
+        when: "hub_tab == v22"
+      - type: text
+        text: "AUTO-LAYOUT · TEMPLATES · PARTIALS"
+        x: 291
+        y: 90
+        micro: true
+        color: "#52D17B"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: text
+        text: "Column, row, grid, card and divider containers"
+        x: 291
+        y: 105
+        color: "#C4CCE0"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: text
+        text: "One layout compiles for compact and wide"
+        x: 291
+        y: 119
+        color: "#8C96B2"
+        max-width: 237
+        when: "hub_tab == v22"
+      - type: hitbox
+        x: 281
+        y: 66
+        width: 257
+        height: 72
+        action: "push_menu:demo_layout"
+        tooltip: "OPEN LAYOUT LAB DEMO"
+        when: "hub_tab == v22"
+
+      # Bottom action strip (y=228, h=20)
+      - type: sprite
+        sprite: hub_btn_primary_w
+        x: 14
+        y: 228
+      - type: text
+        text: "WAYFINDER NAV >"
+        x: 142
+        y: 234
+        align: center
+        color: "#4CC9F0"
+        bold: true
+      - type: hitbox
+        x: 14
+        y: 228
+        width: 257
+        height: 20
+        action: "push_menu:wayfinder"
+        tooltip: "OPEN WAYFINDER MAP DEMO"
+      - type: sprite
+        sprite: hub_btn_secondary_w
+        x: 281
+        y: 228
+      - type: text
+        text: "CLOSE"
+        x: 409
+        y: 234
+        align: center
+        color: "#C4CCE0"
+        bold: true
+      - type: hitbox
+        x: 281
+        y: 228
+        width: 257
+        height: 20
+        action: "close"
+        tooltip: "CLOSE SHOWCASE"

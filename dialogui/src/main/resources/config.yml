@@ -1,0 +1,39 @@
+# ==============================================================================
+#  DIALOGUI — Universal Minecraft 1.21.11-26.4 Pixel Dialog Engine
+# ==============================================================================
+#  Drop declarative YAML menus in: plugins/DialogUI/menus/*.yml
+#  Drop custom PNG sprites in:     plugins/DialogUI/assets/*.png
+#  Drop custom themes in:          plugins/DialogUI/themes/*.yml
+#  Drop reusable partials in:      plugins/DialogUI/partials/*.yml
+# ==============================================================================
+
+# Default theme for players without a personal override.
+# Built-in IDs: obsidian_cyan, gilded_aether, parchment_codex, nether_ember, emerald_grove, vanilla_slate
+# Custom themes live in plugins/DialogUI/themes/*.yml; reusable partials in plugins/DialogUI/partials/*.yml.
+theme: obsidian_cyan
+
+pack:
+  # Hosting mode:
+  #   auto     — Automatically hooks into Nexo if installed; otherwise uses the built-in embedded HTTP server
+  #   nexo     — Always merge DialogUI's unified pack into Nexo (falls back to embedded if Nexo is absent)
+  #   embedded — Always host via DialogUI's built-in virtual-thread HTTP server
+  #   external — Send the custom URL below without starting an embedded HTTP server
+  #   none     — Only export plugins/DialogUI/pack/dialogui-pack.zip for manual merging
+  hosting: auto
+  url: "http://127.0.0.1:8765/{sha1}.zip"
+  bind: "0.0.0.0"
+  port: 8765
+  send-on-join: true
+  prompt-message: "Load the DialogUI custom UI resource pack"
+  # Multi-version 1.21.11-26.4 chrome & versioned overlays (oath_v75 / oath_v97)
+  disable-menu-blur: true
+  transparent-menu-backdrop: true
+  include-chrome-shaders: true
+
+cache:
+  prewarm: true
+  max-entries: 1024
+
+clicks:
+  # Minimum milliseconds between non-close clicks per player (<= 0 disables rate limiting)
+  min-interval-ms: 50

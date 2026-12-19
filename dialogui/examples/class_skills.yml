@@ -1,0 +1,246 @@
+# DialogUI pure-YAML Skill Progression — responsive compact (348x224) & wide (552x264)
+id: class_skills
+command: skills
+aliases: [skilltree]
+width: 348
+height: 224
+hide-footer: true
+
+state-defaults:
+  points: 3
+  tier: 0
+  branch: skywright
+  perk_a: locked
+  perk_b: locked
+  perk_c: locked
+  perk_d: locked
+  feedback: "SELECT A PERK TO UNLOCK (3 PTS AVAILABLE)"
+
+sprites:
+  - { id: panel_bg_340x216, shape: rounded_box, width: 340, height: 216, fill: "#11141C", border: "#252C3E", sheen: "#181D29" }
+  - { id: btn_idle_54x16, shape: rounded_box, width: 54, height: 16, fill: "#181D29", border: "#2F3952", sheen: "#1E2433" }
+  - { id: btn_idle_58x16, shape: rounded_box, width: 58, height: 16, fill: "#181D29", border: "#2F3952", sheen: "#1E2433" }
+  - { id: btn_idle_18x18, shape: rounded_box, width: 18, height: 18, fill: "#181D29", border: "#2F3952", sheen: "#1E2433" }
+  - { id: btn_idle_104x18, shape: rounded_box, width: 104, height: 18, fill: "#181D29", border: "#2F3952", sheen: "#1E2433" }
+  - { id: btn_active_104x18, shape: rounded_box, width: 104, height: 18, fill: "#133447", border: "#4CC9F0", sheen: "#1A455E" }
+  - { id: card_bg_48x154, shape: rounded_box, width: 48, height: 154, fill: "#0D1017", border: "#252C3E", sheen: "#141822" }
+  - { id: card_bg_270x154, shape: rounded_box, width: 270, height: 154, fill: "#0D1017", border: "#252C3E", sheen: "#141822" }
+  - { id: btn_gold_146x26, shape: rounded_box, width: 146, height: 26, fill: "#E8A855", border: "#F5C97B", sheen: "#F5C97B" }
+  - { id: btn_green_146x26, shape: rounded_box, width: 146, height: 26, fill: "#12301C", border: "#52D17B", sheen: "#1A3D28" }
+  - { id: btn_warn_98x26, shape: rounded_box, width: 98, height: 26, fill: "#2B2113", border: "#E8A855", sheen: "#3A2C19" }
+  - { id: panel_bg_544x256, shape: rounded_box, width: 544, height: 256, fill: "#11141C", border: "#252C3E", sheen: "#181D29" }
+  - { id: btn_idle_56x16, shape: rounded_box, width: 56, height: 16, fill: "#181D29", border: "#2F3952", sheen: "#1E2433" }
+  - { id: btn_warn_58x16, shape: rounded_box, width: 58, height: 16, fill: "#2B2113", border: "#E8A855", sheen: "#3A2C19" }
+  - { id: btn_idle_170x42, shape: rounded_box, width: 170, height: 42, fill: "#181D29", border: "#2F3952", sheen: "#1E2433" }
+  - { id: btn_active_170x42, shape: rounded_box, width: 170, height: 42, fill: "#133447", border: "#4CC9F0", sheen: "#1A455E" }
+  - { id: card_bg_259x160, shape: rounded_box, width: 259, height: 160, fill: "#0D1017", border: "#252C3E", sheen: "#141822" }
+  - { id: btn_gold_239x28, shape: rounded_box, width: 239, height: 28, fill: "#E8A855", border: "#F5C97B", sheen: "#F5C97B" }
+  - { id: btn_green_239x28, shape: rounded_box, width: 239, height: 28, fill: "#12301C", border: "#52D17B", sheen: "#1A3D28" }
+  - { id: rule_c, shape: solid_rect, width: 324, height: 1, fill: "#22293B" }
+  - { id: rule_w, shape: solid_rect, width: 528, height: 1, fill: "#22293B" }
+  - { id: rail_line, shape: solid_rect, width: 2, height: 103, fill: "#22293B" }
+  - { id: node_locked, shape: rounded_box, width: 18, height: 18, fill: "#181D29", border: "#2F3952", sheen: "#1E2433" }
+  - { id: node_next, shape: rounded_box, width: 18, height: 18, fill: "#133447", border: "#4CC9F0", sheen: "#1A455E" }
+  - { id: node_done, shape: rounded_box, width: 18, height: 18, fill: "#12301C", border: "#52D17B", sheen: "#1A3D28" }
+  - { id: node_key, shape: rounded_box, width: 18, height: 18, fill: "#2B2113", border: "#E8A855", sheen: "#3A2C19" }
+  - { id: row_idle, shape: rounded_box, width: 239, height: 28, fill: "#141822", border: "#252C3E", sheen: "#181D29" }
+  - { id: row_ready, shape: rounded_box, width: 239, height: 28, fill: "#133447", border: "#4CC9F0", sheen: "#1A455E" }
+  - { id: row_done, shape: rounded_box, width: 239, height: 28, fill: "#10261A", border: "#2E6B45", sheen: "#163A22" }
+  - { id: row_key, shape: rounded_box, width: 239, height: 28, fill: "#2B2113", border: "#E8A855", sheen: "#3A2C19" }
+
+breakpoints:
+  compact:
+    width: 348
+    height: 224
+    elements:
+      - { type: sprite, sprite: panel_bg_340x216, x: 4, y: 4, when: "viewport == compact" }
+      - { type: sprite, sprite: btn_idle_54x16, x: 10, y: 8, when: "viewport == compact" }
+      - { type: text, text: "< CLASS", x: 37, y: 13, align: center, micro: true, color: "#4CC9F0", when: "viewport == compact" }
+      - { type: hitbox, x: 10, y: 8, width: 54, height: 16, action: back, tooltip: "BACK TO CLASS SELECTOR", when: "viewport == compact" }
+      - { type: text, text: SKILLS, x: 72, y: 10, color: "#F4F6FA", bold: true, when: "viewport == compact" }
+      - { type: text, text: "PTS: {points}", x: 254, y: 13, align: right, micro: true, color: "#E8A855", when: "viewport == compact" }
+      - { type: sprite, sprite: btn_idle_58x16, x: 260, y: 8, when: "viewport == compact" }
+      - { type: text, text: WIDE, x: 289, y: 13, align: center, micro: true, color: "#4CC9F0", when: "viewport == compact" }
+      - { type: hitbox, x: 260, y: 8, width: 58, height: 16, action: toggle_viewport, tooltip: "SWITCH TO WIDE LAYOUT", when: "viewport == compact" }
+      - { type: sprite, sprite: btn_idle_18x18, x: 322, y: 7, when: "viewport == compact" }
+      - { type: sprite, sprite: ico_close, x: 327, y: 12, when: "viewport == compact" }
+      - { type: hitbox, x: 322, y: 7, width: 18, height: 18, action: close, tooltip: "CLOSE MENU", when: "viewport == compact" }
+      - { type: sprite, sprite: rule_c, x: 12, y: 28, when: "viewport == compact" }
+      - { type: sprite, sprite: btn_idle_104x18, x: 12, y: 34, when: "viewport == compact" }
+      - { type: sprite, sprite: btn_active_104x18, x: 12, y: 34, when: "viewport == compact && branch == skywright" }
+      - { type: text, text: SKYWRIGHT, x: 64, y: 40, align: center, micro: true, color: "#F4F6FA", when: "viewport == compact" }
+      - { type: hitbox, x: 12, y: 34, width: 104, height: 18, action: "set_state:branch=skywright;sound:minecraft:ui.button.click:0.5:1.2;set_state:feedback=SKYWRIGHT BRANCH ACTIVE", tooltip: "SELECT SKYWRIGHT BRANCH", when: "viewport == compact" }
+      - { type: sprite, sprite: btn_idle_104x18, x: 122, y: 34, when: "viewport == compact" }
+      - { type: sprite, sprite: btn_active_104x18, x: 122, y: 34, when: "viewport == compact && branch == mason" }
+      - { type: text, text: MASON, x: 174, y: 40, align: center, micro: true, color: "#F4F6FA", when: "viewport == compact" }
+      - { type: hitbox, x: 122, y: 34, width: 104, height: 18, action: "set_state:branch=mason;sound:minecraft:ui.button.click:0.5:1.2;set_state:feedback=MASON BRANCH ACTIVE", tooltip: "SELECT MASON BRANCH", when: "viewport == compact" }
+      - { type: sprite, sprite: btn_idle_104x18, x: 232, y: 34, when: "viewport == compact" }
+      - { type: sprite, sprite: btn_active_104x18, x: 232, y: 34, when: "viewport == compact && branch == fortifier" }
+      - { type: text, text: FORTIFIER, x: 284, y: 40, align: center, micro: true, color: "#F4F6FA", when: "viewport == compact" }
+      - { type: hitbox, x: 232, y: 34, width: 104, height: 18, action: "set_state:branch=fortifier;sound:minecraft:ui.button.click:0.5:1.2;set_state:feedback=FORTIFIER BRANCH ACTIVE", tooltip: "SELECT FORTIFIER BRANCH", when: "viewport == compact" }
+      - { type: sprite, sprite: card_bg_48x154, x: 12, y: 58, when: "viewport == compact" }
+      - { type: sprite, sprite: rail_line, x: 35, y: 77, when: "viewport == compact" }
+      - { type: sprite, sprite: node_next, x: 27, y: 68, when: "viewport == compact && tier == 0" }
+      - { type: sprite, sprite: node_done, x: 27, y: 68, when: "viewport == compact && tier >= 1" }
+      - { type: text, text: I, x: 36, y: 74, align: center, micro: true, color: "#F4F6FA", when: "viewport == compact" }
+      - { type: sprite, sprite: node_locked, x: 27, y: 102, when: "viewport == compact && tier < 1" }
+      - { type: sprite, sprite: node_next, x: 27, y: 102, when: "viewport == compact && tier == 1" }
+      - { type: sprite, sprite: node_done, x: 27, y: 102, when: "viewport == compact && tier >= 2" }
+      - { type: text, text: II, x: 36, y: 108, align: center, micro: true, color: "#F4F6FA", when: "viewport == compact" }
+      - { type: sprite, sprite: node_locked, x: 27, y: 136, when: "viewport == compact && tier < 2" }
+      - { type: sprite, sprite: node_next, x: 27, y: 136, when: "viewport == compact && tier == 2" }
+      - { type: sprite, sprite: node_done, x: 27, y: 136, when: "viewport == compact && tier >= 3" }
+      - { type: text, text: III, x: 36, y: 142, align: center, micro: true, color: "#F4F6FA", when: "viewport == compact" }
+      - { type: sprite, sprite: node_locked, x: 27, y: 170, when: "viewport == compact && tier < 3" }
+      - { type: sprite, sprite: node_key, x: 27, y: 170, when: "viewport == compact && tier == 3" }
+      - { type: text, text: K, x: 36, y: 176, align: center, micro: true, color: "#F4F6FA", when: "viewport == compact" }
+      - { type: sprite, sprite: card_bg_270x154, x: 66, y: 58, when: "viewport == compact" }
+      - { type: text, text: "ACTIVE TIER", x: 76, y: 66, micro: true, color: "#4CC9F0", when: "viewport == compact" }
+      - { type: text, text: "BRANCH: {branch}", x: 326, y: 66, align: right, micro: true, color: "#8C96B2", when: "viewport == compact" }
+      - { type: text, text: "TIER I: SWIFT STEP", x: 76, y: 78, color: "#F4F6FA", bold: true, when: "viewport == compact && tier == 0" }
+      - { type: text, text: "Move faster across scaffolds and open ground.", x: 76, y: 92, wrap: true, max-width: 250, line-height: 9, max-lines: 2, color: "#C4CCE0", when: "viewport == compact && tier == 0" }
+      - { type: text, text: "TIER BONUSES", x: 76, y: 116, micro: true, color: "#4CC9F0", when: "viewport == compact && tier == 0" }
+      - { type: text, text: "+6% MOVE SPEED", x: 76, y: 126, micro: true, color: "#F4F6FA", when: "viewport == compact && tier == 0" }
+      - { type: text, text: "+4% SNEAK SPEED", x: 76, y: 136, micro: true, color: "#C4CCE0", when: "viewport == compact && tier == 0" }
+      - { type: text, text: "TIER II: FEATHER REACH", x: 76, y: 78, color: "#F4F6FA", bold: true, when: "viewport == compact && tier == 1" }
+      - { type: text, text: "Extend block reach and soften every long fall.", x: 76, y: 92, wrap: true, max-width: 250, line-height: 9, max-lines: 2, color: "#C4CCE0", when: "viewport == compact && tier == 1" }
+      - { type: text, text: "TIER BONUSES", x: 76, y: 116, micro: true, color: "#4CC9F0", when: "viewport == compact && tier == 1" }
+      - { type: text, text: "+0.75 BLOCK REACH", x: 76, y: 126, micro: true, color: "#F4F6FA", when: "viewport == compact && tier == 1" }
+      - { type: text, text: "+2.0 SAFE FALL", x: 76, y: 136, micro: true, color: "#C4CCE0", when: "viewport == compact && tier == 1" }
+      - { type: text, text: "TIER III: MASTER CRAFT", x: 76, y: 78, color: "#F4F6FA", bold: true, when: "viewport == compact && tier == 2" }
+      - { type: text, text: "Stretch materials further with swift, precise placement.", x: 76, y: 92, wrap: true, max-width: 250, line-height: 9, max-lines: 2, color: "#C4CCE0", when: "viewport == compact && tier == 2" }
+      - { type: text, text: "TIER BONUSES", x: 76, y: 116, micro: true, color: "#4CC9F0", when: "viewport == compact && tier == 2" }
+      - { type: text, text: "+1.0 MINING EFFICIENCY", x: 76, y: 126, micro: true, color: "#F4F6FA", when: "viewport == compact && tier == 2" }
+      - { type: text, text: "+5% PROC CHANCE", x: 76, y: 136, micro: true, color: "#C4CCE0", when: "viewport == compact && tier == 2" }
+      - { type: text, text: "KEYSTONE: CITADEL AURA", x: 76, y: 78, color: "#E8A855", bold: true, when: "viewport == compact && tier == 3" }
+      - { type: text, text: "Command the winds around your fortress. All tiers mastered.", x: 76, y: 92, wrap: true, max-width: 250, line-height: 9, max-lines: 2, color: "#C4CCE0", when: "viewport == compact && tier == 3" }
+      - { type: text, text: "KEYSTONE BONUSES", x: 76, y: 116, micro: true, color: "#E8A855", when: "viewport == compact && tier == 3" }
+      - { type: text, text: "+2.0 MAX HEALTH", x: 76, y: 126, micro: true, color: "#F4F6FA", when: "viewport == compact && tier == 3" }
+      - { type: text, text: "+2.0s ACTIVE DURATION", x: 76, y: 136, micro: true, color: "#C4CCE0", when: "viewport == compact && tier == 3" }
+      - { type: text, text: "{feedback}", x: 76, y: 150, micro: true, color: "#E8A855", max-width: 250, when: "viewport == compact" }
+      - { type: sprite, sprite: btn_gold_146x26, x: 76, y: 174, when: "viewport == compact && tier < 3" }
+      - { type: text, text: "UNLOCK TIER", x: 149, y: 183, align: center, color: "#0B0D12", bold: true, shadow: false, when: "viewport == compact && tier < 3" }
+      - { type: hitbox, x: 76, y: 174, width: 146, height: 26, tooltip: "UNLOCK TIER I: SWIFT STEP", when: "viewport == compact && tier == 0", action: "set_state:tier=1;set_state:points=2;set_state:perk_a=unlocked;set_state:feedback=TIER I UNLOCKED - SWIFT STEP ACTIVE;sound:minecraft:entity.player.levelup:0.6:1.2;actionbar:<green>Swift Step unlocked!</green>" }
+      - { type: hitbox, x: 76, y: 174, width: 146, height: 26, tooltip: "UNLOCK TIER II: FEATHER REACH", when: "viewport == compact && tier == 1", action: "set_state:tier=2;set_state:points=1;set_state:perk_b=unlocked;set_state:feedback=TIER II UNLOCKED - FEATHER REACH ACTIVE;sound:minecraft:entity.player.levelup:0.6:1.2;actionbar:<green>Feather Reach unlocked!</green>" }
+      - { type: hitbox, x: 76, y: 174, width: 146, height: 26, tooltip: "UNLOCK TIER III: MASTER CRAFT", when: "viewport == compact && tier == 2", action: "set_state:tier=3;set_state:points=0;set_state:perk_c=unlocked;set_state:perk_d=unlocked;set_state:feedback=KEYSTONE UNLOCKED - CITADEL AURA ACTIVE;sound:minecraft:entity.player.levelup:0.6:1.2;actionbar:<gold>Citadel Aura unlocked!</gold>" }
+      - { type: sprite, sprite: btn_green_146x26, x: 76, y: 174, when: "viewport == compact && tier == 3" }
+      - { type: text, text: MASTERED, x: 149, y: 183, align: center, color: "#52D17B", bold: true, when: "viewport == compact && tier == 3" }
+      - { type: hitbox, x: 76, y: 174, width: 146, height: 26, action: noop, tooltip: "ALL TIERS MASTERED", when: "viewport == compact && tier == 3" }
+      - { type: sprite, sprite: btn_warn_98x26, x: 228, y: 174, when: "viewport == compact" }
+      - { type: text, text: RESPEC, x: 277, y: 183, align: center, color: "#E8A855", bold: true, when: "viewport == compact" }
+      - { type: hitbox, x: 228, y: 174, width: 98, height: 26, tooltip: "RESET ALL TIER PERKS", when: "viewport == compact", action: "set_state:tier=0;set_state:points=3;set_state:perk_a=locked;set_state:perk_b=locked;set_state:perk_c=locked;set_state:perk_d=locked;set_state:feedback=RESPEC COMPLETE - 3 POINTS RESTORED;sound:minecraft:ui.button.click:0.5:0.9;actionbar:<gold>Skill points refunded.</gold>" }
+  wide:
+    width: 552
+    height: 264
+    elements:
+      - { type: sprite, sprite: panel_bg_544x256, x: 4, y: 4, when: "viewport == wide" }
+      - { type: sprite, sprite: btn_idle_56x16, x: 10, y: 8, when: "viewport == wide" }
+      - { type: text, text: "< CLASS", x: 38, y: 13, align: center, micro: true, color: "#4CC9F0", when: "viewport == wide" }
+      - { type: hitbox, x: 10, y: 8, width: 56, height: 16, action: back, tooltip: "BACK TO CLASS SELECTOR", when: "viewport == wide" }
+      - { type: text, text: "SKILL PROGRESSION", x: 76, y: 10, color: "#F4F6FA", bold: true, when: "viewport == wide" }
+      - { type: text, text: "POINTS: {points}/3", x: 392, y: 13, align: right, micro: true, color: "#E8A855", when: "viewport == wide" }
+      - { type: sprite, sprite: btn_warn_58x16, x: 398, y: 8, when: "viewport == wide" }
+      - { type: text, text: RESPEC, x: 427, y: 13, align: center, micro: true, color: "#E8A855", when: "viewport == wide" }
+      - { type: hitbox, x: 398, y: 8, width: 58, height: 16, action: "set_state:tier=0;set_state:points=3;set_state:perk_a=locked;set_state:perk_b=locked;set_state:perk_c=locked;set_state:perk_d=locked;set_state:feedback=RESPEC COMPLETE - 3 POINTS RESTORED;sound:minecraft:ui.button.click:0.5:0.9;actionbar:<gold>Skill points refunded.</gold>", tooltip: "RESET ALL TIER PERKS", when: "viewport == wide" }
+      - { type: sprite, sprite: btn_idle_58x16, x: 462, y: 8, when: "viewport == wide" }
+      - { type: text, text: COMPACT, x: 491, y: 13, align: center, micro: true, color: "#4CC9F0", when: "viewport == wide" }
+      - { type: hitbox, x: 462, y: 8, width: 58, height: 16, action: toggle_viewport, tooltip: "SWITCH TO COMPACT LAYOUT", when: "viewport == wide" }
+      - { type: sprite, sprite: btn_idle_18x18, x: 526, y: 7, when: "viewport == wide" }
+      - { type: sprite, sprite: ico_close, x: 531, y: 12, when: "viewport == wide" }
+      - { type: hitbox, x: 526, y: 7, width: 18, height: 18, action: close, tooltip: "CLOSE MENU", when: "viewport == wide" }
+      - { type: sprite, sprite: rule_w, x: 12, y: 28, when: "viewport == wide" }
+      - { type: sprite, sprite: btn_idle_170x42, x: 12, y: 34 }
+      - { type: sprite, sprite: btn_active_170x42, x: 12, y: 34, when: "branch == skywright" }
+      - { type: sprite, sprite: ico_diamond, x: 22, y: 43, tint: "#4CC9F0" }
+      - { type: text, text: SKYWRIGHT, x: 34, y: 43, color: "#F4F6FA", bold: true }
+      - { type: text, text: "{tier}/3", x: 172, y: 45, align: right, micro: true, color: "#4CC9F0", when: "branch == skywright" }
+      - { type: text, text: "OPEN", x: 172, y: 45, align: right, micro: true, color: "#677290", when: "branch != skywright" }
+      - { type: smooth_bar, x: 22, y: 61, width: 150, height: 5, value: "{tier}", total: 3, fill: "#4CC9F0", bg: "#1F2534", when: "branch == skywright" }
+      - { type: smooth_bar, x: 22, y: 61, width: 150, height: 5, value: 0, total: 3, fill: "#4CC9F0", bg: "#1F2534", when: "branch != skywright" }
+      - { type: hitbox, x: 12, y: 34, width: 170, height: 42, action: "set_state:branch=skywright;sound:minecraft:ui.button.click:0.5:1.2;set_state:feedback=SKYWRIGHT BRANCH ACTIVE", tooltip: "SELECT SKYWRIGHT BRANCH" }
+      - { type: sprite, sprite: btn_idle_170x42, x: 191, y: 34 }
+      - { type: sprite, sprite: btn_active_170x42, x: 191, y: 34, when: "branch == mason" }
+      - { type: sprite, sprite: ico_diamond, x: 201, y: 43, tint: "#E8A855" }
+      - { type: text, text: MASON, x: 213, y: 43, color: "#F4F6FA", bold: true }
+      - { type: text, text: "{tier}/3", x: 351, y: 45, align: right, micro: true, color: "#E8A855", when: "branch == mason" }
+      - { type: text, text: "OPEN", x: 351, y: 45, align: right, micro: true, color: "#677290", when: "branch != mason" }
+      - { type: smooth_bar, x: 201, y: 61, width: 150, height: 5, value: "{tier}", total: 3, fill: "#E8A855", bg: "#1F2534", when: "branch == mason" }
+      - { type: smooth_bar, x: 201, y: 61, width: 150, height: 5, value: 0, total: 3, fill: "#E8A855", bg: "#1F2534", when: "branch != mason" }
+      - { type: hitbox, x: 191, y: 34, width: 170, height: 42, action: "set_state:branch=mason;sound:minecraft:ui.button.click:0.5:1.2;set_state:feedback=MASON BRANCH ACTIVE", tooltip: "SELECT MASON BRANCH" }
+      - { type: sprite, sprite: btn_idle_170x42, x: 370, y: 34 }
+      - { type: sprite, sprite: btn_active_170x42, x: 370, y: 34, when: "branch == fortifier" }
+      - { type: sprite, sprite: ico_diamond, x: 380, y: 43, tint: "#52D17B" }
+      - { type: text, text: FORTIFIER, x: 392, y: 43, color: "#F4F6FA", bold: true }
+      - { type: text, text: "{tier}/3", x: 530, y: 45, align: right, micro: true, color: "#52D17B", when: "branch == fortifier" }
+      - { type: text, text: "OPEN", x: 530, y: 45, align: right, micro: true, color: "#677290", when: "branch != fortifier" }
+      - { type: smooth_bar, x: 380, y: 61, width: 150, height: 5, value: "{tier}", total: 3, fill: "#52D17B", bg: "#1F2534", when: "branch == fortifier" }
+      - { type: smooth_bar, x: 380, y: 61, width: 150, height: 5, value: 0, total: 3, fill: "#52D17B", bg: "#1F2534", when: "branch != fortifier" }
+      - { type: hitbox, x: 370, y: 34, width: 170, height: 42, action: "set_state:branch=fortifier;sound:minecraft:ui.button.click:0.5:1.2;set_state:feedback=FORTIFIER BRANCH ACTIVE", tooltip: "SELECT FORTIFIER BRANCH" }
+      - { type: sprite, sprite: card_bg_259x160, x: 12, y: 84, when: "viewport == wide" }
+      - { type: text, text: "PROGRESSION TRACK", x: 22, y: 92, micro: true, color: "#4CC9F0", when: "viewport == wide" }
+      - { type: sprite, sprite: row_ready, x: 22, y: 104, when: "viewport == wide && tier == 0" }
+      - { type: sprite, sprite: row_done, x: 22, y: 104, when: "viewport == wide && tier >= 1" }
+      - { type: sprite, sprite: ico_dot, x: 32, y: 114, tint: "#4CC9F0", when: "viewport == wide && tier == 0" }
+      - { type: sprite, sprite: ico_check, x: 32, y: 114, tint: "#52D17B", when: "viewport == wide && tier >= 1" }
+      - { type: text, text: "TIER I: SWIFT STEP", x: 44, y: 114, color: "#F4F6FA", bold: true, when: "viewport == wide" }
+      - { type: text, text: UNLOCK, x: 252, y: 115, align: right, micro: true, color: "#4CC9F0", when: "viewport == wide && tier == 0" }
+      - { type: text, text: UNLOCKED, x: 252, y: 115, align: right, micro: true, color: "#52D17B", when: "viewport == wide && tier >= 1" }
+      - { type: hitbox, x: 22, y: 104, width: 239, height: 28, tooltip: "UNLOCK TIER I: SWIFT STEP", when: "viewport == wide && tier == 0", action: "set_state:tier=1;set_state:points=2;set_state:perk_a=unlocked;set_state:feedback=TIER I UNLOCKED - SWIFT STEP ACTIVE;sound:minecraft:entity.player.levelup:0.6:1.2;actionbar:<green>Swift Step unlocked!</green>" }
+      - { type: sprite, sprite: row_idle, x: 22, y: 136, when: "viewport == wide && tier < 1" }
+      - { type: sprite, sprite: row_ready, x: 22, y: 136, when: "viewport == wide && tier == 1" }
+      - { type: sprite, sprite: row_done, x: 22, y: 136, when: "viewport == wide && tier >= 2" }
+      - { type: sprite, sprite: ico_dot, x: 32, y: 146, tint: "#677290", when: "viewport == wide && tier < 1" }
+      - { type: sprite, sprite: ico_dot, x: 32, y: 146, tint: "#4CC9F0", when: "viewport == wide && tier == 1" }
+      - { type: sprite, sprite: ico_check, x: 32, y: 146, tint: "#52D17B", when: "viewport == wide && tier >= 2" }
+      - { type: text, text: "TIER II: FEATHER REACH", x: 44, y: 146, color: "#F4F6FA", bold: true, when: "viewport == wide" }
+      - { type: text, text: LOCKED, x: 252, y: 147, align: right, micro: true, color: "#677290", when: "viewport == wide && tier < 1" }
+      - { type: text, text: UNLOCK, x: 252, y: 147, align: right, micro: true, color: "#4CC9F0", when: "viewport == wide && tier == 1" }
+      - { type: text, text: UNLOCKED, x: 252, y: 147, align: right, micro: true, color: "#52D17B", when: "viewport == wide && tier >= 2" }
+      - { type: hitbox, x: 22, y: 136, width: 239, height: 28, tooltip: "UNLOCK TIER II: FEATHER REACH", when: "viewport == wide && tier == 1", action: "set_state:tier=2;set_state:points=1;set_state:perk_b=unlocked;set_state:feedback=TIER II UNLOCKED - FEATHER REACH ACTIVE;sound:minecraft:entity.player.levelup:0.6:1.2;actionbar:<green>Feather Reach unlocked!</green>" }
+      - { type: sprite, sprite: row_idle, x: 22, y: 168, when: "viewport == wide && tier < 2" }
+      - { type: sprite, sprite: row_ready, x: 22, y: 168, when: "viewport == wide && tier == 2" }
+      - { type: sprite, sprite: row_done, x: 22, y: 168, when: "viewport == wide && tier >= 3" }
+      - { type: sprite, sprite: ico_dot, x: 32, y: 178, tint: "#677290", when: "viewport == wide && tier < 2" }
+      - { type: sprite, sprite: ico_dot, x: 32, y: 178, tint: "#4CC9F0", when: "viewport == wide && tier == 2" }
+      - { type: sprite, sprite: ico_check, x: 32, y: 178, tint: "#52D17B", when: "viewport == wide && tier >= 3" }
+      - { type: text, text: "TIER III: MASTER CRAFT", x: 44, y: 178, color: "#F4F6FA", bold: true, when: "viewport == wide" }
+      - { type: text, text: LOCKED, x: 252, y: 179, align: right, micro: true, color: "#677290", when: "viewport == wide && tier < 2" }
+      - { type: text, text: UNLOCK, x: 252, y: 179, align: right, micro: true, color: "#4CC9F0", when: "viewport == wide && tier == 2" }
+      - { type: text, text: UNLOCKED, x: 252, y: 179, align: right, micro: true, color: "#52D17B", when: "viewport == wide && tier >= 3" }
+      - { type: hitbox, x: 22, y: 168, width: 239, height: 28, tooltip: "UNLOCK TIER III: MASTER CRAFT", when: "viewport == wide && tier == 2", action: "set_state:tier=3;set_state:points=0;set_state:perk_c=unlocked;set_state:perk_d=unlocked;set_state:feedback=KEYSTONE UNLOCKED - CITADEL AURA ACTIVE;sound:minecraft:entity.player.levelup:0.6:1.2;actionbar:<gold>Citadel Aura unlocked!</gold>" }
+      - { type: sprite, sprite: row_idle, x: 22, y: 200, when: "viewport == wide && tier < 3" }
+      - { type: sprite, sprite: row_key, x: 22, y: 200, when: "viewport == wide && tier == 3" }
+      - { type: sprite, sprite: ico_dot, x: 32, y: 210, tint: "#677290", when: "viewport == wide && tier < 3" }
+      - { type: sprite, sprite: ico_check, x: 32, y: 210, tint: "#E8A855", when: "viewport == wide && tier == 3" }
+      - { type: text, text: "KEYSTONE: CITADEL AURA", x: 44, y: 210, color: "#F4F6FA", bold: true, when: "viewport == wide" }
+      - { type: text, text: LOCKED, x: 252, y: 211, align: right, micro: true, color: "#677290", when: "viewport == wide && tier < 3" }
+      - { type: text, text: ACTIVE, x: 252, y: 211, align: right, micro: true, color: "#E8A855", when: "viewport == wide && tier == 3" }
+      - { type: sprite, sprite: card_bg_259x160, x: 281, y: 84, when: "viewport == wide" }
+      - { type: text, text: "TIER INSPECTOR", x: 291, y: 92, micro: true, color: "#4CC9F0", when: "viewport == wide" }
+      - { type: text, text: "TIER I: SWIFT STEP", x: 291, y: 106, color: "#F4F6FA", bold: true, when: "viewport == wide && tier == 0" }
+      - { type: text, text: "Move faster across scaffolds and open ground.", x: 291, y: 120, wrap: true, max-width: 239, line-height: 9, max-lines: 2, color: "#C4CCE0", when: "viewport == wide && tier == 0" }
+      - { type: text, text: "+6% MOVE SPEED", x: 291, y: 158, micro: true, color: "#F4F6FA", when: "viewport == wide && tier == 0" }
+      - { type: text, text: "+4% SNEAK SPEED", x: 291, y: 168, micro: true, color: "#C4CCE0", when: "viewport == wide && tier == 0" }
+      - { type: text, text: "TIER II: FEATHER REACH", x: 291, y: 106, color: "#F4F6FA", bold: true, when: "viewport == wide && tier == 1" }
+      - { type: text, text: "Extend block reach and soften every long fall.", x: 291, y: 120, wrap: true, max-width: 239, line-height: 9, max-lines: 2, color: "#C4CCE0", when: "viewport == wide && tier == 1" }
+      - { type: text, text: "+0.75 BLOCK REACH", x: 291, y: 158, micro: true, color: "#F4F6FA", when: "viewport == wide && tier == 1" }
+      - { type: text, text: "+2.0 SAFE FALL", x: 291, y: 168, micro: true, color: "#C4CCE0", when: "viewport == wide && tier == 1" }
+      - { type: text, text: "TIER III: MASTER CRAFT", x: 291, y: 106, color: "#F4F6FA", bold: true, when: "viewport == wide && tier == 2" }
+      - { type: text, text: "Stretch materials further with swift, precise placement.", x: 291, y: 120, wrap: true, max-width: 239, line-height: 9, max-lines: 2, color: "#C4CCE0", when: "viewport == wide && tier == 2" }
+      - { type: text, text: "+1.0 MINING EFFICIENCY", x: 291, y: 158, micro: true, color: "#F4F6FA", when: "viewport == wide && tier == 2" }
+      - { type: text, text: "+5% PROC CHANCE", x: 291, y: 168, micro: true, color: "#C4CCE0", when: "viewport == wide && tier == 2" }
+      - { type: text, text: "KEYSTONE: CITADEL AURA", x: 291, y: 106, color: "#E8A855", bold: true, when: "viewport == wide && tier == 3" }
+      - { type: text, text: "Command the winds around your fortress. All tiers mastered.", x: 291, y: 120, wrap: true, max-width: 239, line-height: 9, max-lines: 2, color: "#C4CCE0", when: "viewport == wide && tier == 3" }
+      - { type: text, text: "KEYSTONE BONUSES", x: 291, y: 148, micro: true, color: "#E8A855", when: "viewport == wide && tier == 3" }
+      - { type: text, text: "+2.0 MAX HEALTH", x: 291, y: 158, micro: true, color: "#F4F6FA", when: "viewport == wide && tier == 3" }
+      - { type: text, text: "+2.0s ACTIVE DURATION", x: 291, y: 168, micro: true, color: "#C4CCE0", when: "viewport == wide && tier == 3" }
+      - { type: sprite, sprite: btn_gold_239x28, x: 291, y: 200, when: "viewport == wide && tier < 3" }
+      - { type: text, text: "UNLOCK NEXT TIER", x: 410, y: 210, align: center, color: "#0B0D12", bold: true, shadow: false, when: "viewport == wide && tier < 3" }
+      - { type: hitbox, x: 291, y: 200, width: 239, height: 28, tooltip: "UNLOCK TIER I: SWIFT STEP", when: "viewport == wide && tier == 0", action: "set_state:tier=1;set_state:points=2;set_state:perk_a=unlocked;set_state:feedback=TIER I UNLOCKED - SWIFT STEP ACTIVE;sound:minecraft:entity.player.levelup:0.6:1.2;actionbar:<green>Swift Step unlocked!</green>" }
+      - { type: hitbox, x: 291, y: 200, width: 239, height: 28, tooltip: "UNLOCK TIER II: FEATHER REACH", when: "viewport == wide && tier == 1", action: "set_state:tier=2;set_state:points=1;set_state:perk_b=unlocked;set_state:feedback=TIER II UNLOCKED - FEATHER REACH ACTIVE;sound:minecraft:entity.player.levelup:0.6:1.2;actionbar:<green>Feather Reach unlocked!</green>" }
+      - { type: hitbox, x: 291, y: 200, width: 239, height: 28, tooltip: "UNLOCK TIER III: MASTER CRAFT", when: "viewport == wide && tier == 2", action: "set_state:tier=3;set_state:points=0;set_state:perk_c=unlocked;set_state:perk_d=unlocked;set_state:feedback=KEYSTONE UNLOCKED - CITADEL AURA ACTIVE;sound:minecraft:entity.player.levelup:0.6:1.2;actionbar:<gold>Citadel Aura unlocked!</gold>" }
+      - { type: sprite, sprite: btn_green_239x28, x: 291, y: 200, when: "viewport == wide && tier == 3" }
+      - { type: sprite, sprite: ico_check, x: 369, y: 210, tint: "#52D17B", when: "viewport == wide && tier == 3" }
+      - { type: text, text: MASTERED, x: 418, y: 210, align: center, color: "#52D17B", bold: true, when: "viewport == wide && tier == 3" }
+      - { type: hitbox, x: 291, y: 200, width: 239, height: 28, action: noop, tooltip: "ALL TIERS MASTERED", when: "viewport == wide && tier == 3" }
+      - { type: text, text: "{feedback}", x: 276, y: 249, align: center, micro: true, color: "#8C96B2", max-width: 528, when: "viewport == wide" }

@@ -1,0 +1,445 @@
+# DialogUI RPG loadout demo — featured equipped slots, 4-column item grid with all 5 rarities & live inspector.
+id: demo_loadout
+width: 348
+height: 224
+hide-footer: true
+command: loadout
+aliases: [gear]
+
+state-defaults:
+  selected_item: "ASTRAL BLADE"
+  selected_rarity: "LEGENDARY"
+
+sprites:
+  - { id: lod_frame_c, shape: rounded_box, width: 340, height: 216, fill: "#11141C", border: "#252C3E", sheen: "#181D29" }
+  - { id: lod_frame_w, shape: rounded_box, width: 544, height: 248, fill: "#11141C", border: "#252C3E", sheen: "#181D29" }
+  - { id: lod_rule_c, shape: solid_rect, width: 320, height: 1, fill: "#22293B" }
+  - { id: lod_rule_w, shape: solid_rect, width: 524, height: 1, fill: "#22293B" }
+  - { id: lod_back, shape: rounded_box, width: 54, height: 18, fill: "#181D29", border: "#4CC9F0", sheen: "#1E2433" }
+  - { id: lod_pill, shape: rounded_box, width: 58, height: 18, fill: "#181D29", border: "#4CC9F0", sheen: "#1E2433" }
+  - { id: lod_close, shape: rounded_box, width: 18, height: 18, fill: "#181D29", border: "#2F3952", sheen: "#1E2433" }
+  - { id: lod_strip_c, shape: rounded_box, width: 320, height: 20, fill: "#141822", border: "#2F3952", sheen: "#181D29" }
+  - { id: lod_strip_w, shape: rounded_box, width: 524, height: 24, fill: "#141822", border: "#2F3952", sheen: "#181D29" }
+
+breakpoints:
+  compact:
+    width: 348
+    height: 224
+    elements:
+      - type: sprite
+        sprite: lod_frame_c
+        x: 4
+        y: 4
+
+      # Header
+      - type: sprite
+        sprite: lod_back
+        x: 14
+        y: 10
+      - type: text
+        text: "< HUB"
+        x: 41
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+      - type: hitbox
+        x: 14
+        y: 10
+        width: 54
+        height: 18
+        action: "back"
+        tooltip: "RETURN TO SHOWCASE HUB"
+      - type: sprite
+        sprite: ico_diamond
+        x: 80
+        y: 15
+        tint: "#E8A855"
+      - type: text
+        text: "RPG LOADOUT"
+        x: 92
+        y: 14
+        color: "#F4F6FA"
+        bold: true
+      - type: sprite
+        sprite: lod_pill
+        x: 252
+        y: 10
+      - type: text
+        text: "WIDE"
+        x: 281
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == compact"
+      - type: text
+        text: "COMPACT"
+        x: 281
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == wide"
+      - type: hitbox
+        x: 252
+        y: 10
+        width: 58
+        height: 18
+        action: "toggle_viewport"
+        tooltip: "SWITCH COMPACT / WIDE LAYOUT"
+      - type: sprite
+        sprite: lod_close
+        x: 316
+        y: 10
+      - type: sprite
+        sprite: ico_close
+        x: 321
+        y: 15
+      - type: hitbox
+        x: 316
+        y: 10
+        width: 18
+        height: 18
+        action: "close"
+        tooltip: "CLOSE LOADOUT"
+      - type: sprite
+        sprite: lod_rule_c
+        x: 14
+        y: 33
+
+      # Featured equipped cards (156x34 at y=40)
+      - type: item_slot
+        material: netherite_sword
+        x: 14
+        y: 40
+        width: 156
+        height: 34
+        name: "ASTRAL BLADE"
+        lore:
+          - "Forged from starlight."
+          - "Crit strikes call down meteors."
+        rarity: legendary
+        badge: "+5"
+        action: "set_state:selected_item=ASTRAL BLADE;set_state:selected_rarity=LEGENDARY"
+      - type: item_slot
+        material: diamond_chestplate
+        x: 178
+        y: 40
+        width: 156
+        height: 34
+        name: "STARFORGED MAIL"
+        lore:
+          - "Woven from nebula."
+          - "Grants +4 armor and night vision."
+        rarity: epic
+        badge: "EQ"
+        action: "set_state:selected_item=STARFORGED MAIL;set_state:selected_rarity=EPIC"
+
+      # Armory grid caption
+      - type: text
+        text: "ARMORY GRID"
+        x: 24
+        y: 81
+        micro: true
+        color: "#8C96B2"
+
+      # 4-column armory grid (66x40 squares, gap 12x14, origin 24,92 -> 9px-aligned dead-center icons)
+      - type: item_grid
+        x: 24
+        y: 92
+        columns: 4
+        slot-width: 66
+        slot-height: 40
+        gap-x: 12
+        gap-y: 14
+        slots:
+          - material: iron_ingot
+            amount: 64
+            name: "IRON INGOT"
+            lore:
+              - "+2 Smithing"
+              - "Stack of sixty-four."
+            rarity: common
+            action: "set_state:selected_item=IRON INGOT;set_state:selected_rarity=COMMON"
+          - material: emerald
+            amount: 32
+            name: "TRADE EMERALD"
+            lore:
+              - "Village trade"
+              - "Stack of thirty-two."
+            rarity: uncommon
+            action: "set_state:selected_item=TRADE EMERALD;set_state:selected_rarity=UNCOMMON"
+          - material: ender_pearl
+            amount: 16
+            name: "VOID PEARL"
+            lore:
+              - "Blink 16 blocks"
+              - "Stack of sixteen."
+            rarity: rare
+            action: "set_state:selected_item=VOID PEARL;set_state:selected_rarity=RARE"
+          - material: amethyst_shard
+            name: "ECHO SHARD"
+            badge: "NEW"
+            lore:
+              - "Arcane catalyst"
+              - "Hums with resonant power."
+            rarity: epic
+            action: "set_state:selected_item=ECHO SHARD;set_state:selected_rarity=EPIC"
+          - material: golden_apple
+            name: "SUN FRUIT"
+            lore:
+              - "Restores health fast."
+              - "Grants absorption on use."
+            rarity: legendary
+            action: "set_state:selected_item=SUN FRUIT;set_state:selected_rarity=LEGENDARY"
+          - material: netherite_sword
+            name: "OBSIDIAN EDGE"
+            lore:
+              - "Forged in the nether."
+              - "Ignores minor armor."
+            rarity: legendary
+            action: "set_state:selected_item=OBSIDIAN EDGE;set_state:selected_rarity=LEGENDARY"
+          - material: diamond_chestplate
+            name: "TIDAL PLATE"
+            lore:
+              - "Always ice cold."
+              - "Grants water breathing."
+            rarity: epic
+            action: "set_state:selected_item=TIDAL PLATE;set_state:selected_rarity=EPIC"
+          - material: totem_of_undying
+            name: "SECOND CHANCE"
+            lore:
+              - "Defies death once."
+              - "Shatters on trigger."
+            rarity: rare
+            action: "set_state:selected_item=SECOND CHANCE;set_state:selected_rarity=RARE"
+
+      # Bottom inspector strip (320x20 at 14,194)
+      - type: sprite
+        sprite: lod_strip_c
+        x: 14
+        y: 194
+      - type: sprite
+        sprite: ico_diamond
+        x: 24
+        y: 200
+        tint: "#E8A855"
+      - type: text
+        text: "SELECTED: {selected_item} ({selected_rarity})"
+        x: 36
+        y: 200
+        color: "#F4F6FA"
+        bold: true
+        max-width: 288
+
+  wide:
+    width: 552
+    height: 256
+    elements:
+      - type: sprite
+        sprite: lod_frame_w
+        x: 4
+        y: 4
+
+      # Header
+      - type: sprite
+        sprite: lod_back
+        x: 14
+        y: 10
+      - type: text
+        text: "< HUB"
+        x: 41
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+      - type: hitbox
+        x: 14
+        y: 10
+        width: 54
+        height: 18
+        action: "back"
+        tooltip: "RETURN TO SHOWCASE HUB"
+      - type: sprite
+        sprite: ico_diamond
+        x: 80
+        y: 15
+        tint: "#E8A855"
+      - type: text
+        text: "RPG LOADOUT"
+        x: 92
+        y: 14
+        color: "#F4F6FA"
+        bold: true
+      - type: sprite
+        sprite: lod_pill
+        x: 456
+        y: 10
+      - type: text
+        text: "WIDE"
+        x: 485
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == compact"
+      - type: text
+        text: "COMPACT"
+        x: 485
+        y: 16
+        align: center
+        micro: true
+        color: "#4CC9F0"
+        when: "viewport == wide"
+      - type: hitbox
+        x: 456
+        y: 10
+        width: 58
+        height: 18
+        action: "toggle_viewport"
+        tooltip: "SWITCH COMPACT / WIDE LAYOUT"
+      - type: sprite
+        sprite: lod_close
+        x: 520
+        y: 10
+      - type: sprite
+        sprite: ico_close
+        x: 525
+        y: 15
+      - type: hitbox
+        x: 520
+        y: 10
+        width: 18
+        height: 18
+        action: "close"
+        tooltip: "CLOSE LOADOUT"
+      - type: sprite
+        sprite: lod_rule_w
+        x: 14
+        y: 33
+
+      # Featured equipped cards (168x44 at y=40)
+      - type: item_slot
+        material: netherite_sword
+        x: 14
+        y: 40
+        width: 257
+        height: 44
+        name: "ASTRAL BLADE"
+        lore:
+          - "Forged from starlight."
+          - "Crit strikes call down meteors."
+        rarity: legendary
+        badge: "+5"
+        action: "set_state:selected_item=ASTRAL BLADE;set_state:selected_rarity=LEGENDARY"
+      - type: item_slot
+        material: diamond_chestplate
+        x: 281
+        y: 40
+        width: 257
+        height: 44
+        name: "STARFORGED MAIL"
+        lore:
+          - "Woven from nebula."
+          - "Grants +4 armor and night vision."
+        rarity: epic
+        badge: "EQ"
+        action: "set_state:selected_item=STARFORGED MAIL;set_state:selected_rarity=EPIC"
+
+      # Grid caption
+      - type: text
+        text: "ARMORY GRID"
+        x: 14
+        y: 94
+        micro: true
+        color: "#8C96B2"
+
+      # 4-column armory card grid (125x44 cards, gap 8x10, origin 14,108)
+      - type: item_grid
+        x: 14
+        y: 108
+        columns: 4
+        slot-width: 125
+        slot-height: 44
+        gap-x: 8
+        gap-y: 10
+        slots:
+          - material: iron_ingot
+            amount: 64
+            name: "IRON INGOT"
+            lore:
+              - "+2 Smithing"
+              - "Stack of sixty-four."
+            rarity: common
+            action: "set_state:selected_item=IRON INGOT;set_state:selected_rarity=COMMON"
+          - material: emerald
+            amount: 32
+            name: "TRADE EMERALD"
+            lore:
+              - "Village trade"
+              - "Stack of thirty-two."
+            rarity: uncommon
+            action: "set_state:selected_item=TRADE EMERALD;set_state:selected_rarity=UNCOMMON"
+          - material: ender_pearl
+            amount: 16
+            name: "VOID PEARL"
+            lore:
+              - "Blink 16 blocks"
+              - "Stack of sixteen."
+            rarity: rare
+            action: "set_state:selected_item=VOID PEARL;set_state:selected_rarity=RARE"
+          - material: amethyst_shard
+            name: "ECHO SHARD"
+            badge: "NEW"
+            lore:
+              - "Arcane catalyst"
+              - "Hums with resonant power."
+            rarity: epic
+            action: "set_state:selected_item=ECHO SHARD;set_state:selected_rarity=EPIC"
+          - material: golden_apple
+            name: "SUN FRUIT"
+            lore:
+              - "Restores health fast."
+              - "Grants absorption on use."
+            rarity: legendary
+            action: "set_state:selected_item=SUN FRUIT;set_state:selected_rarity=LEGENDARY"
+          - material: netherite_sword
+            name: "OBSIDIAN EDGE"
+            lore:
+              - "Forged in the nether."
+              - "Ignores minor armor."
+            rarity: legendary
+            action: "set_state:selected_item=OBSIDIAN EDGE;set_state:selected_rarity=LEGENDARY"
+          - material: diamond_chestplate
+            name: "TIDAL PLATE"
+            lore:
+              - "Always ice cold."
+              - "Grants water breathing."
+            rarity: epic
+            action: "set_state:selected_item=TIDAL PLATE;set_state:selected_rarity=EPIC"
+          - material: totem_of_undying
+            name: "SECOND CHANCE"
+            lore:
+              - "Defies death once."
+              - "Shatters on trigger."
+            rarity: rare
+            action: "set_state:selected_item=SECOND CHANCE;set_state:selected_rarity=RARE"
+
+      # Bottom inspector strip (524x24 at 14,218)
+      - type: sprite
+        sprite: lod_strip_w
+        x: 14
+        y: 218
+      - type: sprite
+        sprite: ico_diamond
+        x: 26
+        y: 226
+        tint: "#E8A855"
+      - type: text
+        text: "SELECTED: {selected_item} ({selected_rarity})"
+        x: 38
+        y: 226
+        color: "#F4F6FA"
+        bold: true
+        max-width: 390

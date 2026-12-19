@@ -22,7 +22,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DialogAPI"
+rootProject.name = "DialogUI"
 
-include(":dialogapi")
-include(":addons:DialogAPI-Skript")
+include(":dialogui")
+include(":addons:DialogUI-Skript")

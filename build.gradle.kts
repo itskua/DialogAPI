@@ -9,8 +9,8 @@ plugins {
 }
 
 val modulePaths = listOf(
-    ":dialogapi",
-    ":addons:DialogAPI-Skript",
+    ":dialogui",
+    ":addons:DialogUI-Skript",
 )
 
 val toolchains = extensions.getByType<JavaToolchainService>()
@@ -76,11 +76,11 @@ tasks.register<Sync>("stageDist") {
 
 gradle.projectsEvaluated {
     val stageDist = tasks.named<Sync>("stageDist").get()
-    stageDist.from(project(":dialogapi").tasks.named<Jar>("jar")) {
+    stageDist.from(project(":dialogui").tasks.named<Jar>("jar")) {
         exclude("*-sources.jar", "*-javadoc.jar", "original-*.jar")
     }
     listOf(
-        ":addons:DialogAPI-Skript",
+        ":addons:DialogUI-Skript",
     ).forEach { addonPath ->
         stageDist.from(project(addonPath).tasks.named<Jar>("jar")) {
             into("addons")

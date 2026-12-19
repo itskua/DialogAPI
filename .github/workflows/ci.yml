@@ -58,8 +58,8 @@ jobs:
           fi
 
           expected=(
-            "DialogAPI-${MOD_VERSION}.jar"
-            "addons/DialogAPI-Skript-${MOD_VERSION}.jar"
+            "DialogUI-${MOD_VERSION}.jar"
+            "addons/DialogUI-Skript-${MOD_VERSION}.jar"
           )
 
           for jar in "${expected[@]}"; do
@@ -120,7 +120,7 @@ jobs:
             exit 1
           fi
           python3 .github/scripts/generate_release_notes.py \
-            --repo "${GITHUB_REPOSITORY:-itskua/DialogAPI}" \
+            --repo "${GITHUB_REPOSITORY:-itskua/DialogUI}" \
             --tag "v${MOD_VERSION}" \
             --dist-dir dist \
             --output /tmp/release-notes-check.md \
@@ -145,7 +145,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dialogapi-build-${{ github.sha }}
+          name: dialogui-build-${{ github.sha }}
           path: |
             dist/*.jar
             dist/addons/*.jar

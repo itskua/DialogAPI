@@ -1,16 +1,16 @@
 # YAML menus reference
 
-DialogAPI reads every `.yml` file placed directly in `plugins/DialogAPI/menus/` and compiles it once into a `YamlMenu` (`dev.kowa.dialogapi.menu.YamlMenu`). Coordinates, colors, conditions, inline sprites, and placeholder bindings are parsed at load and reload time.
+DialogUI reads every `.yml` file placed directly in `plugins/DialogUI/menus/` and compiles it once into a `YamlMenu` (`dev.kowa.dialogui.menu.YamlMenu`). Coordinates, colors, conditions, inline sprites, and placeholder bindings are parsed at load and reload time.
 
-Edit any file in `plugins/DialogAPI/menus/` and run `/dialogapi reload` to recompile the menu and rebuild the resource pack.
+Edit any file in `plugins/DialogUI/menus/` and run `/dialogui reload` to recompile the menu and rebuild the resource pack.
 
 ## File discovery and naming
 
-- DialogAPI scans `plugins/DialogAPI/menus/*.yml` non-recursively in alphabetical order by filename.
-- Each menu takes its ID from the top-level `id:` key in lowercase. If `id:` is omitted, DialogAPI uses the filename without `.yml` or `.yaml` in lowercase.
-- If `plugins/DialogAPI/menus/` has no `.yml` files on startup, DialogAPI copies `welcome.yml` from `dialogapi/src/main/resources/menus/welcome.yml`.
-- Optional custom theme palettes are loaded from `plugins/DialogAPI/themes/*.yml` (alphabetically), and reusable element partials from `plugins/DialogAPI/partials/*.yml`.
-- Open any loaded menu with `/dialogapi open <id> [player]` or `DialogAPI.open(player, "<id>")`.
+- DialogUI scans `plugins/DialogUI/menus/*.yml` non-recursively in alphabetical order by filename.
+- Each menu takes its ID from the top-level `id:` key in lowercase. If `id:` is omitted, DialogUI uses the filename without `.yml` or `.yaml` in lowercase.
+- If `plugins/DialogUI/menus/` has no `.yml` files on startup, DialogUI copies `welcome.yml` from `dialogui/src/main/resources/menus/welcome.yml`.
+- Optional custom theme palettes are loaded from `plugins/DialogUI/themes/*.yml` (alphabetically), and reusable element partials from `plugins/DialogUI/partials/*.yml`.
+- Open any loaded menu with `/dialogui open <id> [player]` or `DialogUI.open(player, "<id>")`.
 
 ## Top-level schema
 
@@ -28,8 +28,8 @@ hide-footer: true        # Optional; default true, requires pack.include-chrome-
 refresh-ticks: 0         # Optional; live refresh interval in ticks, minimum effective value 5
 enter-ticks: 2           # Optional; one-shot opening-reveal cadence in ticks (2..20)
 enter-duration: 0        # Optional; override auto-computed one-shot opening frame count
-permission: null         # Optional; permission node required for /dialogapi open
-command-openable: true   # Optional; alias public:, false hides the menu from /dialogapi open
+permission: null         # Optional; permission node required for /dialogui open
+command-openable: true   # Optional; alias public:, false hides the menu from /dialogui open
 command: null            # Optional; registers /<command> to open this menu
 aliases: []              # Optional; extra labels for command:
 command-description: ""  # Optional; help text shown for the registered command
@@ -90,13 +90,13 @@ elements:                # Ordered list of elements/containers drawn back to fro
 | `compact-height` | `int` | Auto | Explicit responsive `COMPACT` height (`1..360`). When omitted, height is derived from content (`contentBottom + 6`), capped at `264` |
 | `wide-height` | `int` | Auto | Explicit responsive `WIDE` height (`1..360`). When omitted, height is derived from content (`contentBottom + 6`), capped at `288` |
 | `templates` | `map` | `{}` | Local reusable element lists keyed by template name, expanded by `type: include` before layout compilation. Local templates take precedence over `partials/*.yml` |
-| `hide-footer` | `boolean` | `true` | Hides Paper's mandatory dialog footer button when `pack.include-chrome-shaders` is `true`; when `false` or when chrome shaders are off, DialogAPI renders a 90px `"Close"` button |
+| `hide-footer` | `boolean` | `true` | Hides Paper's mandatory dialog footer button when `pack.include-chrome-shaders` is `true`; when `false` or when chrome shaders are off, DialogUI renders a 90px `"Close"` button |
 | `refresh-ticks` | `int` | `0` | Live refresh interval in ticks. Positive values clamp to at least `5` through `DialogEngine.normalizeRefreshTicks`. When `0` or omitted, a menu with animated elements uses the smallest animated `frame-ticks` value, also clamped to at least `5` |
-| `permission` | `string` | None | Permission node required to open the menu through `/dialogapi open`. Senders with `dialogapi.admin` bypass this check. Does not restrict programmatic opens from plugins or scripts |
-| `command-openable` | `boolean` | `true` | Alias `public:`. When `false`, the menu is rejected by `/dialogapi open` and excluded from its tab completion unless the sender has `dialogapi.admin`. Java-registered menus default to `false` via `MenuOptions` |
-| `command` | `string` | None | Optional player command name registered on load/reload and unregistered on reload/shutdown to open this menu. Leading `/` is stripped, names are lowercased, `dialogapi` and `dapi` are reserved, and the command enforces `permission:` and `command-openable:` through `canOpenViaCommand` |
+| `permission` | `string` | None | Permission node required to open the menu through `/dialogui open`. Senders with `dialogui.admin` bypass this check. Does not restrict programmatic opens from plugins or scripts |
+| `command-openable` | `boolean` | `true` | Alias `public:`. When `false`, the menu is rejected by `/dialogui open` and excluded from its tab completion unless the sender has `dialogui.admin`. Java-registered menus default to `false` via `MenuOptions` |
+| `command` | `string` | None | Optional player command name registered on load/reload and unregistered on reload/shutdown to open this menu. Leading `/` is stripped, names are lowercased, `dialogui` and `dui` are reserved, and the command enforces `permission:` and `command-openable:` through `canOpenViaCommand` |
 | `aliases` | `list` or comma-separated `string` | `[]` | Optional extra command labels for `command:`; leading `/` is stripped, names are lowercased, and duplicates, reserved names, and labels already claimed by an earlier menu are skipped |
-| `command-description` | `string` | Generated | Optional help description for the registered command; defaults to `Opens the <id> DialogAPI menu` |
+| `command-description` | `string` | Generated | Optional help description for the registered command; defaults to `Opens the <id> DialogUI menu` |
 | `breakpoints` | `map` | `{}` | Optional viewport-specific overrides keyed by `compact:` and `wide:` (defaults: `compact` `348x224`, `wide` `552x288`). Each section may set `width`, `height`, `hide-footer`, `elements`, `inputs`, `items`, and `submit`/`buttons`. The active viewport section wins; if missing, `compact:` is used as fallback, then the top-level layout |
 | `state-defaults` | `map` | `{}` | Scalar key-value pairs copied into the player's session state before live placeholders, `{player}`, `{viewport}`, and any caller-supplied `initialState` |
 | `sprites` | `list` | `[]` | Inline sprites registered into `SpriteAtlas`, including HiDPI scaled sprites (`display-height:`/`scale:`) and `shape: nine_slice` panels |
@@ -114,13 +114,13 @@ elements:                # Ordered list of elements/containers drawn back to fro
 
 ## Live refresh
 
-Set top-level `refresh-ticks` to a positive number to make a YAML menu live. DialogAPI clamps the interval to at least `5` ticks. When `refresh-ticks` is omitted or `0`, a menu with animated sprite or text elements uses the smallest animated `frame-ticks` value, also clamped to at least `5` ticks.
+Set top-level `refresh-ticks` to a positive number to make a YAML menu live. DialogUI clamps the interval to at least `5` ticks. When `refresh-ticks` is omitted or `0`, a menu with animated sprite or text elements uses the smallest animated `frame-ticks` value, also clamped to at least `5` ticks.
 
 While a live menu is open, `DialogEngine` advances a frame tick on each refresh interval, writes the built-in live placeholders into session state, renders the menu, and compiles the frame. It sends a new dialog to the player only when the compiled component signature differs from the previous frame. Closing the dialog or quitting removes the live session. Java plugins can start a live menu with `DialogEngine.registerLiveMenu` and `DialogEngine.openLive`.
 
 ## Inline sprites
 
-The `sprites:` list generates solid rectangles or chamfered panels directly in YAML without external PNG files. DialogAPI encodes each entry once at load time through `PackIO.encodePng` and registers it as a standalone sprite in `SpriteAtlas` unless an atlas sprite with the same `id` already exists.
+The `sprites:` list generates solid rectangles or chamfered panels directly in YAML without external PNG files. DialogUI encodes each entry once at load time through `PackIO.encodePng` and registers it as a standalone sprite in `SpriteAtlas` unless an atlas sprite with the same `id` already exists.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -136,12 +136,12 @@ The `sprites:` list generates solid rectangles or chamfered panels directly in Y
 | `slice-border` | `int` | `border` or `4` | `nine_slice` alias that sets the uniform border width |
 | `border-left`, `border-top`, `border-right`, `border-bottom` | `int` | Uniform border | Per-side `nine_slice` border widths (`>= 0`), overriding the uniform border for that side |
 | `border-color` | `color` | `#1F2534` | `nine_slice` border color for the generated 16x16 rounded-box base |
-| `source` | `string` | None | Optional `nine_slice` source sprite ID already in `SpriteAtlas`; when absent or unresolved, DialogAPI uses the generated 16x16 `rounded_box` base. Without `source`, `border-left + border-right <= 16` and `border-top + border-bottom <= 16` are required |
+| `source` | `string` | None | Optional `nine_slice` source sprite ID already in `SpriteAtlas`; when absent or unresolved, DialogUI uses the generated 16x16 `rounded_box` base. Without `source`, `border-left + border-right <= 16` and `border-top + border-bottom <= 16` are required |
 | `register-slices` | `boolean` | `true` unless both `width` and `height` are explicitly set | For `shape: nine_slice`, registers the 9-slice slices under `id` in `SpriteAtlas` in addition to baking the `width x height` base sprite. Explicit `true` forces slice registration even when both dimensions are specified; explicit `false` suppresses it only when both `width` and `height` are present |
 
 Define a neutral grayscale `rounded_box` such as `fill: "#B8B8B8"`, `border: "#F5F5F5"`, `sheen: "#DADADA"`, as in `welcome.yml`. You can then reuse that single sprite across buttons with different `tint:` values.
 
-For `shape: nine_slice`, the generated base is `width x height` (default `16x16`) and is baked through `PackIO.nineSlice` as a standalone sprite under `id` (scaled when `display-height:`/`scale:` is set). With `register-slices: true`, DialogAPI also calls `SpriteAtlas.registerNineSlice` so `type: nine_slice` elements can stretch the same source to arbitrary sizes; pieced sprites are registered as icons when each slice is at most `24x24` and as standalones otherwise. Nine-slice bases default to `fill: "#11141C"`, `border-color: "#1F2534"`, `sheen: "#161A26"` when constructed from the template.
+For `shape: nine_slice`, the generated base is `width x height` (default `16x16`) and is baked through `PackIO.nineSlice` as a standalone sprite under `id` (scaled when `display-height:`/`scale:` is set). With `register-slices: true`, DialogUI also calls `SpriteAtlas.registerNineSlice` so `type: nine_slice` elements can stretch the same source to arbitrary sizes; pieced sprites are registered as icons when each slice is at most `24x24` and as standalones otherwise. Nine-slice bases default to `fill: "#11141C"`, `border-color: "#1F2534"`, `sheen: "#161A26"` when constructed from the template.
 
 ```yaml
 sprites:
@@ -167,13 +167,13 @@ sprites:
 
 ## Elements
 
-DialogAPI evaluates elements in list order. `type: repeat` expands its nested `elements:` per item/slot into translated sub-canvases. Inside a compiled `PixelCanvas`, all `sprite`, `bar`, `smooth_bar`, `nine_slice`, and repeated sprite/bar draws emit first on line 0, followed by all `hitbox` regions on line 0, then `player_head` and `atlas_sprite` `ObjectComponent` draws on their `y / DialogFonts.LINE_HEIGHT` row with an 8 px advance, followed by `text` and wrapped text draws on their `y / 9` row with vertical font shift `y % 9`.
+DialogUI evaluates elements in list order. `type: repeat` expands its nested `elements:` per item/slot into translated sub-canvases. Inside a compiled `PixelCanvas`, all `sprite`, `bar`, `smooth_bar`, `nine_slice`, and repeated sprite/bar draws emit first on line 0, followed by all `hitbox` regions on line 0, then `player_head` and `atlas_sprite` `ObjectComponent` draws on their `y / DialogFonts.LINE_HEIGHT` row with an 8 px advance, followed by `text` and wrapped text draws on their `y / 9` row with vertical font shift `y % 9`.
 
 Every element accepts an optional `when:` condition (see [Conditional visibility](#conditional-visibility)).
 
 ### Sprite elements
 
-Draws any registered sprite, including inline `sprites:` entries, built-in icons, drop-in PNG files from `plugins/DialogAPI/assets/`, and plugin-registered sprites.
+Draws any registered sprite, including inline `sprites:` entries, built-in icons, drop-in PNG files from `plugins/DialogUI/assets/`, and plugin-registered sprites.
 
 | Key | Type | Default | Dynamic `{...}` | Description |
 | --- | --- | --- | :---: | --- |
@@ -191,7 +191,7 @@ Draws any registered sprite, including inline `sprites:` entries, built-in icons
 
 ### Text elements
 
-Draws pixel-positioned text using Minecraft's ASCII font (`t0..t8`) or DialogAPI's 5px uppercase micro small-caps font (`m0..m8`). Spaces emit as non-breaking SpaceFont advances so dialog lines never word-wrap.
+Draws pixel-positioned text using Minecraft's ASCII font (`t0..t8`) or DialogUI's 5px uppercase micro small-caps font (`m0..m8`). Spaces emit as non-breaking SpaceFont advances so dialog lines never word-wrap.
 
 | Key | Type | Default | Dynamic `{...}` | Description |
 | --- | --- | --- | :---: | --- |
@@ -320,45 +320,45 @@ Each copy receives a child state map containing all parent keys plus `{as}` and 
 
 ### Hitbox elements
 
-Registers an invisible clickable rectangle backed by an alpha-1 (`0x01FFFFFF`) bitmap glyph. By default the glyph binds `ClickEvent.custom(dialogapi:ui_click, {action:"..."})`; `open_url:`, `copy:`, and `suggest:` actions instead bind native client `ClickEvent`s. Hitboxes can also carry a text tooltip or an item hover.
+Registers an invisible clickable rectangle backed by an alpha-1 (`0x01FFFFFF`) bitmap glyph. By default the glyph binds `ClickEvent.custom(dialogui:ui_click, {action:"..."})`; `open_url:`, `copy:`, and `suggest:` actions instead bind native client `ClickEvent`s. Hitboxes can also carry a text tooltip or an item hover.
 
 | Key | Type | Default | Dynamic `{...}` | Description |
 | --- | --- | --- | :---: | --- |
 | `type` | `string` | Required | No | Must be `"hitbox"` |
 | `x` | `int` | `0` | Yes | Left pixel coordinate |
 | `y` | `int` | `0` | Yes | Top pixel coordinate |
-| `width` | `int` | `0` | No | Hitbox width in pixels; when `width > 0` and `height > 0`, DialogAPI creates or reuses an alpha-1 hitbox sprite |
+| `width` | `int` | `0` | No | Hitbox width in pixels; when `width > 0` and `height > 0`, DialogUI creates or reuses an alpha-1 hitbox sprite |
 | `height` | `int` | `0` | No | Hitbox height in pixels, bottom-padded to `Math.max(8, height)` in the font sheet |
 | `sprite` | `string` | `hit_<w>x<h>` | Yes | Optional explicit sprite ID; defaults to `hit_<width>x<height>` when `width > 0` and `height > 0` |
-| `action` | `string` | `noop` | Yes | Custom DialogAPI action string, or a native client action prefixed with `open_url:`, `copy:`, or `suggest:` |
+| `action` | `string` | `noop` | Yes | Custom DialogUI action string, or a native client action prefixed with `open_url:`, `copy:`, or `suggest:` |
 | `tooltip` | `string` | None | Yes | Optional text tooltip emitted as a `HoverEvent.showText`; supports `{placeholders}` and multi-line `\n` content |
 | `when` | `string` | None | No | Conditional visibility expression |
 
 #### Tooltips
 
-When `tooltip:` is present, DialogAPI builds a `HoverEvent.showText` component from the resolved string. Placeholders are resolved at render time, and `\n` line breaks (for example inside a YAML double-quoted string) become `Component.newline()` separators.
+When `tooltip:` is present, DialogUI builds a `HoverEvent.showText` component from the resolved string. Placeholders are resolved at render time, and `\n` line breaks (for example inside a YAML double-quoted string) become `Component.newline()` separators.
 
 ```yaml
 - { type: hitbox, x: 20, y: 20, width: 120, height: 20, action: "open_url:https://docs.papermc.io/", tooltip: "OPEN PAPER DOCS" }
-- { type: hitbox, x: 20, y: 44, width: 120, height: 20, action: "copy:/dialogapi open shop", tooltip: "COPY COMMAND\nTO CLIPBOARD" }
-- { type: hitbox, x: 20, y: 68, width: 120, height: 20, action: "suggest:/dialogapi open shop", tooltip: "SUGGEST: {player}" }
+- { type: hitbox, x: 20, y: 44, width: 120, height: 20, action: "copy:/dialogui open shop", tooltip: "COPY COMMAND\nTO CLIPBOARD" }
+- { type: hitbox, x: 20, y: 68, width: 120, height: 20, action: "suggest:/dialogui open shop", tooltip: "SUGGEST: {player}" }
 ```
 
 #### Native client actions
 
-Action prefixes are matched case-insensitively at render time and execute on the client through native Adventure `ClickEvent`s instead of dispatching a `dialogapi:ui_click` server action:
+Action prefixes are matched case-insensitively at render time and execute on the client through native Adventure `ClickEvent`s instead of dispatching a `dialogui:ui_click` server action:
 
 - `open_url:<url>` — emits `ClickEvent.openUrl(url)`. URLs are validated with strict `http://` or `https://` scheme checks: `javascript:`, `file:`, `data:`, control characters, embedded whitespace, malformed URIs, and missing hosts are rejected. Static `open_url:` values are validated when the YAML menu loads; dynamic values are validated when the hitbox is rendered.
 - `copy:<text>` — emits `ClickEvent.copyToClipboard(text)`.
 - `suggest:<command>` — emits `ClickEvent.suggestCommand(command)`.
 
-Because these are handled client-side, they are not entered into the server-side `allowedActions()` whitelist and do not fire `DialogClickEvent`. Any other action string is a custom `dialogapi:ui_click` action and is registered in `allowedActions()`.
+Because these are handled client-side, they are not entered into the server-side `allowedActions()` whitelist and do not fire `DialogClickEvent`. Any other action string is a custom `dialogui:ui_click` action and is registered in `allowedActions()`.
 
 When two hitboxes overlap, both `PixelCanvas.hitTest(px, py)` and the Minecraft client match the hitbox declared later in the YAML file.
 
 ### Player head elements
 
-Draws a live player head through Adventure `ObjectComponent` (`ObjectContents.playerHead()`) on line `y / DialogFonts.LINE_HEIGHT` with an `8` px advance. No DialogAPI bitmap glyph or resource-pack entry is required.
+Draws a live player head through Adventure `ObjectComponent` (`ObjectContents.playerHead()`) on line `y / DialogFonts.LINE_HEIGHT` with an `8` px advance. No DialogUI bitmap glyph or resource-pack entry is required.
 
 | Key | Type | Default | Dynamic `{...}` | Description |
 | --- | --- | --- | :---: | --- |
@@ -378,7 +378,7 @@ Draws a live player head through Adventure `ObjectComponent` (`ObjectContents.pl
 
 ### Atlas sprite elements
 
-Draws a native client atlas sprite through Adventure `ObjectComponent` (`ObjectContents.sprite(...)`) on line `y / DialogFonts.LINE_HEIGHT` with an `8` px advance. No DialogAPI bitmap glyph or resource-pack entry is required.
+Draws a native client atlas sprite through Adventure `ObjectComponent` (`ObjectContents.sprite(...)`) on line `y / DialogFonts.LINE_HEIGHT` with an `8` px advance. No DialogUI bitmap glyph or resource-pack entry is required.
 
 | Key | Type | Default | Dynamic `{...}` | Description |
 | --- | --- | --- | :---: | --- |
@@ -489,7 +489,7 @@ These primitives resolve `$token` / hex color specs live from the active theme a
 
 ## Reusable templates and partials
 
-Define local templates under top-level `templates:` (each an element list or a mapping containing `elements:`), or drop reusable `plugins/DialogAPI/partials/*.yml` files with an optional `id:` (defaults to the filename stem) and an `elements:` list. Expand either with `type: include`:
+Define local templates under top-level `templates:` (each an element list or a mapping containing `elements:`), or drop reusable `plugins/DialogUI/partials/*.yml` files with an optional `id:` (defaults to the filename stem) and an `elements:` list. Expand either with `type: include`:
 
 ```yaml
 - type: include
@@ -1002,7 +1002,7 @@ The top-level `submit:` list and its alias `buttons:` declare native footer acti
 | --- | --- | --- | --- |
 | `label` | `string` | `"Submit"` | Button label component; supports `{placeholders}` and multiline text |
 | `width` | `int` | `150` | Button width in pixels; must be in `[1, 1024]` |
-| `action` | `string` | `"submit"` | Action ID included in `allowedActions()` and dispatched through `dialogapi:ui_click` when clicked; supports `{placeholders}`. Static blank values are rejected at load |
+| `action` | `string` | `"submit"` | Action ID included in `allowedActions()` and dispatched through `dialogui:ui_click` when clicked; supports `{placeholders}`. Static blank values are rejected at load |
 | `tooltip` | `string` | None | Optional button tooltip component; supports `{placeholders}` and multiline `\n` |
 | `when` | `string` | None | Conditional visibility expression evaluated before adding the button |
 
@@ -1115,7 +1115,7 @@ Animated elements turn on live refresh when the menu omits `refresh-ticks`, usin
 
 ## Themes and `$token` colors
 
-DialogAPI v2.2 resolves semantic theme tokens live from the active `ThemePalette`. Six built-in palettes ship by default:
+DialogUI v2.2 resolves semantic theme tokens live from the active `ThemePalette`. Six built-in palettes ship by default:
 
 | Theme ID | Look |
 | --- | --- |
@@ -1135,16 +1135,16 @@ Theme tokens are valid in any `color`, `fill`, `border`, `sheen`, or `tint` fiel
 
 Theme selection and state:
 
-- Players switch their persisted theme with `/dialogapi theme <id>`, list IDs with `/dialogapi theme list`, and clear their override with `/dialogapi theme reset`. Targeting another player requires `dialogapi.admin`.
+- Players switch their persisted theme with `/dialogui theme <id>`, list IDs with `/dialogui theme list`, and clear their override with `/dialogui theme reset`. Targeting another player requires `dialogui.admin`.
 - Click actions `set_theme:<id>` and `reset_theme` update the player theme, write `theme` into session state, and re-render the active menu. `set_theme` returns `RERENDER` so chained actions such as `set_theme:gilded_aether;sound:ui.button.click:0.6:1.2` still run.
 - Top-level menu `theme:` sets a default palette, and `theme-locked: true` ignores player overrides for that menu.
 - `{theme}` resolves to the active theme ID, and conditions such as `when: "theme == gilded_aether"` work anywhere conditions are supported.
-- The default theme for players without a personal override comes from `theme:` in `plugins/DialogAPI/config.yml` (`obsidian_cyan` by default).
+- The default theme for players without a personal override comes from `theme:` in `plugins/DialogUI/config.yml` (`obsidian_cyan` by default).
 
-Custom themes live in `plugins/DialogAPI/themes/*.yml` and load alphabetically on startup/reload. A file may override a built-in ID or define a new one, optionally extending another theme and overriding any subset of tokens (top-level or under `tokens:`):
+Custom themes live in `plugins/DialogUI/themes/*.yml` and load alphabetically on startup/reload. A file may override a built-in ID or define a new one, optionally extending another theme and overriding any subset of tokens (top-level or under `tokens:`):
 
 ```yaml
-# plugins/DialogAPI/themes/royal_amethyst.yml
+# plugins/DialogUI/themes/royal_amethyst.yml
 id: royal_amethyst
 display-name: Royal Amethyst
 extends: obsidian_cyan
@@ -1168,8 +1168,8 @@ Any column marked **Dynamic `{...}`: Yes** interpolates values from the active s
 - An interpolated string such as `"Welcome, {player}!"`, `"{b0}/10"`, or `"select:{c0_id}"` replaces every `{key}` token through `YamlMenu.resolve(...)`. Missing keys resolve to `""`.
 - `YamlMenu.parseColor` accepts `#RRGGBB`, `#AARRGGBB` for inline sprite colors, `0xRRGGBB`, bare 6-digit hex strings like `"4CC9F0"`, and Java `Integer` RGB values passed in a state map.
 - During YAML click action dispatch, submitted dialog input values are exposed to action placeholder resolution as `{input.<key>}` alongside session state. They are not copied into `session.state()` unless an action explicitly writes them, such as `set_state`.
-- Java plugins can register custom `PlaceholderProvider` keys (`{key}`) with `DialogEngine.registerPlaceholder` / `DialogAPI.registerPlaceholder`; providers resolve on open, on every live refresh tick, and on state-triggered active refreshes, and write non-null results into session state (caller-supplied `initialState` keys stay pinned).
-- **Optional PlaceholderAPI.** DialogAPI declares `softdepend: [Nexo, PlaceholderAPI]` in `plugin.yml` and bridges to PlaceholderAPI through reflection with no compile-time dependency. When PlaceholderAPI is installed and enabled, `%placeholder%` tokens resolve in rendered text, sprite IDs, tooltips, input labels/initials/options, item name/lore/description, submit labels/tooltips, and built-in click action arguments (`sound`, `msg`/`message`, `actionbar`, `push_menu`/`push`). In `when:` expressions, `%papi%` acts as a resolved operand and string literals resolve PlaceholderAPI tokens too. Without PlaceholderAPI, `%placeholder%` text is left unchanged.
+- Java plugins can register custom `PlaceholderProvider` keys (`{key}`) with `DialogEngine.registerPlaceholder` / `DialogUI.registerPlaceholder`; providers resolve on open, on every live refresh tick, and on state-triggered active refreshes, and write non-null results into session state (caller-supplied `initialState` keys stay pinned).
+- **Optional PlaceholderAPI.** DialogUI declares `softdepend: [Nexo, PlaceholderAPI]` in `plugin.yml` and bridges to PlaceholderAPI through reflection with no compile-time dependency. When PlaceholderAPI is installed and enabled, `%placeholder%` tokens resolve in rendered text, sprite IDs, tooltips, input labels/initials/options, item name/lore/description, submit labels/tooltips, and built-in click action arguments (`sound`, `msg`/`message`, `actionbar`, `push_menu`/`push`). In `when:` expressions, `%papi%` acts as a resolved operand and string literals resolve PlaceholderAPI tokens too. Without PlaceholderAPI, `%placeholder%` text is left unchanged.
 
 ### Built-in live placeholders
 
@@ -1238,7 +1238,7 @@ Malformed syntax (unexpected characters, `=` without `==`, single `&`/`|`, unter
 
 ## Click actions
 
-When a player clicks a hitbox, Paper fires `PlayerCustomClickEvent` with identifier `dialogapi:ui_click` and payload `{action:"<resolved-action>"}`.
+When a player clicks a hitbox, Paper fires `PlayerCustomClickEvent` with identifier `dialogui:ui_click` and payload `{action:"<resolved-action>"}`.
 
 If a Java plugin registered a `ClickHandler` through `engine.registerMenu(id, renderer, clickHandler, ...)`, `"close"` closes the dialog and `"noop"` does nothing. All other action strings go verbatim to that `ClickHandler`.
 
@@ -1249,7 +1249,7 @@ For declarative YAML menus without a custom `ClickHandler`, `DialogEngine.handle
 | `close` | Closes the dialog, removes the session, and stops further chained actions; always allowed even inside the click rate-limit window |
 | `back` | Pops the player's bounded navigation history stack (`DialogEngine.popMenu`), restoring the previous menu and its saved state/live settings; closes the dialog if history is empty; stops further chained actions |
 | `noop` | Does nothing |
-| `open_menu:<menuId>` | Resolves `{placeholders}` in `<menuId>`, opens another DialogAPI menu by ID (does not push history), and stops further chained actions; alias `open:<menuId>` |
+| `open_menu:<menuId>` | Resolves `{placeholders}` in `<menuId>`, opens another DialogUI menu by ID (does not push history), and stops further chained actions; alias `open:<menuId>` |
 | `push_menu:<menuId>` | Resolves `{state}`, `{input.<key>}`, and `%papi%` placeholders in `<menuId>`, pushes the current menu/state onto the bounded history stack (max `16` entries), opens the target menu, and stops further chained actions; alias `push:<menuId>` |
 | `set_state:<key>=<value>` | Resolves `{placeholders}` in `<value>`, puts the value into session state, and re-renders the menu after the chain finishes |
 | `toggle_state:<key>` | Toggles the boolean value of `<key>` in session state and re-renders the menu after the chain finishes |
@@ -1264,7 +1264,7 @@ For declarative YAML menus without a custom `ClickHandler`, `DialogEngine.handle
 | `sound:<key>[:<volume>[:<pitch>]]` | Resolves `{placeholders}` and `%papi%`, then plays sound `<key>` at the player's location. Volume defaults to `1` and clamps to `[0..2]`; pitch defaults to `1` and clamps to `[0.5..2]`. A space-separated form `sound:<key> <volume> <pitch>` is also accepted. Trailing numeric colon segments are parsed from the right, so namespaced keys such as `minecraft:block.note_block.pling` work |
 | `message:<text>` / `msg:<text>` | Resolves `{state}`, `{input.<key>}`, and `%papi%`, then sends chat text deserialized with Adventure MiniMessage (falls back to plain text if parsing fails) |
 | `actionbar:<text>` | Resolves `{state}`, `{input.<key>}`, and `%papi%`, then sends an action-bar message deserialized with Adventure MiniMessage |
-| `callback:<id>` | Calls the Java `ClickHandler` registered via `DialogAPI.registerCallback("<id>", handler)`, case-insensitive |
+| `callback:<id>` | Calls the Java `ClickHandler` registered via `DialogUI.registerCallback("<id>", handler)`, case-insensitive |
 
 Java plugins can register custom action prefixes with `DialogEngine.registerActionType(prefix, handler)`; the built-in actions above use the same `ActionHandler` registry.
 
@@ -1283,7 +1283,7 @@ action: "set_state:claimed=true;sound:entity.experience_orb.pickup:0.8:1.2;messa
 
 ### `{input.<key>}` placeholders in click actions
 
-When a dialog contains inputs, DialogAPI extracts their submitted values from `DialogResponseView` and exposes them to action placeholder resolution as `input.<key>` entries alongside session state (`DialogEngine.resolveScope`). The built-in actions `set_state`, `msg`/`message`, `actionbar`, `command`/`cmd`/`player_cmd`, `console`/`console_cmd`, `sound`, `push_menu`/`push`, and `open_menu`/`open` resolve placeholders against this combined scope. `message`/`msg`, `actionbar`, `sound`, and `push_menu`/`push` additionally resolve PlaceholderAPI `%placeholder%` tokens via `PlaceholderApiBridge`.
+When a dialog contains inputs, DialogUI extracts their submitted values from `DialogResponseView` and exposes them to action placeholder resolution as `input.<key>` entries alongside session state (`DialogEngine.resolveScope`). The built-in actions `set_state`, `msg`/`message`, `actionbar`, `command`/`cmd`/`player_cmd`, `console`/`console_cmd`, `sound`, `push_menu`/`push`, and `open_menu`/`open` resolve placeholders against this combined scope. `message`/`msg`, `actionbar`, `sound`, and `push_menu`/`push` additionally resolve PlaceholderAPI `%placeholder%` tokens via `PlaceholderApiBridge`.
 
 - Resolution happens at click dispatch time; input values are not automatically copied into `session.state()`.
 - `session.state()` changes only when an action such as `set_state` explicitly writes a key (or through the Java session state API).
@@ -1327,17 +1327,17 @@ action: "set_state:hero={input.hero};set_state:rating={input.rating};msg:Saved {
 
 ## Debug wireframe
 
-Requires `dialogapi.admin`:
+Requires `dialogui.admin`:
 
-- `/dialogapi debug` toggles the wireframe overlay for the sender.
-- `/dialogapi debug on [player]` / `/dialogapi debug off [player]` enables or disables it for the target (default sender).
-- `/dialogapi debug <menu> [player]` enables wireframe for the target (default sender) and opens the given menu.
+- `/dialogui debug` toggles the wireframe overlay for the sender.
+- `/dialogui debug on [player]` / `/dialogui debug off [player]` enables or disables it for the target (default sender).
+- `/dialogui debug <menu> [player]` enables wireframe for the target (default sender) and opens the given menu.
 
 While enabled, every Hitbox and widget hit region is outlined in the compiled canvas with 1 px edges cycled from `#4CC9F0`, `#E8A855`, `#52D17B`, `#E879F9`, and `#E06C75`; regions at least `18x10` px also emit a micro label `x,y WxH` inside the top-left corner. Wireframe is drawn after the normal canvas content, included in the frame signature, and persists across refreshes and child dialogs until disabled. Toggling it immediately refreshes the player's active session.
 
 ## Built-in sprites
 
-DialogAPI bundles micro icons, tile sprites, map and radar icons, and ten bar sprites in every resource pack. All icons are 8 by 8 px and tintable unless noted. See [Custom assets and sprite atlas](CUSTOM_ASSETS.md) for sizes and atlas behavior.
+DialogUI bundles micro icons, tile sprites, map and radar icons, and ten bar sprites in every resource pack. All icons are 8 by 8 px and tintable unless noted. See [Custom assets and sprite atlas](CUSTOM_ASSETS.md) for sizes and atlas behavior.
 
 | Sprite ID | Size | Notes |
 | --- | --- | --- |
@@ -1356,18 +1356,18 @@ DialogAPI bundles micro icons, tile sprites, map and radar icons, and ten bar sp
 
 ## Static and dynamic atlas bindings
 
-During pack compilation, `YamlMenu.contributeToAtlas(SpriteAtlas)` inspects every element so DialogAPI emits only the `y<N>.json` bitmap fonts your menus reference:
+During pack compilation, `YamlMenu.contributeToAtlas(SpriteAtlas)` inspects every element so DialogUI emits only the `y<N>.json` bitmap fonts your menus reference:
 
 - A static `y` with a static `sprite`, such as `sprite: my_panel, y: 12`, binds `my_panel` to `y12.json`.
 - A static `y` with a dynamic `sprite`, such as `sprite: "{sel_crest}", y: 45`, registers `y = 45` in `iconYs` so every icon-bucket sprite (`<= 24x24`) can render at `y = 45`.
 - A dynamic `y` like `y: "{row_y}"`, or a dynamic standalone sprite larger than 24 pixels, cannot be predicted from YAML alone. Place the sprite at fixed Y rows using `when:` branches, or bind the required Y rows from Java with `AssetRegistrar.standalone(...)`, `iconYs(...)`, or `iconYRange(minY, maxY)`.
 - A static `y` and `height` on `type: nine_slice` registers icon rows for the vertical span and binds each statically named nine-slice piece (`<id>__tl` through `<id>__br`) across the range. `type: smooth_bar` registers the smooth strip icons and pre-binds the strip rows covered by its static `y` and `height`.
 - `type: repeat` contributes each nested element at its predicted row shifts based on static `limit`/`count`, `columns`, `offset-y`, and `dy`. When `limit`/`count` is dynamic, it walks rows up to the canvas height while `dy > 0` (or contributes once when `dy <= 0`). Runtime-computed standalone sprite rows still need explicit binding from Java via `AssetRegistrar.standalone(...)`, `iconYs(...)`, or `iconYRange(minY, maxY)`, or static `when:` branches.
-- `player_head` and `atlas_sprite` elements emit Adventure `ObjectComponent`s and need no `y<N>.json` bitmap font binding or DialogAPI sprite glyph.
+- `player_head` and `atlas_sprite` elements emit Adventure `ObjectComponent`s and need no `y<N>.json` bitmap font binding or DialogUI sprite glyph.
 
 ## Focused pure-YAML examples
 
-`dialogapi/examples/` contains small, single-purpose YAML menus you can copy into `plugins/DialogAPI/menus/`:
+`dialogui/examples/` contains small, single-purpose YAML menus you can copy into `plugins/DialogUI/menus/`:
 
 | File | Focus |
 | --- | --- |
@@ -1390,7 +1390,7 @@ During pack compilation, `YamlMenu.contributeToAtlas(SpriteAtlas)` inspects ever
 
 ## Complete example: server warps menu
 
-Save this file to `plugins/DialogAPI/menus/warps.yml`, run `/dialogapi reload`, and open it with `/dialogapi open warps`:
+Save this file to `plugins/DialogUI/menus/warps.yml`, run `/dialogui reload`, and open it with `/dialogui open warps`:
 
 ```yaml
 id: warps
@@ -1509,7 +1509,7 @@ elements:
 
 ## Complete example: native Paper feedback form
 
-Save this file to `plugins/DialogAPI/menus/feedback.yml`, register a matching `form_submit` callback in Java (or use `action: "close"` on the submit button), run `/dialogapi reload`, and open it with `/dialogapi open feedback`:
+Save this file to `plugins/DialogUI/menus/feedback.yml`, register a matching `form_submit` callback in Java (or use `action: "close"` on the submit button), run `/dialogui reload`, and open it with `/dialogui open feedback`:
 
 ```yaml
 id: feedback
@@ -1585,6 +1585,6 @@ elements:
   - { type: player_head, x: 16, y: 32, hat: true }
   - { type: atlas_sprite, atlas: "minecraft:blocks", sprite: "block/diamond_block", x: 40, y: 32 }
   - { type: hitbox, x: 16, y: 64, width: 140, height: 20, action: "open_url:https://docs.papermc.io/", tooltip: "OPEN PAPER DOCS" }
-  - { type: hitbox, x: 168, y: 64, width: 140, height: 20, action: "copy:/dialogapi open feedback", tooltip: "COPY COMMAND\nTO CLIPBOARD" }
-  - { type: hitbox, x: 16, y: 192, width: 348, height: 20, action: "suggest:/dialogapi open feedback", tooltip: "SUGGEST COMMAND IN CHAT" }
+  - { type: hitbox, x: 168, y: 64, width: 140, height: 20, action: "copy:/dialogui open feedback", tooltip: "COPY COMMAND\nTO CLIPBOARD" }
+  - { type: hitbox, x: 16, y: 192, width: 348, height: 20, action: "suggest:/dialogui open feedback", tooltip: "SUGGEST COMMAND IN CHAT" }
 ```
