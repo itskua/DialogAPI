@@ -87,9 +87,9 @@ jobs:
           fi
 
           if [ "${PRERELEASE}" = "true" ]; then
-            TITLE="DialogAPI ${TAG} (Pre-release)"
+            TITLE="DialogUI ${TAG} (Pre-release)"
           else
-            TITLE="DialogAPI ${TAG}"
+            TITLE="DialogUI ${TAG}"
           fi
 
           {
@@ -123,8 +123,8 @@ jobs:
         run: |
           set -euo pipefail
           expected=(
-            "DialogAPI-${MOD_VERSION}.jar"
-            "addons/DialogAPI-Skript-${MOD_VERSION}.jar"
+            "DialogUI-${MOD_VERSION}.jar"
+            "addons/DialogUI-Skript-${MOD_VERSION}.jar"
           )
 
           for jar in "${expected[@]}"; do
@@ -209,8 +209,8 @@ jobs:
         run: |
           set -euo pipefail
           expected_assets=(
-            "dist/DialogAPI-${MOD_VERSION}.jar"
-            "dist/addons/DialogAPI-Skript-${MOD_VERSION}.jar"
+            "dist/DialogUI-${MOD_VERSION}.jar"
+            "dist/addons/DialogUI-Skript-${MOD_VERSION}.jar"
           )
           for asset in "${expected_assets[@]}"; do
             if [ ! -f "${asset}" ]; then
@@ -268,7 +268,7 @@ jobs:
       - name: Upload workflow release artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dialogapi-release-${{ steps.target.outputs.tag }}
+          name: dialogui-release-${{ steps.target.outputs.tag }}
           path: |
             dist/*.jar
             dist/addons/*.jar

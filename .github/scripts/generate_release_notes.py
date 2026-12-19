@@ -40,9 +40,8 @@ TYPE_TO_SECTION = {
 }
 
 PRESERVE_CASE_TOKENS = {
-    "DialogAPI",
-    "DialogAPI-skript",
-    "DialogAPI-Skript",
+    "DialogUI",
+    "DialogUI-Skript",
     "Skript",
     "Stonecutter",
     "Gradle",
@@ -130,13 +129,13 @@ SAFE_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 SAFE_SHA_RE = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
 
 RELEASE_REQUIREMENTS = {
-    "DialogAPI": "Paper 1.21.11 to 26.4 (Java 21+)",
-    "DialogAPI-Skript": "DialogAPI + Skript 2.17+",
+    "DialogUI": "Paper 1.21.11 to 26.4 (Java 21+)",
+    "DialogUI-Skript": "DialogUI + Skript 2.17+",
 }
-OFFICIAL_ADDON_PLUGINS = ("DialogAPI-Skript",)
-EXPECTED_PLUGIN_ORDER = ("DialogAPI", *OFFICIAL_ADDON_PLUGINS)
+OFFICIAL_ADDON_PLUGINS = ("DialogUI-Skript",)
+EXPECTED_PLUGIN_ORDER = ("DialogUI", *OFFICIAL_ADDON_PLUGINS)
 UNIVERSAL_JAR_RE = re.compile(
-    r"^(?P<plugin>DialogAPI-Skript|DialogAPI)-(?P<version>[A-Za-z0-9][A-Za-z0-9._+-]*)\.jar$"
+    r"^(?P<plugin>DialogUI-Skript|DialogUI)-(?P<version>[A-Za-z0-9][A-Za-z0-9._+-]*)\.jar$"
 )
 STALE_VERSION_RE = re.compile(r"\+(?:1\.21\.11|26\.3)(?:\.jar)?\b")
 REQUIRED_DOWNLOAD_HEADINGS = (
@@ -277,7 +276,7 @@ def fetch_github_login(repo: str, sha: str, token: str | None) -> str | None:
         headers={
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {token}",
-            "User-Agent": "DialogAPI-Release-Notes/1.0",
+            "User-Agent": "DialogUI-Release-Notes/1.0",
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
@@ -438,8 +437,8 @@ def artifact_is_core(art: ArtifactInfo) -> bool:
     parsed = parse_universal_jar(art.name)
     plugin = parsed[0] if parsed else ""
     if art.relative_path:
-        return plugin == "DialogAPI" and art.relative_path == art.name
-    return art.is_core or plugin == "DialogAPI"
+        return plugin == "DialogUI" and art.relative_path == art.name
+    return art.is_core or plugin == "DialogUI"
 
 
 def artifact_requirement(art: ArtifactInfo) -> str:
@@ -447,8 +446,8 @@ def artifact_requirement(art: ArtifactInfo) -> str:
         return art.requirement
     parsed = parse_universal_jar(art.name)
     if parsed:
-        return RELEASE_REQUIREMENTS.get(parsed[0], "DialogAPI")
-    return "DialogAPI"
+        return RELEASE_REQUIREMENTS.get(parsed[0], "DialogUI")
+    return "DialogUI"
 
 
 def artifact_sort_key(art: ArtifactInfo) -> tuple[int, str]:
@@ -501,11 +500,11 @@ def collect_and_verify_artifacts(dist_dir: pathlib.Path) -> list[ArtifactInfo]:
         parsed = parse_universal_jar(path.name)
         if parsed:
             plugin = parsed[0]
-            is_core = plugin == "DialogAPI" and relative_path == path.name
-            requirement = RELEASE_REQUIREMENTS.get(plugin, "DialogAPI")
+            is_core = plugin == "DialogUI" and relative_path == path.name
+            requirement = RELEASE_REQUIREMENTS.get(plugin, "DialogUI")
         else:
             is_core = False
-            requirement = "DialogAPI"
+            requirement = "DialogUI"
         artifacts.append(
             ArtifactInfo(
                 name=path.name,
@@ -644,7 +643,7 @@ def build_release_notes(
     if ordered_artifacts:
         lines.append(f"Get-FileHash {ordered_artifacts[0].name} -Algorithm SHA256")
     else:
-        lines.append("Get-FileHash DialogAPI-<version>.jar -Algorithm SHA256")
+        lines.append("Get-FileHash DialogUI-<version>.jar -Algorithm SHA256")
     lines.append("```")
     lines.append("")
 
@@ -789,13 +788,13 @@ def lint_universal_layout(markdown: str, artifacts: list[ArtifactInfo]) -> list[
         parsed = parse_universal_jar(art.name)
         if not parsed:
             errors.append(
-                f"unexpected artifact name {relative_path}: expected DialogAPI or DialogAPI-Skript universal JAR"
+                f"unexpected artifact name {relative_path}: expected DialogUI or DialogUI-Skript universal JAR"
             )
             continue
         plugin, version = parsed
         seen_plugins.setdefault(plugin, []).append(art)
         seen_versions.add(version)
-        if plugin == "DialogAPI":
+        if plugin == "DialogUI":
             if relative_path != art.name:
                 errors.append(f"core plugin JAR must live at dist/{art.name}, found at dist/{relative_path}")
         else:
@@ -825,7 +824,7 @@ def lint_universal_layout(markdown: str, artifacts: list[ArtifactInfo]) -> list[
             errors.append("downloads section must state Paper 1.21.11 to 26.4 (Java 21+) compatibility")
 
     if re.search(
-        r"\b(?:DialogAPI(?:-Skript)?)-[^\s`|)\]]*\+(?:1\.21\.11|26\.3)\.jar\b",
+        r"\b(?:DialogUI(?:-Skript)?)-[^\s`|)\]]*\+(?:1\.21\.11|26\.3)\.jar\b",
         markdown,
     ):
         errors.append("release notes mention stale +1.21.11/+26.3 versioned JAR names")
@@ -870,7 +869,7 @@ def lint_universal_layout(markdown: str, artifacts: list[ArtifactInfo]) -> list[
         core_rows = markdown_table_artifact_names(core_section)
         if len(core_rows) != 1:
             errors.append(f"Core Plugin (Required) section must list exactly 1 JAR, found {len(core_rows)}")
-        elif (parse_universal_jar(core_rows[0]) or ("", ""))[0] != "DialogAPI":
+        elif (parse_universal_jar(core_rows[0]) or ("", ""))[0] != "DialogUI":
             errors.append(f"unexpected core JAR in Core Plugin (Required) section: {core_rows[0]}")
 
     if addons_section is not None:
@@ -886,7 +885,7 @@ def lint_universal_layout(markdown: str, artifacts: list[ArtifactInfo]) -> list[
             addon_plugins.append(parsed[0])
         if sorted(addon_plugins) != sorted(OFFICIAL_ADDON_PLUGINS):
             errors.append(
-                "Official Addons (Optional) section must list DialogAPI-Skript, "
+                "Official Addons (Optional) section must list DialogUI-Skript, "
                 f"found: {', '.join(addon_rows) or 'none'}"
             )
 

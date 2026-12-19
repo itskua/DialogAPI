@@ -1,0 +1,135 @@
+# DialogUI Showcase — Staggered Opening Reveal + Typewriter Briefing + Scaled Header + Canvas Sliders
+# Copy into plugins/DialogUI/menus/, run /dialogui reload, then /questboard (or /dialogui open demo_rpg_quest).
+id: demo_rpg_quest
+command: questboard
+aliases: [questdemo]
+command-description: "Open the RPG quest briefing with staggered entrance reveal and canvas sliders"
+theme: gilded_aether
+hide-footer: true
+enter-ticks: 2
+
+state-defaults:
+  tab: briefing
+  quest_state: available
+  bgm_vol: 70
+  sfx_vol: 85
+  wager: 250
+  status_msg: "ACCEPT THIS CONTRACT TO BEGIN THE TRIAL"
+
+breakpoints:
+  compact:
+    width: 348
+    height: 224
+    elements:
+      - { type: box, x: 4, y: 4, width: 340, height: 216, tone: surface, border: "$border_strong" }
+      - { type: text, text: "OBSIDIAN TRIAL", x: 14, y: 10, color: "$gold", large: true, bold: true }
+      - { type: button, x: 272, y: 10, width: 46, height: 16, label: "WIDE", micro: true, tone: secondary, action: toggle_viewport }
+      - { type: button, x: 322, y: 10, width: 16, height: 16, label: "X", micro: true, tone: ghost, action: close }
+      - { type: divider, x: 12, y: 29, width: 324 }
+
+      - type: tabs
+        enter-delay: 1
+        key: tab
+        x: 12
+        y: 33
+        width: 324
+        height: 18
+        tabs:
+          - { id: briefing, label: "QUEST BRIEFING" }
+          - { id: options, label: "AUDIO & WAGER" }
+
+      # ---- Briefing Tab (staggered reveal + typewriter) ----
+      - { type: box, enter-delay: 1, x: 12, y: 55, width: 324, height: 56, tone: recess, border: "$border", when: "tab == briefing" }
+      - { type: text, enter-delay: 1, text: "CONTRACT BRIEFING", x: 20, y: 61, micro: true, color: "$gold", when: "tab == briefing" }
+      - { type: text, enter-delay: 2, typewriter: 6, text: "Clear the vanguard roaming outside the Obsidian Citadel gates. Return to Commander Leonhart once three targets fall.", x: 20, y: 72, wrap: true, max-width: 308, line-height: 10, max-lines: 3, color: "$text", when: "tab == briefing" }
+
+      - { type: box, enter-delay: 2, x: 12, y: 115, width: 158, height: 60, tone: recess, border: "$border", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "OBJECTIVE", x: 20, y: 121, micro: true, color: "$primary", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "- Defeat 3 Undead Scouts", x: 20, y: 133, color: "$text", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "WAGER BONUS: {wager}G", x: 20, y: 147, micro: true, color: "$gold", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "STATUS: {quest_state}", x: 20, y: 160, micro: true, color: "$text_secondary", when: "tab == briefing" }
+
+      - { type: box, enter-delay: 2, x: 178, y: 115, width: 158, height: 60, tone: recess, border: "$border", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "REWARDS", x: 186, y: 121, micro: true, color: "$gold", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "- Iron Sword x1", x: 186, y: 133, color: "$text", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "- Emeralds x5", x: 186, y: 145, color: "$success", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "- Guild Rep +20 PT", x: 186, y: 157, color: "$primary", when: "tab == briefing" }
+
+      - { type: text, enter-delay: 3, text: "{status_msg}", x: 174, y: 181, align: center, micro: true, color: "$gold", when: "tab == briefing" }
+      - { type: button, enter-delay: 3, x: 12, y: 194, width: 158, height: 20, label: "ACCEPT CONTRACT", tone: primary, when: "tab == briefing && quest_state == available", action: "set_state:quest_state=accepted;set_state:status_msg=CONTRACT ACCEPTED - GOOD HUNTING!;sound:minecraft:entity.player.levelup:0.6:1.25;actionbar:<gold>Quest accepted: Obsidian Trial</gold>" }
+      - { type: button, enter-delay: 3, x: 12, y: 194, width: 158, height: 20, label: "ABANDON CONTRACT", tone: secondary, when: "tab == briefing && quest_state == accepted", action: "set_state:quest_state=available;set_state:status_msg=CONTRACT RETURNED TO THE BOARD;sound:minecraft:ui.button.click:0.5:0.9" }
+      - { type: button, enter-delay: 3, x: 178, y: 194, width: 158, height: 20, label: "NOT NOW", tone: ghost, when: "tab == briefing", action: close }
+
+      # ---- Audio & Wager Tab (Canvas Sliders) ----
+      - { type: box, x: 12, y: 55, width: 324, height: 132, tone: recess, border: "$border", when: "tab == options" }
+      - { type: text, text: "SYSTEM AUDIO & CONTRACT WAGER", x: 22, y: 63, micro: true, color: "$gold", when: "tab == options" }
+      - { type: slider, key: bgm_vol, label: "BGM VOLUME", x: 22, y: 80, width: 304, height: 20, min: 0, max: 100, step: 10, suffix: "%", accent: "$gold", on-change: "sound:minecraft:ui.button.click:0.4:1.1", when: "tab == options" }
+      - { type: slider, key: sfx_vol, label: "SFX VOLUME", x: 22, y: 108, width: 304, height: 20, min: 0, max: 100, step: 10, suffix: "%", accent: "$primary", on-change: "sound:minecraft:ui.button.click:0.5:1.3", when: "tab == options" }
+      - { type: slider, key: wager, label: "BOUNTY WAGER", x: 22, y: 136, width: 304, height: 20, min: 50, max: 500, step: 50, suffix: "G", accent: "$success", on-change: "sound:minecraft:ui.button.click:0.45:1.2", when: "tab == options" }
+      - { type: text, text: "CLICK ANY SEGMENT ALONG A SLIDER TRACK TO SET VALUE", x: 174, y: 168, align: center, micro: true, color: "$text_dim", when: "tab == options" }
+      - { type: button, x: 12, y: 194, width: 158, height: 20, label: "RESET DEFAULTS", tone: secondary, when: "tab == options", action: "set_state:bgm_vol=70;set_state:sfx_vol=85;set_state:wager=250;sound:minecraft:ui.button.click:0.5:1.0" }
+      - { type: button, x: 178, y: 194, width: 158, height: 20, label: "BACK TO BRIEFING", tone: primary, when: "tab == options", action: "set_state:tab=briefing;sound:minecraft:ui.button.click:0.5:1.2" }
+
+  wide:
+    width: 552
+    height: 264
+    elements:
+      - { type: box, x: 4, y: 4, width: 544, height: 256, tone: surface, border: "$border_strong" }
+      - { type: text, text: "OBSIDIAN CITADEL TRIAL", x: 16, y: 10, color: "$gold", large: true, bold: true }
+      - { type: button, x: 448, y: 10, width: 62, height: 16, label: "COMPACT", micro: true, tone: secondary, action: toggle_viewport }
+      - { type: button, x: 516, y: 10, width: 20, height: 16, label: "X", micro: true, tone: ghost, action: close }
+      - { type: divider, x: 14, y: 30, width: 524 }
+
+      - type: tabs
+        enter-delay: 1
+        key: tab
+        x: 14
+        y: 36
+        width: 324
+        height: 18
+        tabs:
+          - { id: briefing, label: "QUEST BRIEFING" }
+          - { id: options, label: "AUDIO & WAGER" }
+
+      # ---- Wide Briefing Layout ----
+      - { type: box, enter-delay: 1, x: 14, y: 60, width: 158, height: 154, tone: recess, border: "$border_strong", when: "tab == briefing" }
+      - { type: text, enter-delay: 1, text: "SUBJUGATION", x: 93, y: 68, align: center, micro: true, color: "$gold", when: "tab == briefing" }
+      - { type: atlas_sprite, enter-delay: 2, atlas: "minecraft:items", sprite: "item/netherite_sword", x: 89, y: 88, when: "tab == briefing" }
+      - { type: text, enter-delay: 2, text: "DIFFICULTY", x: 24, y: 118, micro: true, color: "$text_secondary", when: "tab == briefing" }
+      - { type: text, enter-delay: 2, text: "★★★☆☆", x: 162, y: 118, align: right, micro: true, color: "$gold", when: "tab == briefing" }
+      - { type: text, enter-delay: 2, text: "CLIENT", x: 24, y: 134, micro: true, color: "$text_secondary", when: "tab == briefing" }
+      - { type: text, enter-delay: 2, text: "LEONHART", x: 162, y: 134, align: right, micro: true, color: "$text", when: "tab == briefing" }
+      - { type: text, enter-delay: 2, text: "WAGER", x: 24, y: 150, micro: true, color: "$text_secondary", when: "tab == briefing" }
+      - { type: text, enter-delay: 2, text: "{wager}G", x: 162, y: 150, align: right, micro: true, color: "$success", when: "tab == briefing" }
+      - { type: text, enter-delay: 2, text: "STATUS", x: 24, y: 166, micro: true, color: "$text_secondary", when: "tab == briefing" }
+      - { type: text, enter-delay: 2, text: "{quest_state}", x: 162, y: 166, align: right, micro: true, color: "$primary", when: "tab == briefing" }
+
+      - { type: box, enter-delay: 1, x: 180, y: 60, width: 324, height: 56, tone: recess, border: "$border", when: "tab == briefing" }
+      - { type: text, enter-delay: 1, text: "MISSION BRIEFING", x: 190, y: 67, micro: true, color: "$gold", when: "tab == briefing" }
+      - { type: text, enter-delay: 2, typewriter: 7, text: "Clear the undead vanguard prowling outside the Obsidian Citadel gates. Report back to Commander Leonhart once three scouts fall.", x: 190, y: 78, wrap: true, max-width: 304, line-height: 10, max-lines: 3, color: "$text", when: "tab == briefing" }
+
+      - { type: box, enter-delay: 2, x: 180, y: 122, width: 158, height: 60, tone: recess, border: "$border", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "OBJECTIVES", x: 190, y: 129, micro: true, color: "$primary", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "- Defeat 3 Scouts", x: 190, y: 141, color: "$text", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "- Report to Leonhart", x: 190, y: 153, color: "$text_secondary", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "AREA: OUTPOST", x: 190, y: 167, micro: true, color: "$text_dim", when: "tab == briefing" }
+
+      - { type: box, enter-delay: 2, x: 346, y: 122, width: 158, height: 60, tone: recess, border: "$border", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "REWARDS", x: 356, y: 129, micro: true, color: "$gold", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "- Iron Sword x1", x: 356, y: 141, color: "$text", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "- 5 Emeralds + {wager}G", x: 356, y: 153, color: "$success", when: "tab == briefing" }
+      - { type: text, enter-delay: 3, text: "- Guild Rep +20 PT", x: 356, y: 165, color: "$primary", when: "tab == briefing" }
+
+      - { type: text, enter-delay: 3, text: "{status_msg}", x: 14, y: 230, micro: true, color: "$gold", when: "tab == briefing" }
+      - { type: button, enter-delay: 3, x: 180, y: 224, width: 158, height: 20, label: "ACCEPT QUEST", tone: primary, when: "tab == briefing && quest_state == available", action: "set_state:quest_state=accepted;set_state:status_msg=CONTRACT ACCEPTED - GOOD HUNTING!;sound:minecraft:entity.player.levelup:0.6:1.25;actionbar:<gold>Quest accepted: Obsidian Citadel Trial</gold>" }
+      - { type: button, enter-delay: 3, x: 180, y: 224, width: 158, height: 20, label: "ABANDON QUEST", tone: secondary, when: "tab == briefing && quest_state == accepted", action: "set_state:quest_state=available;set_state:status_msg=CONTRACT RETURNED TO THE BOARD;sound:minecraft:ui.button.click:0.5:0.9" }
+      - { type: button, enter-delay: 3, x: 346, y: 224, width: 158, height: 20, label: "DECLINE", tone: ghost, when: "tab == briefing", action: close }
+
+      # ---- Wide Audio & Wager Tab (Canvas Sliders) ----
+      - { type: box, x: 14, y: 60, width: 324, height: 132, tone: recess, border: "$border_strong", when: "tab == options" }
+      - { type: text, text: "AUDIO MIXER & BOUNTY WAGER", x: 24, y: 68, micro: true, color: "$gold", when: "tab == options" }
+      - { type: slider, key: bgm_vol, label: "BGM VOLUME", x: 24, y: 86, width: 304, height: 20, min: 0, max: 100, step: 10, suffix: "%", accent: "$gold", on-change: "sound:minecraft:ui.button.click:0.4:1.1", when: "tab == options" }
+      - { type: slider, key: sfx_vol, label: "SYSTEM SFX", x: 24, y: 114, width: 304, height: 20, min: 0, max: 100, step: 10, suffix: "%", accent: "$primary", on-change: "sound:minecraft:ui.button.click:0.5:1.3", when: "tab == options" }
+      - { type: slider, key: wager, label: "BOUNTY WAGER", x: 24, y: 142, width: 304, height: 20, min: 50, max: 500, step: 50, suffix: "G", accent: "$success", on-change: "sound:minecraft:ui.button.click:0.45:1.2", when: "tab == options" }
+      - { type: button, x: 14, y: 224, width: 158, height: 20, label: "RESET DEFAULTS", tone: secondary, when: "tab == options", action: "set_state:bgm_vol=70;set_state:sfx_vol=85;set_state:wager=250;sound:minecraft:ui.button.click:0.5:1.0" }
+      - { type: button, x: 180, y: 224, width: 158, height: 20, label: "RETURN", tone: primary, when: "tab == options", action: "set_state:tab=briefing;sound:minecraft:ui.button.click:0.5:1.2" }

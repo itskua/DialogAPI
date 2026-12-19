@@ -1,6 +1,6 @@
 # Multi-version shaders
 
-DialogAPI ships one universal Java 21 JAR per plugin that targets Paper 1.21.11 through 26.4 on Java 21 or newer. The repository builds with Gradle 9.9.4, shared conventions in `build-logic/`, and `gradle/libs.versions.toml`; every class compiles with the JDK 21 toolchain at class file major version `65`.
+DialogUI ships one universal Java 21 JAR per plugin that targets Paper 1.21.11 through 26.4 on Java 21 or newer. The repository builds with Gradle 9.9.4, shared conventions in `build-logic/`, and `gradle/libs.versions.toml`; every class compiles with the JDK 21 toolchain at class file major version `65`.
 
 `./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon` runs the Paper 1.21.11 suite on JDK 21, runs the Paper `26.3.build.277-stable` suite on JDK 25 using the exact compiled universal Java 21 JAR, verifies bytecode major version `65` and external ABI resolution against Paper 26.3 / Adventure 5.2.0, and stages the two universal JARs into `dist/`.
 
@@ -8,7 +8,7 @@ The universal pack emits one resource pack layout across formats `75` through `1
 
 ## Overlay registry seam
 
-`ShaderOverlayRegistry` (`dev.kowa.dialogapi.pack`) holds ordered `ShaderOverlaySpec` entries (directory, minimum format, maximum format, and classpath resource prefix). Fresh registries start with the built-in `oath_v75` (`75..96`, `shaders/v75/`) and `oath_v97` (`97..104`, `shaders/v97/`) specs. `ResourcePackBuilder.build(..., ShaderOverlayRegistry)` and `NexoPackHost` read the registry to write overlay metadata, shader files, and merged Nexo overlays; the 4-argument `build(...)` overload uses `ShaderOverlayRegistry.defaults()`. `ShaderOverlaySpec` validates overlay directories (rejecting separators, `..`, leading dots, and null bytes) and resource prefixes (rejecting separators, `..`, null bytes, and a leading `/`).
+`ShaderOverlayRegistry` (`dev.kowa.dialogui.pack`) holds ordered `ShaderOverlaySpec` entries (directory, minimum format, maximum format, and classpath resource prefix). Fresh registries start with the built-in `oath_v75` (`75..96`, `shaders/v75/`) and `oath_v97` (`97..104`, `shaders/v97/`) specs. `ResourcePackBuilder.build(..., ShaderOverlayRegistry)` and `NexoPackHost` read the registry to write overlay metadata, shader files, and merged Nexo overlays; the 4-argument `build(...)` overload uses `ShaderOverlayRegistry.defaults()`. `ShaderOverlaySpec` validates overlay directories (rejecting separators, `..`, leading dots, and null bytes) and resource prefixes (rejecting separators, `..`, null bytes, and a leading `/`).
 
 ## `pack.mcmeta` format and dual overlays
 
@@ -21,7 +21,7 @@ Minecraft 26.3 (pack format `97`) changed GLSL shader syntax to `#include`, requ
   "pack": {
     "min_format": 75,
     "max_format": 104,
-    "description": "DialogAPI Universal UI Pack (1.21.11-26.4)"
+    "description": "DialogUI Universal UI Pack (1.21.11-26.4)"
   },
   "overlays": {
     "entries": [
@@ -88,7 +88,7 @@ layout(std140) uniform DynamicTransforms {
 
 ## Chrome, backdrop, and footer hiding
 
-All three visual layers are toggled in `plugins/DialogAPI/config.yml`:
+All three visual layers are toggled in `plugins/DialogUI/config.yml`:
 
 ```yaml
 pack:
@@ -103,7 +103,7 @@ When `pack.disable-menu-blur` is `true`, `shaders/post/box_blur.fsh` in `oath_v7
 
 ### Matte backdrop and hidden separators
 
-When `pack.transparent-menu-backdrop` is `true`, DialogAPI writes three version-independent 1 by 1 textures at the pack root:
+When `pack.transparent-menu-backdrop` is `true`, DialogUI writes three version-independent 1 by 1 textures at the pack root:
 
 - `assets/minecraft/textures/gui/inworld_menu_background.png` with ARGB `0xEA0B0D12`
 - `assets/minecraft/textures/gui/inworld_header_separator.png` with ARGB `0x00000000`
@@ -134,4 +134,4 @@ Regardless of shader toggles, `ResourcePackBuilder` replaces Minecraft's dialog 
 - `assets/minecraft/textures/gui/sprites/dialog/warning_button.png` uses the 20 by 20 `warning_seal.png`.
 - `assets/minecraft/textures/gui/sprites/dialog/warning_button_disabled.png` uses `warning_seal.png`.
 - `assets/minecraft/textures/gui/sprites/dialog/warning_button_highlighted.png` uses `warning_seal_highlighted.png`.
-- `assets/minecraft/lang/{en_us,en_gb,en_au,en_ca}.json` sets `"menu.custom_screen_info.tooltip"` to `"DialogAPI Custom Interface"`.
+- `assets/minecraft/lang/{en_us,en_gb,en_au,en_ca}.json` sets `"menu.custom_screen_info.tooltip"` to `"DialogUI Custom Interface"`.

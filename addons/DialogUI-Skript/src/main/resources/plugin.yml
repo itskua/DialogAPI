@@ -1,0 +1,7 @@
+name: DialogUI-Skript
+version: '${pluginVersion}'
+main: dev.kowa.dialogui.skript.DialogUiSkriptPlugin
+api-version: '${apiVersion}'
+authors: [kowa]
+description: Skript addon for authoring and opening DialogUI menus from scripts.
+depend: [DialogUI, Skript]

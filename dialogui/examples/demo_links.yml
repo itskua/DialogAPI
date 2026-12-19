@@ -1,0 +1,93 @@
+# DialogUI native server links screen — crisp header canvas + native Paper server_links buttons.
+id: demo_links
+width: 348
+height: 52
+hide-footer: true
+command: links
+dialog-type: server_links
+title: "Server Links"
+external-title: "Server Links Screen"
+columns: 2
+button-width: 150
+exit-label: "Close"
+
+sprites:
+  - { id: lnk_frame_c, shape: rounded_box, width: 340, height: 44, fill: "#11141C", border: "#252C3E", sheen: "#181D29" }
+  - { id: lnk_frame_w, shape: rounded_box, width: 544, height: 52, fill: "#11141C", border: "#252C3E", sheen: "#181D29" }
+  - { id: lnk_rule_c, shape: solid_rect, width: 320, height: 1, fill: "#22293B" }
+  - { id: lnk_rule_w, shape: solid_rect, width: 524, height: 1, fill: "#22293B" }
+
+breakpoints:
+  compact:
+    width: 348
+    height: 52
+    elements:
+      - type: sprite
+        sprite: lnk_frame_c
+        x: 4
+        y: 4
+      - type: sprite
+        sprite: ico_info
+        x: 14
+        y: 12
+        tint: "#4CC9F0"
+      - type: text
+        text: "SERVER LINKS"
+        x: 26
+        y: 11
+        color: "#F4F6FA"
+        bold: true
+      - type: text
+        text: "NATIVE"
+        x: 328
+        y: 14
+        align: right
+        micro: true
+        color: "#4CC9F0"
+      - type: sprite
+        sprite: lnk_rule_c
+        x: 14
+        y: 29
+      - type: text
+        text: "DISCORD, DOCS, VOTE & REPORTS VIA SERVER_LINKS"
+        x: 14
+        y: 36
+        micro: true
+        color: "#8C96B2"
+
+  wide:
+    width: 552
+    height: 60
+    elements:
+      - type: sprite
+        sprite: lnk_frame_w
+        x: 4
+        y: 4
+      - type: sprite
+        sprite: ico_info
+        x: 14
+        y: 15
+        tint: "#4CC9F0"
+      - type: text
+        text: "SERVER LINKS"
+        x: 26
+        y: 14
+        color: "#F4F6FA"
+        bold: true
+      - type: text
+        text: "NATIVE PROTOCOL"
+        x: 538
+        y: 17
+        align: right
+        micro: true
+        color: "#4CC9F0"
+      - type: sprite
+        sprite: lnk_rule_w
+        x: 14
+        y: 32
+      - type: text
+        text: "NATIVE SERVER_LINKS SCREEN · DISCORD, DOCS, VOTE & SUPPORT LINKS"
+        x: 14
+        y: 40
+        micro: true
+        color: "#8C96B2"

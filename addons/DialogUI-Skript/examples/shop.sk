@@ -1,0 +1,50 @@
+# DialogUI-Skript example: a small script-defined shop menu.
+# Place in plugins/Skript/scripts/ and run /skript reload shop.
+# Inline sprites need no external files. See docs/SKRIPT.md for asset registration.
+
+on load:
+    set {_shop} to a new dialogui menu named "shop" with width 320 and height 160
+    set dialogui refresh ticks of {_shop} to 10
+    set dialogui state default "tab" of {_shop} to "featured"
+    set dialogui state default "balance" of {_shop} to "1,250"
+
+    add dialogui rounded box sprite "shop_bg" to {_shop} with size 304 x 144 with fill "#11141C" with border "#2B3246" with sheen "#1A2030"
+    add dialogui rounded box sprite "shop_btn" to {_shop} with size 120 x 22 with fill "#B8B8B8" with border "#F5F5F5" with sheen "#DADADA"
+
+    add dialogui sprite "shop_bg" to {_shop} at x 8 and y 8
+    add dialogui text "ITEM SHOP" to {_shop} at x 160 and y 20 with color "#F4F6FA" with align center with bold
+    add dialogui text "BALANCE: {balance} COINS" to {_shop} at x 160 and y 38 with color "#52D17B" with align center with micro
+    add dialogui bar to {_shop} at x 24 and y 58 with value "{level}" out of 10 with tint "#4CC9F0"
+    add dialogui sprite "shop_btn" to {_shop} at x 100 and y 86 with tint "#4CC9F0"
+    add dialogui text "BUY VIP" to {_shop} at x 160 and y 91 with color "#0B0D12" with align center with bold without shadow
+    add dialogui hitbox to {_shop} at x 100 and y 86 with size 120 x 22 with action "buy:vip"
+
+    register dialogui menu {_shop}
+
+command /shop:
+    trigger:
+        if sender is a player:
+            set {_state::tab} to "featured"
+            set {_state::level} to 7
+            open dialogui menu "shop" to player with state {_state::*}
+
+on dialogui click:
+    if event-menu is "shop":
+        if event-action is "buy:vip":
+            set dialogui state "tab" of event-player to "vip"
+            send "Purchased VIP!" to event-player
+        if event-action is "close":
+            cancel event
+            close dialogui menu of event-player
+
+on dialogui open:
+    if event-menu is "shop":
+        log "Opening shop for %event-player%"
+
+on dialogui close:
+    if event-menu is "shop":
+        log "Closed shop for %event-player%"
+
+on dialogui pack status:
+    if event-status is "successfully_loaded":
+        send "DialogUI UI pack loaded!" to event-player

@@ -1,0 +1,20 @@
+name: DialogUI
+version: '${pluginVersion}'
+main: dev.kowa.dialogui.DialogUiPlugin
+api-version: '${apiVersion}'
+authors: [kowa]
+softdepend: [Nexo, PlaceholderAPI]
+description: Reusable ultra-fast Paper 1.21.11-26.4 Dialog UI Engine, declarative YAML menus, and unified multi-version resource pack host.
+commands:
+  dialogui:
+    description: Manage DialogUI menus, resource packs, viewport layout, and performance metrics
+    usage: /dialogui <open|view|theme|debug|list|reload|pack|perf>
+    aliases: [dui]
+    permission: dialogui.use
+permissions:
+  dialogui.use:
+    description: Allows opening DialogUI menus and requesting the UI resource pack
+    default: true
+  dialogui.admin:
+    description: Allows reloading DialogUI, opening menus for other players, and inspecting perf stats
+    default: op

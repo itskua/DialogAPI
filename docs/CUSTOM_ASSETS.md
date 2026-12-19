@@ -1,17 +1,17 @@
 # Custom assets and sprite atlas
 
-DialogAPI converts PNG files from `plugins/DialogAPI/assets/` and plugin JARs into bitmap font glyphs inside its resource pack. You do not need to write font JSON, assign unicode codepoints, or pack sprite sheets manually.
+DialogUI converts PNG files from `plugins/DialogUI/assets/` and plugin JARs into bitmap font glyphs inside its resource pack. You do not need to write font JSON, assign unicode codepoints, or pack sprite sheets manually.
 
-## Dropping custom PNG files into `plugins/DialogAPI/assets/`
+## Dropping custom PNG files into `plugins/DialogUI/assets/`
 
-Place any `.png` file into `plugins/DialogAPI/assets/`, including subdirectories. During pack compilation, `SpriteAtlas.loadDirectoryAssets(Path)` walks the folder recursively in sorted order, skipping symbolic links:
+Place any `.png` file into `plugins/DialogUI/assets/`, including subdirectories. During pack compilation, `SpriteAtlas.loadDirectoryAssets(Path)` walks the folder recursively in sorted order, skipping symbolic links:
 
-1. **Sprite ID derivation.** DialogAPI strips `.png` from the relative path, replaces path separators with `_`, and lowercases the result.
-   - `plugins/DialogAPI/assets/shop_banner.png` becomes `shop_banner`.
-   - `plugins/DialogAPI/assets/icons/coin.png` becomes `icons_coin`.
-2. **Duplicate ID handling.** If an ID is already registered, such as one of the built-in `ico_*` or `px_*` sprites, DialogAPI skips the directory file with the same ID.
-3. **Bucket classification.** Images with `width <= 24` and `height <= 24` go into the packed icon buckets (`8x8`, `16x16`, or `24x24`). Larger images register as standalone sprites at `assets/dialogapi/textures/gui/<id>.png`.
-4. **YAML usage.** Reference the sprite ID in any `plugins/DialogAPI/menus/*.yml` file:
+1. **Sprite ID derivation.** DialogUI strips `.png` from the relative path, replaces path separators with `_`, and lowercases the result.
+   - `plugins/DialogUI/assets/shop_banner.png` becomes `shop_banner`.
+   - `plugins/DialogUI/assets/icons/coin.png` becomes `icons_coin`.
+2. **Duplicate ID handling.** If an ID is already registered, such as one of the built-in `ico_*` or `px_*` sprites, DialogUI skips the directory file with the same ID.
+3. **Bucket classification.** Images with `width <= 24` and `height <= 24` go into the packed icon buckets (`8x8`, `16x16`, or `24x24`). Larger images register as standalone sprites at `assets/dialogui/textures/gui/<id>.png`.
+4. **YAML usage.** Reference the sprite ID in any `plugins/DialogUI/menus/*.yml` file:
    ```yaml
    elements:
      - { type: sprite, sprite: shop_banner, x: 10, y: 12 }
@@ -68,8 +68,8 @@ public static void registerAssets(DialogEngine.AssetRegistrar reg) {
 
 `ResourcePackBuilder.build(...)` loads assets in this order:
 
-1. DialogAPI built-in sprites: micro icons (`micro_icons.png`, 32 by 8 pixels, sliced into `ico_close`, `ico_check`, `ico_dot`, and `ico_diamond`), tile/smooth-bar sprites (`px_4`, `px_6`, `px_8` plus `SpriteAtlas.registerSmoothBarIcons()` strips), and map, radar, and UI icons (`ico_arrow_*`, `ico_pin`, `ico_player`, `ico_pulse_0..2`, `ico_compass_tick`, `ico_zoom_in`, `ico_zoom_out`, `ico_target`).
-2. Drop-in files from `plugins/DialogAPI/assets/**/*.png`.
+1. DialogUI built-in sprites: micro icons (`micro_icons.png`, 32 by 8 pixels, sliced into `ico_close`, `ico_check`, `ico_dot`, and `ico_diamond`), tile/smooth-bar sprites (`px_4`, `px_6`, `px_8` plus `SpriteAtlas.registerSmoothBarIcons()` strips), and map, radar, and UI icons (`ico_arrow_*`, `ico_pin`, `ico_player`, `ico_pulse_0..2`, `ico_compass_tick`, `ico_zoom_in`, `ico_zoom_out`, `ico_target`).
+2. Drop-in files from `plugins/DialogUI/assets/**/*.png`.
 3. Registered plugin `AssetRegistrar` contributors in registration order.
 4. Loaded `YamlMenu` contributors for inline `sprites:` entries and automatic Y bindings.
 
@@ -79,11 +79,11 @@ public static void registerAssets(DialogEngine.AssetRegistrar reg) {
 
 | Kind | Trigger | Pack texture path | Details |
 | --- | --- | --- | --- |
-| 8px icon bucket | `w <= 8 && h <= 8` | `assets/dialogapi/textures/font/sprites_8.png` | 16 columns per row, top-left aligned in 8 by 8 cells; `SHEET_PNG_CACHE` keys on sprite IDs, dimensions, CRC32, and a 64-bit FNV-1a pixel digest so edited drop-in PNGs invalidate on reload |
-| 16px icon bucket | `w <= 16 && h <= 16` | `assets/dialogapi/textures/font/sprites_16.png` | 16 columns per row, top-left aligned in 16 by 16 cells, content-addressed in `SHEET_PNG_CACHE` |
-| 24px icon bucket | `w <= 24 && h <= 24` | `assets/dialogapi/textures/font/sprites_24.png` | 16 columns per row, top-left aligned in 24 by 24 cells, content-addressed in `SHEET_PNG_CACHE` |
-| Standalone sprite | Larger than 24px, inline YAML sprite, `bar_1..10`, or hitbox | `assets/dialogapi/textures/gui/<id>.png` | Single-glyph (or multi-slice for wide sources) bitmap provider with `cellHeight = Math.max(8, h)`; raw PNG bytes are reused without re-encoding when `h >= 8` and no padding/downsampling/slicing occurs |
-| Scaled standalone | `registerStandaloneScaled(...)` / YAML `display-height:` or `scale:` | `assets/dialogapi/textures/gui/<id>.png` | HiDPI sprite rendered at `displayHeight` with `cellHeight = Math.max(8, displayHeight)` and a scaled bitmap advance; wide sources split into `ceil(max(sourceWidth, displayWidth) / 256)` slices |
+| 8px icon bucket | `w <= 8 && h <= 8` | `assets/dialogui/textures/font/sprites_8.png` | 16 columns per row, top-left aligned in 8 by 8 cells; `SHEET_PNG_CACHE` keys on sprite IDs, dimensions, CRC32, and a 64-bit FNV-1a pixel digest so edited drop-in PNGs invalidate on reload |
+| 16px icon bucket | `w <= 16 && h <= 16` | `assets/dialogui/textures/font/sprites_16.png` | 16 columns per row, top-left aligned in 16 by 16 cells, content-addressed in `SHEET_PNG_CACHE` |
+| 24px icon bucket | `w <= 24 && h <= 24` | `assets/dialogui/textures/font/sprites_24.png` | 16 columns per row, top-left aligned in 24 by 24 cells, content-addressed in `SHEET_PNG_CACHE` |
+| Standalone sprite | Larger than 24px, inline YAML sprite, `bar_1..10`, or hitbox | `assets/dialogui/textures/gui/<id>.png` | Single-glyph (or multi-slice for wide sources) bitmap provider with `cellHeight = Math.max(8, h)`; raw PNG bytes are reused without re-encoding when `h >= 8` and no padding/downsampling/slicing occurs |
+| Scaled standalone | `registerStandaloneScaled(...)` / YAML `display-height:` or `scale:` | `assets/dialogui/textures/gui/<id>.png` | HiDPI sprite rendered at `displayHeight` with `cellHeight = Math.max(8, displayHeight)` and a scaled bitmap advance; wide sources split into `ceil(max(sourceWidth, displayWidth) / 256)` slices |
 | 9-slice piece | `registerNineSlice(...)` / inline `shape: nine_slice` with `register-slices: true` | Packed icon sheet if piece `<= 24x24`, else `gui/<id>__<piece>.png` | Nine pieces named `<id>__tl`, `__t`, `__tr`, `__l`, `__c`, `__r`, `__bl`, `__b`, `__br` |
 
 Packing all 8px, 16px, and 24px icons into three atlas sheets limits pack file count and font provider entries.
@@ -106,9 +106,9 @@ Packing all 8px, 16px, and 24px icons into three atlas sheets limits pack file c
 
 ### Sparse Y-row bitmap fonts
 
-Minecraft places every sprite on line 0 of the dialog `Component` using a font keyed to its exact vertical coordinate `dialogapi:y<N>` where `0 <= N < 360`.
+Minecraft places every sprite on line 0 of the dialog `Component` using a font keyed to its exact vertical coordinate `dialogui:y<N>` where `0 <= N < 360`.
 
-- DialogAPI writes `assets/dialogapi/font/y<N>.json` only for Y rows referenced by `iconYs` or `standaloneByY`. Unused rows produce no files.
+- DialogUI writes `assets/dialogui/font/y<N>.json` only for Y rows referenced by `iconYs` or `standaloneByY`. Unused rows produce no files.
 - Each `y<N>.json` lists `DialogFonts.spaceProviderJson()` first, active icon bucket providers (`sprites_8.png`, `sprites_16.png`, `sprites_24.png`) if `N` is in `iconYs`, and any standalone sprites bound to row `N`.
 - Every bitmap provider in `y<N>.json` sets `"ascent": 7 - N`. Since icon cells (`8`, `16`, `24`) and standalone sprites (`Math.max(8, h)`) always have `height >= 8` and `N >= 0`, `ascent <= 7 < height` holds for every bitmap font provider in the pack.
 
@@ -193,9 +193,9 @@ Minecraft's bitmap font loader trims transparent (`alpha == 0`) columns when mea
 
 ## Reload workflow
 
-After adding, replacing, or editing PNG files in `plugins/DialogAPI/assets/` or menus in `plugins/DialogAPI/menus/`:
+After adding, replacing, or editing PNG files in `plugins/DialogUI/assets/` or menus in `plugins/DialogUI/menus/`:
 
-1. Run `/dialogapi reload` with `dialogapi.admin` permission. DialogAPI reloads `plugins/DialogAPI/config.yml`, re-scans `menus/*.yml` and `assets/**/*.png`, writes `plugins/DialogAPI/pack/<sha1>.zip` and `dialogapi-pack.zip` (pruning stale `<40-hex>.zip` archives in `plugins/DialogAPI/pack/`), clears the dialog caches, re-runs registered prewarmers if `cache.prewarm` is `true`, and notifies the active `PackHost`.
-   - In Nexo mode, DialogAPI calls `PackGenerator.regeneratePack()` so Nexo rebuilds and uploads the merged pack.
+1. Run `/dialogui reload` with `dialogui.admin` permission. DialogUI reloads `plugins/DialogUI/config.yml`, re-scans `menus/*.yml` and `assets/**/*.png`, writes `plugins/DialogUI/pack/<sha1>.zip` and `dialogui-pack.zip` (pruning stale `<40-hex>.zip` archives in `plugins/DialogUI/pack/`), clears the dialog caches, re-runs registered prewarmers if `cache.prewarm` is `true`, and notifies the active `PackHost`.
+   - In Nexo mode, DialogUI calls `PackGenerator.regeneratePack()` so Nexo rebuilds and uploads the merged pack.
    - In embedded HTTP mode, `HttpPackHost` hot-swaps its in-memory pack snapshot.
-2. Players run `/dialogapi pack` or reconnect to download the new pack hash. Because content-addressed URLs include the 40-character SHA-1 (`/{sha1}.zip`), clients never serve stale cached textures.
+2. Players run `/dialogui pack` or reconnect to download the new pack hash. Because content-addressed URLs include the 40-character SHA-1 (`/{sha1}.zip`), clients never serve stale cached textures.
