@@ -1,6 +1,6 @@
 $schema: https://api.gitbook.com/gitbook-docs.yaml
 site:
-  title: DialogAPI
+  title: DialogUI
   structure:
     - type: space
       key: space-docs
