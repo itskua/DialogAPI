@@ -22,7 +22,7 @@ publishing {
                     project.description
                         ?: "Reusable Paper dialog UI engine, declarative YAML menus, and multi-version resource pack host."
                 )
-                url.set("https://github.com/itskua/DialogAPI")
+                url.set("https://github.com/itskua/DialogUI")
                 licenses {
                     license {
                         name.set("Apache-2.0")
@@ -36,9 +36,9 @@ publishing {
                     }
                 }
                 scm {
-                    connection.set("scm:git:git://github.com/itskua/DialogAPI.git")
-                    developerConnection.set("scm:git:ssh://github.com/itskua/DialogAPI.git")
-                    url.set("https://github.com/itskua/DialogAPI")
+                    connection.set("scm:git:git://github.com/itskua/DialogUI.git")
+                    developerConnection.set("scm:git:ssh://github.com/itskua/DialogUI.git")
+                    url.set("https://github.com/itskua/DialogUI")
                 }
             }
         }

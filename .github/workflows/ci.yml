@@ -120,7 +120,7 @@ jobs:
             exit 1
           fi
           python3 .github/scripts/generate_release_notes.py \
-            --repo "${GITHUB_REPOSITORY:-itskua/DialogAPI}" \
+            --repo "${GITHUB_REPOSITORY:-itskua/DialogUI}" \
             --tag "v${MOD_VERSION}" \
             --dist-dir dist \
             --output /tmp/release-notes-check.md \

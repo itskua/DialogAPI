@@ -19,8 +19,8 @@ This guide covers requirements, building DialogAPI and DialogAPI-Skript from sou
 The repository is a Gradle 9.9.4 multi-project build using shared convention plugins in `build-logic/` and the dependency versions in `gradle/libs.versions.toml`. The core plugin lives in `dialogapi/`, and the official addon lives under `addons/DialogAPI-Skript/`. The root `gradle.properties` sets `mod.version=2.2.0`.
 
 ```bash
-git clone https://github.com/itskua/DialogAPI.git
-cd DialogAPI
+git clone https://github.com/itskua/DialogUI.git
+cd DialogUI
 ./gradlew testAll testPaper26All verifyAbi stageDist --no-daemon
 ```
 
